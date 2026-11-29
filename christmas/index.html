@@ -58,7 +58,7 @@
     <div id="vignette" aria-hidden="true"></div>
     <div id="bar">
       <div class="stats" id="stats">实时 3D 渲染 · 加载中</div>
-      <div class="credits">模型：Christmas Cabin © Jakers_H · Snow Pine © Chris Lee · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；背景音乐：Last Christmas — cover by J.Fla</div>
+      <div class="credits">模型：Christmas Cabin © Jakers_H · Snow Pine © Chris Lee · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；背景音乐：Last Christmas — cover by J.Fla</div>
     </div>
 
     <script src="assets/three.min.js"></script>
@@ -2069,9 +2069,295 @@
           registerInteractive(P.p.g, 'person', { P: P });
         });
       })();
+
+      /* ================================================================
+         (vinish) the townsfolk, recast: Cartoon People by vinish.dev
+         (CC BY 4.0 — see the credits line). The procedural figures
+         above stay on stage as placeholders; the eight original GLBs
+         (NO decimation — Miller: originals first, decimate only if
+         the phone says so) lazy-load in parallel and swap in slot by
+         slot once every file has settled, so the swap never blocks
+         the page opening and never leaves a hole: the slot root
+         group keeps its transform throughout, only its children
+         change. Behaviour (routes, posts, phases) is untouched —
+         the Vinish tick below drives the same people[] state with
+         AnimationMixer clips (Idle/Walk/Run) plus a bone-offset
+         layer applied AFTER mixer.update() every frame (offsets
+         are recomputed from the mixer's fresh pose, never
+         accumulated): prayer clasp, talk gestures, head nods and
+         every tap greeting live in that layer.
+         ================================================================ */
+      var VIN_FILES = ['mayor', 'painter', 'trumpet-player', 'librarian', 'grandma', 'doctor', 'schoolgirl', 'jogger'];
+      var VIN_H = [1.0, 0.97, 1.0, 1.02, 0.94, 0.99, 0.62, 0.58];   // slot heights — identical to the placeholders'
+      var VIN_GEAR = {   // winter kit for the two summer outfits (slots 6/7), offsets in bone-local units, screen-calibrated
+        6: { hatY: 0.30, hatScale: 1.0, hatColor: 0xf2c230, pomColor: 0xf0e6d2, scarfColor: 0x2f6e4f },
+        7: { hatY: 0.36, hatScale: 1.05, hatColor: 0xd8564a, pomColor: 0xf0e6d2, scarfColor: 0xf0e6d2 }
+      };
+      var _ve = new THREE.Euler(), _vq = new THREE.Quaternion();
+      function vOff(bone, x, y, z) {
+        if (!bone) return;
+        _vq.setFromEuler(_ve.set(x, y, z));
+        bone.quaternion.multiply(_vq);
+      }
+      function vDampYaw(cur, target, k, dt) {
+        var d = target - cur;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        return cur + d * (1 - Math.exp(-k * Math.max(0, dt)));
+      }
+      function vSetClip(V, name, fade) {
+        var a = V.actions[name];
+        if (!a || V.cur === name) return;
+        var prev = V.cur ? V.actions[V.cur] : null;
+        if (prev && prev !== a) prev.fadeOut(fade);
+        a.reset(); a.setEffectiveWeight(1); a.fadeIn(fade); a.play();
+        V.cur = name;
+      }
+      function vinBeanie(hatColor, pomColor) {
+        var grp = new THREE.Group();
+        var m1 = personMat(hatColor, 0.95), m2 = personMat(pomColor, 1);
+        var dome = new THREE.Mesh(new THREE.SphereGeometry(0.235, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), m1);
+        dome.position.y = 0.02; grp.add(dome);
+        var brim = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.032, 8, 18), m1);
+        brim.rotation.x = Math.PI / 2; grp.add(brim);
+        var pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), m2);
+        pom.position.y = 0.245; grp.add(pom);
+        grp.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+        return grp;
+      }
+      function vinScarf(color) {
+        var grp = new THREE.Group();
+        var m = personMat(color, 0.95);
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.052, 8, 16), m);
+        ring.rotation.x = Math.PI / 2; grp.add(ring);
+        var tail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.30, 0.04), m);
+        tail.position.set(0.07, -0.17, 0.17); tail.rotation.x = 0.1; grp.add(tail);
+        grp.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+        return grp;
+      }
+      function vinSwap(P, gltf) {
+        var idx = people.indexOf(P);
+        var root = new THREE.Group();
+        var inner = new THREE.Group();
+        root.add(inner); inner.add(gltf.scene);
+        var box = new THREE.Box3().setFromObject(gltf.scene);
+        var size = new THREE.Vector3(); box.getSize(size);
+        var targetH = 2.0 * VIN_H[idx];
+        var s = targetH / size.y;
+        root.scale.setScalar(s);
+        inner.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+        var bones = {};
+        gltf.scene.traverse(function (o) {
+          if (o.isBone) bones[o.name] = o;
+          if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; }
+        });
+        var mixer = new THREE.AnimationMixer(gltf.scene);
+        var actions = {}, clipNames = [];
+        gltf.animations.forEach(function (clip) {
+          actions[clip.name] = mixer.clipAction(clip);
+          clipNames.push(clip.name);
+        });
+        ['Idle', 'Walk', 'Run'].forEach(function (want) {
+          if (actions[want]) return;
+          for (var ci = 0; ci < clipNames.length; ci++) {
+            if (clipNames[ci].toLowerCase().indexOf(want.toLowerCase()) >= 0) { actions[want] = actions[clipNames[ci]]; return; }
+          }
+        });
+        if (!actions.Idle && clipNames.length) actions.Idle = actions[clipNames[0]];
+        var V = { root: root, inner: inner, mixer: mixer, actions: actions, bones: bones, cur: null, yaw: 0, homeYaw: 0, boost: null, clipNames: clipNames, breath: null };
+        P.v = V;
+        // breath vapour, hung on the Head bone like the feasibility
+        // note prescribes; pulsed by the tick for the still modes
+        if (bones.Head) {
+          var br = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xdfe9f5, transparent: true, opacity: 0, depthWrite: false }));
+          br.position.set(0, 0.05, 0.24); br.scale.setScalar(0.08);
+          bones.Head.add(br); V.breath = br;
+        }
+        // winter kit (schoolgirl / jogger): beanie on Head, scarf on Neck
+        var gear = VIN_GEAR[idx];
+        if (gear) {
+          if (bones.Head) {
+            var hat = vinBeanie(gear.hatColor, gear.pomColor);
+            hat.position.set(0, gear.hatY, 0); hat.scale.setScalar(gear.hatScale);
+            bones.Head.add(hat);
+          }
+          if (bones.Neck) {
+            var scarf = vinScarf(gear.scarfColor);
+            scarf.position.set(0, 0.03, 0);
+            bones.Neck.add(scarf);
+          }
+        }
+        // transform hand-over: the slot keeps place and facing, so
+        // the swap is invisible — no flash, no jump
+        var old = P.p.g;
+        root.position.copy(old.position);
+        root.rotation.copy(old.rotation);
+        V.yaw = old.rotation.y; V.homeYaw = old.rotation.y;
+        scene.remove(old);
+        scene.add(root);
+        P.p.g = root;
+        // the tap registry must point at the new root, and the new
+        // subtree needs its ixRoot stamps (plus a plain hit proxy —
+        // skinned raycast works, the proxy makes taps certain)
+        var ei;
+        for (ei = 0; ei < interactives.length; ei++) {
+          if (interactives[ei].data && interactives[ei].data.P === P) { interactives[ei].root = root; P.ixEntry = interactives[ei]; }
+        }
+        var proxy = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45 / s, 0.45 / s, size.y, 8),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        proxy.position.set((box.min.x + box.max.x) / 2, box.min.y + size.y / 2, (box.min.z + box.max.z) / 2);
+        inner.add(proxy);
+        if (P.ixEntry) root.traverse(function (o) { o.userData.ixRoot = P.ixEntry; });
+        // opening clip by trade, phase-shifted so nobody moves in sync
+        var startClip = P.mode === 'walk' ? 'Walk' : (P.mode === 'run' ? 'Run' : 'Idle');
+        vSetClip(V, startClip, 0.01);
+        if (V.cur && V.actions[V.cur]) V.actions[V.cur].time = (P.ph * 0.53) % (V.actions[V.cur].getClip().duration || 1);
+      }
+      var vinState = { loaded: 0, total: people.length, failed: [] };
+      (function vinLoad() {
+        var loader = new THREE.GLTFLoader();
+        var jobs = VIN_FILES.map(function (f, i) {
+          return loader.loadAsync('assets/people/' + f + '.glb').then(
+            function (g) { return { ok: true, g: g }; },
+            function (err) { return { ok: false, err: err }; }
+          );
+        });
+        Promise.all(jobs).then(function (results) {
+          results.forEach(function (r, i) {
+            if (r.ok) { vinSwap(people[i], r.g); vinState.loaded++; }
+            else {
+              vinState.failed.push(VIN_FILES[i]);
+              if (window.console) console.error('vinish load failed:', VIN_FILES[i], r.err);
+            }
+          });
+        });
+        window.__vinish = {
+          state: function () {
+            return {
+              loaded: vinState.loaded, total: vinState.total, failed: vinState.failed.slice(),
+              people: people.map(function (P) {
+                return { mode: P.mode, swapped: !!P.v, clip: P.v ? P.v.cur : null, clips: P.v ? P.v.clipNames : null, boost: P.v ? !!P.v.boost : false, x: +P.p.g.position.x.toFixed(2), z: +P.p.g.position.z.toFixed(2) };
+              })
+            };
+          },
+          greet: function (i) { var P = people[i]; if (P && P.greetT == null) P.greetT = perfNow; }
+        };
+      })();
+
+      /* the Vinish tick: same people[] state machine, mixer first,
+         bone-offset layer second (never accumulated). Greeting
+         contract is the registry's greetT, exactly as before. */
+      function tickVinishPerson(P, now, dt) {
+        var V = P.v, g = P.p.g, B = V.bones;
+        var GREET_LEN = 2.6;
+        var gE = (P.greetT != null) ? now - P.greetT : -1;
+        var greeting = false, gEnv = 0;
+        if (P.mode === 'run') {
+          // tap answer: one full lap at boosted pace, Run clip and
+          // ground speed scaled together so the feet do not slide
+          if (gE >= 0 && !V.boost) V.boost = { ang0: P.ang, dir: Math.sign(P.speed) || 1 };
+          if (V.boost) {
+            if ((P.ang - V.boost.ang0) * V.boost.dir >= Math.PI * 2) { V.boost = null; P.greetT = null; }
+            else greeting = true;
+          } else if (gE >= 0) P.greetT = null;
+        } else if (gE >= 0) {
+          if (gE >= GREET_LEN) P.greetT = null;
+          else { greeting = true; gEnv = Math.sin(Math.min(1, gE / GREET_LEN) * Math.PI); }
+        }
+        var camYaw = Math.atan2(camera.position.x - g.position.x, camera.position.z - g.position.z);
+        var wantClip = 'Idle', wantYaw = V.homeYaw;
+        if (P.mode === 'walk') {
+          var mv = greeting ? Math.max(0, 1 - gE / 0.45) : 1;
+          P.ang += P.speed * dt * mv;
+          g.position.set(Math.cos(P.ang) * P.r, 0, Math.sin(P.ang) * P.r);
+          wantClip = (greeting && gE > 0.45) ? 'Idle' : 'Walk';
+          if (V.actions.Walk) V.actions.Walk.timeScale = greeting ? Math.max(0.12, mv) : 1;
+          wantYaw = (greeting && gE > 0.3) ? camYaw
+            : Math.atan2(-Math.sin(P.ang) * Math.sign(P.speed), Math.cos(P.ang) * Math.sign(P.speed));
+          V.yaw = vDampYaw(V.yaw, wantYaw, (greeting && gE > 0.3) ? 5 : 8, dt);
+          g.rotation.set(0, V.yaw, 0);
+        } else if (P.mode === 'run') {
+          var bf = V.boost ? 2.3 : 1;
+          P.ang += P.speed * dt * bf;
+          g.position.set(Math.cos(P.ang) * P.r, 0, Math.sin(P.ang) * P.r);
+          wantClip = 'Run';
+          if (V.actions.Run) V.actions.Run.timeScale = bf;
+          wantYaw = Math.atan2(-Math.sin(P.ang) * Math.sign(P.speed), Math.cos(P.ang) * Math.sign(P.speed));
+          V.yaw = vDampYaw(V.yaw, wantYaw, 10, dt);
+          g.rotation.set(0, V.yaw, 0);
+        } else {
+          if (P.mode === 'talk' && P.talker && greeting) wantYaw = camYaw;
+          V.yaw = vDampYaw(V.yaw, wantYaw, 5, dt);
+          g.rotation.set(P.mode === 'pray' ? 0.045 : 0, V.yaw, 0);
+        }
+        vSetClip(V, wantClip, 0.35);
+        V.mixer.update(dt);
+        /* ---- bone-offset layer (post-mixer, recomputed fresh) ---- */
+        if (P.mode === 'pray') {
+          var bowW = greeting ? (1 - gEnv) : 1;   // the tap answer: she looks up
+          var bow = (0.30 + 0.07 * Math.sin(now * 0.45 + P.ph)) * bowW;
+          vOff(B.Head, bow, 0, 0);
+          vOff(B.Neck, bow * 0.35, 0, 0);
+          // the clasp, tuned on the rig against measured wrist
+          // positions: on these bones the y axis is what draws the
+          // hands together — wrists land 0.19 apart at sternum
+          // height in front of the chest (the x/z-only first guess
+          // left them 0.87 apart, holding an invisible tray)
+          vOff(B.UpperArm_L, -0.35, -0.62, -0.30);
+          vOff(B.UpperArm_R, -0.35, 0.62, 0.30);
+          vOff(B.LowerArm_L, -0.80, -2.30, -0.15);
+          vOff(B.LowerArm_R, -0.80, 2.30, 0.15);
+        } else if (P.mode === 'talk') {
+          vOff(B.Head, 0, Math.sin(now * 0.5 + P.ph) * 0.16, 0);
+          if (P.talker) {
+            var burst = Math.max(0, Math.sin(now * 0.45 + P.ph));
+            burst = burst * burst * burst;
+            vOff(B.UpperArm_R, -0.52 * burst + Math.sin(now * 5.2) * 0.20 * burst, 0, 0);
+            vOff(B.LowerArm_R, -0.48 * burst + Math.sin(now * 6.1) * 0.28 * burst, 0, 0);
+            vOff(B.LowerArm_L, -0.18, 0, 0);
+            if (greeting) {   // turns (yaw above) and waves
+              vOff(B.UpperArm_R, -1.55 * gEnv, 0, 0.55 * gEnv);
+              vOff(B.LowerArm_R, -0.35 * gEnv + Math.sin(now * 9) * 0.38 * gEnv, 0, 0);
+            }
+          } else {
+            vOff(B.Head, Math.max(0, Math.sin(now * 0.9 + P.ph * 2)) * 0.12, 0, 0);
+            if (greeting) {   // a bigger nod, one small wave
+              vOff(B.Head, 0.30 * gEnv * (0.65 + 0.35 * Math.sin(now * 5.5)), 0, 0);
+              vOff(B.UpperArm_R, -0.6 * gEnv, 0, 0.3 * gEnv);
+            }
+          }
+        } else if (P.mode === 'stand') {
+          vOff(B.Head, 0, Math.sin(now * 0.33 + P.ph) * 0.28, 0);
+          if (greeting) {   // grandma nods
+            vOff(B.Head, 0.30 * gEnv * (0.65 + 0.35 * Math.sin(now * 5.5)), 0, 0);
+            vOff(B.Neck, 0.12 * gEnv, 0, 0);
+          }
+        } else if (P.mode === 'walk' && greeting) {
+          vOff(B.UpperArm_R, -1.55 * gEnv, 0, 0.55 * gEnv);
+          vOff(B.LowerArm_R, -0.35 * gEnv + Math.sin(now * 9) * 0.38 * gEnv, 0, 0);
+          if (gE > 1.95) vOff(B.Head, 0.26 * Math.sin(Math.PI * (gE - 1.95) / 0.65), 0, 0);   // a nod to finish
+        }
+        // breath vapour for the still trades
+        if (V.breath) {
+          if (P.mode === 'stand' || P.mode === 'pray' || P.mode === 'talk') {
+            var bc = ((now * 0.25 + P.ph * 0.37) % 1);
+            var bEnv = bc < 0.32 ? Math.sin(bc / 0.32 * Math.PI) : 0;
+            V.breath.material.opacity = bEnv * 0.20;
+            var bs = 0.06 + bc * 0.10;
+            V.breath.scale.set(bs, bs, 1);
+            V.breath.position.z = 0.24 + bc * 0.12;
+            V.breath.position.y = 0.05 + bc * 0.03;
+          } else {
+            V.breath.material.opacity = 0;
+          }
+        }
+      }
       function tickPeople(now, dt) {
         for (var i = 0; i < people.length; i++) {
           var P = people[i], pt = P.p.parts, g = P.p.g;
+          if (P.v) { tickVinishPerson(P, now, dt); continue; }   // (vinish) recast slots run on mixer + bone offsets
           // (opt2-x) tap greeting state: 2.2 s from the tap
           var gE = (P.greetT != null) ? now - P.greetT : -1;
           var greeting = gE >= 0 && gE < 2.2;
