@@ -808,36 +808,47 @@
          ribbonTick is called from the main loop. ---- */
       var ribbonTick = null;
       (function buildTreeRibbon() {
-        var turns = 1.0, y0 = 1.35, y1 = 6.95, seg = 150, halfW = 0.038;
-        var posArr = [], idxArr = [], uvArr = [], baseArr = [], radArr = [], phArr = [], ampArr = [];
+        /* (ribbon3) Miller 01:09: softer, the WHOLE band flying,
+           and THREE wraps hugging the crown. Turns 1 -> 3 over
+           y 1.15..7.35, radius still prof x1.06 + 0.30 — inside
+           the ornaments (x1.17) and the light strings (x1.20), so
+           the three contour layers never intersect. The wave is
+           now a TRAVELLING wave: phase runs along the band's own
+           length (ph = tt * 13) and time subtracts, so a swell is
+           born low, rides up the spiral and out along the tail,
+           with a tangential component so the band sways sideways
+           like cloth, not just in and out. Amplitude envelope
+           swells mid-band and calms at both anchored ends. */
+        var turns = 3.0, y0 = 1.15, y1 = 7.05, seg = 330, halfW = 0.034;
+        var posArr = [], idxArr = [], uvArr = [], baseArr = [], radArr = [], tanArr = [], phArr = [], ampArr = [];
         function profR(y) { return TREE_R * Math.pow(Math.max(0.02, 1 - y / TREE_H), 0.82) * 1.06 + 0.30; }
         for (var i = 0; i <= seg; i++) {
-          var t = i / seg;                    // 0..1 spiral, 1..1.3 tail (in tTail below)
-          var tt = t * 1.3;                   // extended parameter: spiral ends at tt=1
+          var t = i / seg;                    // 0..1 spiral, then tail (in tt below)
+          var tt = t * 1.18;                  // extended parameter: spiral ends at tt=1, tail 0.22
           var ang, y, r;
           if (tt <= 1) {
             ang = tt * Math.PI * 2 * turns + 0.7;
             y = y0 + (y1 - y0) * tt;
             r = profR(y);
           } else {
-            var tf = tt - 1;                  // free tail: unwraps outward and droops
-            ang = Math.PI * 2 * turns + 0.7 + tf * 1.5;
-            y = y1 - tf * 2.6 + Math.sin(tf * Math.PI) * 0.3;
-            r = profR(y1) + tf * 1.1;
+            var tf = (tt - 1) / 0.18;         // free tail: shorter and gentler than round 4's
+            ang = Math.PI * 2 * turns + 0.7 + tf * 1.1;
+            y = y1 - tf * tf * 1.4 + Math.sin(tf * Math.PI) * 0.22;   // quadratic ease-in: the tail leaves the spiral tangentially, no peaked kink at the crown
+            r = profR(y1) + tf * tf * 0.8;
           }
           var slope = Math.atan2(TREE_R * 0.82 / TREE_H * Math.pow(Math.max(0.02, 1 - Math.min(y, TREE_H * 0.98) / TREE_H), -0.18), 1);
           var wy = Math.cos(slope) * halfW, wr = Math.sin(slope) * halfW;
           var ca = Math.cos(ang), sa = Math.sin(ang);
-          var amp = tt <= 1 ? 0.35 + tt * 0.75 : 1.1 + (tt - 1) * 5.5;   // the tail flutters hardest
+          var amp = tt <= 1 ? 0.45 + 0.55 * Math.pow(Math.sin(tt * Math.PI), 0.7) : 1.0 + (tt - 1) * 2.2;   // swell mid-band, tail freest
           for (var side = 0; side < 2; side++) {
             var sgn = side === 0 ? -1 : 1;
-            var curl = Math.sin((side) * Math.PI) * 0.0;   // placeholder kept simple: curl baked via radial offset below
             var bx = ca * (r + sgn * wr) + ca * 0.012 * (side - 0.5);
             var bz = sa * (r + sgn * wr) + sa * 0.012 * (side - 0.5);
             var by = y + sgn * wy + (side - 0.5) * 0.02;
             posArr.push(bx, by, bz);
             baseArr.push(bx, by, bz);
             radArr.push(ca, 0, sa);
+            tanArr.push(-sa, 0, ca);
             phArr.push(tt * 13.0);
             ampArr.push(amp);
             uvArr.push(tt * 10, side);
@@ -850,22 +861,28 @@
         g.setIndex(idxArr);
         g.computeVertexNormals();
         var m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
-          color: 0xd9b878, metalness: 0.38, roughness: 0.34,
-          emissive: 0x33200a, emissiveIntensity: 0.5,
-          transparent: true, opacity: 0.88, side: THREE.DoubleSide
+          color: 0xd9b878, metalness: 0.22, roughness: 0.5,
+          emissive: 0x33200a, emissiveIntensity: 0.38,
+          transparent: true, opacity: 0.8, side: THREE.DoubleSide
         }));
         scene.add(m);
         var posAttr = g.attributes.position;
         ribbonTick = function (now) {
           var arr = posAttr.array;
           for (var vi = 0; vi < phArr.length; vi++) {
-            var w1 = Math.sin(now * 1.9 + phArr[vi]) * 0.055 * ampArr[vi];
-            var w2 = Math.sin(now * 1.15 + phArr[vi] * 0.6) * 0.03 * ampArr[vi];
-            arr[vi * 3] = baseArr[vi * 3] + radArr[vi * 3] * (w1 + w2);
-            arr[vi * 3 + 1] = baseArr[vi * 3 + 1] + Math.sin(now * 1.45 + phArr[vi] * 1.3) * 0.028 * ampArr[vi];
-            arr[vi * 3 + 2] = baseArr[vi * 3 + 2] + radArr[vi * 3 + 2] * (w1 + w2);
+            var ph = phArr[vi], amp = ampArr[vi];
+            // travelling wave: phase = position along band - time,
+            // so swells MOVE along the silk instead of pulsing in
+            // place; long wavelengths only (no jitter)
+            var wR = Math.sin(ph - now * 2.6) * 0.050 * amp + Math.sin(ph * 0.45 - now * 1.25) * 0.026 * amp;
+            var wT = Math.sin(ph - now * 2.6 + 0.9) * 0.034 * amp;   // sideways cloth sway, quarter-phase behind the radial swell
+            var wY = Math.sin(ph * 0.6 - now * 1.7) * 0.020 * amp;
+            arr[vi * 3] = baseArr[vi * 3] + radArr[vi * 3] * wR + tanArr[vi * 3] * wT;
+            arr[vi * 3 + 1] = baseArr[vi * 3 + 1] + wY;
+            arr[vi * 3 + 2] = baseArr[vi * 3 + 2] + radArr[vi * 3 + 2] * wR + tanArr[vi * 3 + 2] * wT;
           }
           posAttr.needsUpdate = true;
+          g.computeVertexNormals();   // 662 verts — cheap, and the light now rides the moving cloth instead of a frozen shading
         };
       })();
 
