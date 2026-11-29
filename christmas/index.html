@@ -234,7 +234,7 @@
           rig.tPhi += rig.velPhi * dt * 60 * 0.016;
           rig.velTheta *= Math.pow(0.06, dt);
           rig.velPhi *= Math.pow(0.06, dt);
-          rig.tPhi = Math.max(0.92, Math.min(1.58, rig.tPhi));
+          rig.tPhi = Math.max(0.55, Math.min(1.58, rig.tPhi));   // (zoom) matches the drag phi floor
         }
         if (camTrans) {
           camTrans.t += dt;
@@ -271,7 +271,12 @@
           view.target.lerp(gTarget, k);
         }
 
-        var ph = Math.max(0.85, Math.min(1.58, view.phi));
+        var ph = Math.max(0.5, Math.min(1.58, view.phi));   // (zoom) view phi floor follows the rig floor
+        // (zoom) fog breathes with distance: untouched at the
+        // approved framings (radius <= 26), easing to 0.0115 at
+        // radius 46 so the overview stays readable while the
+        // ground-disc edge (r72) stays fog-buried
+        scene.fog.density = 0.017 - 0.0055 * Math.max(0, Math.min(1, (view.radius - 26) / 20));
         var sp = Math.sin(ph), y = Math.cos(ph);
         camera.position.set(
           view.target.x + view.radius * sp * Math.sin(view.theta),
@@ -5593,8 +5598,12 @@
          (opt3-4) round 2 bound the pinch to BOTH camera zoom and
          the particle galaxy spread, so on a phone you could never
          simply lean in to look at a model. The pinch is the
-         camera's now (radius clamp [8.5, 26] unchanged); the
-         spread + storm-thickening flourish moved to a double-tap. */
+         camera's now; the spread + storm-thickening flourish
+         moved to a double-tap.
+         (zoom) radius clamp widened [8.5, 26] -> [5, 46] and the
+         phi floor lowered 0.92 -> 0.55, both on Miller's ask:
+         pinch in for near detail, pinch out + tilt up for a
+         full-town overlook. Anchoring/ratio logic unchanged. */
       var dragging = false, pinching = false, userZoomed = false;
       var pointers = new Map();
       var lastX = 0, lastY = 0, lastMoveT = 0;
@@ -5663,7 +5672,7 @@
           // fingers twice as far apart = half the radius, anchored
           // at the gesture's start so it tracks the hand exactly
           userZoomed = true;
-          rig.tRadius = Math.max(8.5, Math.min(26, pinchStartRadius * pinchStartDist / Math.max(24, nd)));
+          rig.tRadius = Math.max(5, Math.min(46, pinchStartRadius * pinchStartDist / Math.max(24, nd)));   // (zoom) range widened 8.5–26 -> 5–46: closer detail, full-town overview
           pinchDist = nd;
           // two-finger drag = pan: the midpoint carries the scene
           var mid = { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 };
@@ -5689,7 +5698,7 @@
           var dt = Math.max(1, now - lastMoveT) / 1000;
           lastMoveT = now;
           rig.tTheta -= dx * 0.0060;
-          rig.tPhi = Math.max(0.92, Math.min(1.58, rig.tPhi - dy * 0.0040));
+          rig.tPhi = Math.max(0.55, Math.min(1.58, rig.tPhi - dy * 0.0040));   // (zoom) phi floor lowered so a far pinch-out can tilt into a true overlook
           // (opt4-3) release velocity is smoothed, not the last
           // raw frame's — a flick ends in a glide, not a jerk
           rig.velTheta = rig.velTheta * 0.62 + (-dx * 0.0060 / dt * 0.016) * 0.38;
@@ -5828,7 +5837,7 @@
         userZoomed = true;
         tourHoldUntil = performance.now() / 1000 + 20;   // (opt2-x) wheel counts as the hand too — the tour waits
         cancelFlight();
-        rig.tRadius = Math.max(8.5, Math.min(26, rig.tRadius + e.deltaY * 0.012));
+        rig.tRadius = Math.max(5, Math.min(46, rig.tRadius + e.deltaY * 0.012));   // (zoom) same widened range as pinch
         spreadTarget = 0.45;
         setTimeout(function () { if (!pinching) spreadTarget = 0; }, 160);
         rig.lastTouch = performance.now() / 1000;
