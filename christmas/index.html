@@ -4711,11 +4711,13 @@
          re-triggering just moves the system and resets births. ---- */
       var greetPts = null, greetBirth = null, GREET_N = 0;
       (function buildGreeting() {
-        // (opt2-x) Miller's final layout: the greeting is TWO
-        // lines in one formation — 「圣诞快乐」 big on top as the
-        // main text, "Merry Christmas" small beneath it as a
-        // companion line, both sampled into the same pool so
-        // they form, dwell and dissolve on one rhythm.
+        // (opt2-x) Miller's layout: the greeting is TWO lines in
+        // one formation — 「圣诞快乐」 big on top as the main
+        // text, "Merry Christmas" small beneath it as a companion
+        // line, both sampled into the same pool so they form,
+        // dwell and dissolve on one rhythm.
+        // (gift3) plus a THIRD layer beneath the English: a small
+        // particle Christmas tree (see addTree below).
         var W = 1200, H = 430;
         var cv = document.createElement('canvas');
         cv.width = W; cv.height = H;
@@ -4734,21 +4736,69 @@
           }
         }
         if (!raw.length) return;
-        GREET_N = raw.length;
         var worldW = 4.4, worldH = worldW * (H / W);
+        // (gift3) THIRD layer, on Miller's word: a small particle
+        // Christmas tree condenses BELOW the English line — the
+        // two text layers above are sampled exactly as before;
+        // the tree is generated procedurally at the same point
+        // density and joins the SAME pool (no second system), so
+        // all three layers form, dwell and dissolve on one rhythm.
+        var items = [];   // [x, y, r, g, b, size]
+        for (var ti = 0; ti < raw.length; ti++) {
+          var warmT = 0.9 + Math.random() * 0.10;
+          items.push([(raw[ti][0] / W - 0.5) * worldW, (0.5 - raw[ti][1] / H) * worldH,
+            1.0 * warmT, 0.82 * warmT, 0.45 * warmT, 0.24 + Math.random() * 0.12]);
+        }
+        (function addTree() {
+          var step = 0.016;
+          function inStar(x, y) {
+            // 5-point star, centre (0,-0.615), outer r 0.085
+            var dx = x, dy = y + 0.615, rr = Math.sqrt(dx * dx + dy * dy);
+            if (rr > 0.085) return false;
+            var ang = Math.atan2(dy, dx);
+            var fold = Math.abs(((ang * 5 / Math.PI) % 2 + 2) % 2 - 1);   // 0 at points, 1 at valleys
+            return rr < 0.036 + fold * 0.049;
+          }
+          // three foliage tiers: [topY, botY, halfTop, halfBot]
+          var tiers = [[-0.70, -0.88, 0.05, 0.30], [-0.84, -1.04, 0.07, 0.38], [-1.00, -1.22, 0.09, 0.46]];
+          for (var gy = -1.32; gy < -0.52; gy += step) {
+            for (var gx = -0.48; gx < 0.48; gx += step) {
+              var jx = gx + (Math.random() - 0.5) * 0.008, jy = gy + (Math.random() - 0.5) * 0.008;
+              if (inStar(jx, jy)) {
+                var warmS = 0.92 + Math.random() * 0.08;
+                items.push([jx, jy, 1.0 * warmS, 0.82 * warmS, 0.45 * warmS, 0.30 + Math.random() * 0.12]);
+                continue;
+              }
+              var inTier = false;
+              for (var k = 0; k < tiers.length; k++) {
+                var T = tiers[k];
+                if (jy <= T[0] && jy >= T[1]) {
+                  var hw = T[2] + (T[3] - T[2]) * (T[0] - jy) / (T[0] - T[1]);
+                  if (Math.abs(jx) < hw) { inTier = true; break; }
+                }
+              }
+              if (inTier) {
+                var gv = 0.85 + Math.random() * 0.25;
+                items.push([jx, jy, 0.30 * gv, 0.78 * gv, 0.38 * gv, 0.24 + Math.random() * 0.12]);
+              } else if (jy <= -1.22 && jy >= -1.32 && Math.abs(jx) < 0.05) {
+                items.push([jx, jy, 0.50, 0.33, 0.18, 0.24 + Math.random() * 0.12]);   // trunk
+              }
+            }
+          }
+        })();
+        GREET_N = items.length;
         var pos = new Float32Array(GREET_N * 3), vel = new Float32Array(GREET_N * 3);
         var col = new Float32Array(GREET_N * 3), birth = new Float32Array(GREET_N);
         var life = new Float32Array(GREET_N), size = new Float32Array(GREET_N);
         for (var i = 0; i < GREET_N; i++) {
-          pos[i * 3] = (raw[i][0] / W - 0.5) * worldW;
-          pos[i * 3 + 1] = (0.5 - raw[i][1] / H) * worldH;
+          pos[i * 3] = items[i][0];
+          pos[i * 3 + 1] = items[i][1];
           pos[i * 3 + 2] = (Math.random() - 0.5) * 0.05;
           vel[i * 3] = (Math.random() - 0.5) * 0.05;
           vel[i * 3 + 1] = 0.30 + Math.random() * 0.07;
           vel[i * 3 + 2] = (Math.random() - 0.5) * 0.05;
-          var warm = 0.9 + Math.random() * 0.10;   // (opt3-1) was 0.9 + rand*0.25 (peak x1.15 colour under a x2.25 core): the gift text gets the same dimming prescription as the lyrics
-          col[i * 3] = 1.0 * warm; col[i * 3 + 1] = 0.82 * warm; col[i * 3 + 2] = 0.45 * warm;
-          birth[i] = -100; life[i] = 3.4; size[i] = 0.24 + Math.random() * 0.12;   // (opt3-1) point size 0.30–0.48 -> 0.24–0.36, same anti-fusion logic as the glyph shrink
+          col[i * 3] = items[i][2]; col[i * 3 + 1] = items[i][3]; col[i * 3 + 2] = items[i][4];
+          birth[i] = -100; life[i] = 3.4; size[i] = items[i][5];   // (opt3-1) point size 0.30–0.48 -> 0.24–0.36, same anti-fusion logic as the glyph shrink
         }
         greetBirth = birth;
         var geo = new THREE.BufferGeometry();
@@ -4863,7 +4913,7 @@
             }
             if (!d.greeted && e > 0.30) {
               d.greeted = true;
-              showGreeting(root.position.x, 2.0, root.position.z, now);
+              showGreeting(root.position.x, 2.2, root.position.z, now);   // (gift3) +0.2: the new tree layer hangs below the text and must clear the opened lid
             }
           } else if (it.kind === 'snowman') {
             if (e > 2.6) {
