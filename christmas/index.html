@@ -2087,14 +2087,22 @@
       }
       /* (fwshow) the firework crate's ground plan, shared by the
          people build (the operator's slot) and the fireworks
-         section (the crate, the ignition state machine). The crate
-         sits on the green's church-side edge at r 6.5 — clear of
-         the r 7.4 runners and the r 10.6/11.5 walker rings; the
-         operator stands post ~2.2 units further out. fwLocal maps
-         crate-local offsets through the crate's facing (front
-         pointing away from the tree). */
-      var FW_BOX = { x: 5.2, z: -3.9 };
-      var FW_POST = { x: 6.95, z: -5.2 };
+         section (the crate, the ignition state machine). fwLocal
+         maps crate-local offsets through the crate's facing
+         (front pointing away from the tree). */
+      // (fwfix) relocated on Miller's word to the emptiest
+      // ground in town: the open snowfield at the north edge,
+      // past the far house ring — no lamp cluster, no warm
+      // windows behind it (dark backdrop, so the fuse sparks
+      // and the climb read clean), clear of the walker rings
+      // (r 10.6/11.5), the r 7.4 runners and every path; the
+      // nearest pine is ~8 m away, the nearest house ~9 m.
+      // (The old plaza spot sat 0.58 m from the pine at
+      // (4.7,-3.6), its crown overhanging the crate.) The post
+      // stands on the town side; IGN/RET/FUSE derive from
+      // these two points via fwLocal as before.
+      var FW_BOX = { x: -16, z: -22 };
+      var FW_POST = { x: -14.7, z: -20.2 };
       var FW_TH = Math.atan2(FW_BOX.x, FW_BOX.z);
       function fwLocal(lx, lz) {
         var c = Math.cos(FW_TH), s = Math.sin(FW_TH);
@@ -2446,10 +2454,24 @@
         }
       }
       function tickPeople(now, dt) {
+        // (fwfix) the operator ticks FIRST and every slot is
+        // ticked in isolation: he sits last in people[], so a
+        // per-frame throw in any earlier slot's tick would
+        // starve his state machine indefinitely while the rest
+        // of the scene stayed alive — the exact real-phone
+        // symptom (the tap path worked, the scheduled
+        // auto-ignition never ran). One bad slot now costs at
+        // most its own tick, never anyone else's.
+        if (fwOpP) { try { tickFwOperator(fwOpP, now, dt); } catch (e) {} }
         for (var i = 0; i < people.length; i++) {
-          var P = people[i], pt = P.p.parts, g = P.p.g;
-          if (P.fwop) { tickFwOperator(P, now, dt); continue; }   // (fwshow) the operator runs his own ignition state machine, placeholder or Vinish alike
-          if (P.v) { tickVinishPerson(P, now, dt); continue; }   // (vinish) recast slots run on mixer + bone offsets
+          var P = people[i];
+          if (P.fwop) continue;
+          try { tickPersonSlot(P, now, dt); } catch (e) {}
+        }
+      }
+      function tickPersonSlot(P, now, dt) {
+          var pt = P.p.parts, g = P.p.g;
+          if (P.v) { tickVinishPerson(P, now, dt); return; }   // (vinish) recast slots run on mixer + bone offsets
           // (opt2-x) tap greeting state: 2.2 s from the tap
           var gE = (P.greetT != null) ? now - P.greetT : -1;
           var greeting = gE >= 0 && gE < 2.2;
@@ -2559,7 +2581,6 @@
               g.rotation.y += smootherstep(Math.min(1, gE / 1.5)) * Math.PI * 2;
             }
           }
-        }
       }
 
       /* ---------------- plaza stone rings, trodden path, snow piles ---------------- */
@@ -4677,7 +4698,7 @@
       }
       // test/debug surface, same spirit as __vinish
       window.__fwshow = {
-        state: function () { var P = fwOpP; return P && P.fw ? { state: P.fw.state, shows: P.fw.shows, queued: P.fw.queued, swapped: !!P.v, x: +P.p.g.position.x.toFixed(2), z: +P.p.g.position.z.toFixed(2) } : null; },
+        state: function () { var P = fwOpP; return P && P.fw ? { state: P.fw.state, shows: P.fw.shows, queued: P.fw.queued, swapped: !!P.v, nextAutoIn: +(P.fw.nextAuto - perfNow).toFixed(1), x: +P.p.g.position.x.toFixed(2), z: +P.p.g.position.z.toFixed(2) } : null; },   // (fwfix) nextAutoIn: a stalled schedule is now visible at a glance
         request: function () { fwRequestShow(); }
       };
 
