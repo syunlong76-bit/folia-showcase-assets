@@ -1520,11 +1520,55 @@
         color: 0xdde7f2, roughness: 0.92,
         alphaMap: SNOW_ALPHA_TEX, alphaTest: 0.38
       });
-      var snowBatches = new Map();   // parent -> { cap: [geo], slab: [geo] }
+      /* (snow2, DS-reviewed) V2 ground-snow dome: the old dome's
+         noise was +-7.5% radial — the SILHOUETTE stayed a smooth
+         round bun. V2 adds a low-frequency outline octave (+-13%)
+         so the profile itself goes irregular, a seed-chosen
+         elongation (piles are not round), a base skirt that tucks
+         inward and flattens (settled edge, not a hard cut), and a
+         BAKED vertex-colour AO (base ring 0.68 -> crown 1.0) so
+         the contact line reads without any new light or draw
+         call. Batch 1 scope: ground piles + ploughed ridges only;
+         roof/car caps stay on V1 until Miller passes the look. */
+      function makeSnowDomeV2(seed) {
+        var geo = new THREE.SphereGeometry(1, 22, 14);
+        var pos = geo.attributes.position;
+        var cols = new Float32Array(pos.count * 3);
+        var stretch = 1.12 + snowNoise3(seed * 3.7, 1.1, 2.2, seed) * 0.30;
+        for (var i = 0; i < pos.count; i++) {
+          var vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+          var nLow = snowNoise3(vx * 0.85 + seed * 7.3, vy * 0.85, vz * 0.85, seed);
+          var nMid = snowNoise3(vx * 1.9 + seed * 3.1, vy * 1.9, vz * 1.9, seed * 2.0);
+          var nHi = snowNoise3(vx * 4.6, vy * 4.6 + seed * 5.7, vz * 4.6, seed * 3.0);
+          var bump = 1 + (nLow - 0.5) * 0.26 + (nMid - 0.5) * 0.10 + (nHi - 0.5) * 0.05;
+          var droop = vy < -0.55 ? (vy + 0.55) * 0.10 : 0;
+          var nx = vx * bump * stretch, ny = vy * bump + droop, nz = vz * bump;
+          if (vy < -0.30) {
+            var sk = Math.min(1, (-0.30 - vy) / 0.70);
+            nx *= 1 - sk * 0.13; nz *= 1 - sk * 0.13;
+            ny = ny * (1 - sk * 0.25) - sk * 0.02;
+          }
+          pos.setXYZ(i, nx, ny, nz);
+          var ao = 0.68 + 0.32 * Math.min(1, Math.max(0, (vy + 0.55) / 1.1));
+          ao *= 0.94 + nMid * 0.10;
+          cols[i * 3] = ao; cols[i * 3 + 1] = ao; cols[i * 3 + 2] = ao;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        geo.computeVertexNormals();
+        return geo;
+      }
+      var SNOW_DOMES_V2 = [makeSnowDomeV2(11), makeSnowDomeV2(23), makeSnowDomeV2(37), makeSnowDomeV2(51)];
+      var SNOW_CAP_MAT_V2 = new THREE.MeshStandardMaterial({
+        color: 0xdde7f2, roughness: 0.95,
+        alphaMap: SNOW_ALPHA_TEX, alphaTest: 0.38,
+        vertexColors: true
+      });
+      var snowBatches = new Map();   // parent -> { cap: [geo], slab: [geo], cap2: [geo] }
       var snowFinalized = false;
       function snowBatchFor(parent, kind) {
         var b = snowBatches.get(parent);
-        if (!b) { b = { cap: [], slab: [] }; snowBatches.set(parent, b); }
+        if (!b) { b = { cap: [], slab: [], cap2: [] }; snowBatches.set(parent, b); }
+        if (!b[kind]) b[kind] = [];
         return b[kind];
       }
       function snowXform(geo, x, y, z, sx, sy, sz, rx, ry, rz) {
@@ -1570,12 +1614,42 @@
             rx || 0, { rz: rz || 0 });
         }
       }
-      /* (opt4-1) a ground snow pile is a CLUSTER of three domes,
-         never one squashed disc */
+      function snowCapV2(parent, x, y, z, sx, sy, sz, rx, opts) {
+        var dome = SNOW_DOMES_V2[(Math.random() * SNOW_DOMES_V2.length) | 0];
+        var ry = (opts && opts.ry) || 0, rz = (opts && opts.rz) || 0;
+        if ((opts && opts.live) || snowFinalized) {
+          var m = new THREE.Mesh(dome, SNOW_CAP_MAT_V2);
+          m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+          m.rotation.set(rx || 0, ry, rz);
+          m.receiveShadow = true;
+          parent.add(m); return m;
+        }
+        snowBatchFor(parent, 'cap2').push(snowXform(dome, x, y, z, sx, sy, sz, rx, ry, rz));
+        return null;
+      }
+      /* (opt4-1) a ground snow pile is a CLUSTER of domes, never
+         one squashed disc; (snow2) V2 domes, wider asymmetric
+         spread, a fourth member on the big piles */
       function snowPile(x, z, s, y) {
-        snowCap(scene, x, y || 0.02, z, s, s * 0.30, s * 0.86);
-        snowCap(scene, x + s * 0.55, (y || 0.02), z + s * 0.3, s * 0.62, s * 0.20, s * 0.55);
-        snowCap(scene, x - s * 0.5, (y || 0.02), z - s * 0.28, s * 0.55, s * 0.17, s * 0.5);
+        var yy = y || 0.02;
+        snowCapV2(scene, x, yy, z, s, s * 0.30, s * 0.86, 0, { ry: srand() * 3.1 });
+        snowCapV2(scene, x + s * 0.58, yy, z + s * 0.32, s * 0.62, s * 0.20, s * 0.55, 0, { ry: srand() * 3.1 });
+        snowCapV2(scene, x - s * 0.52, yy, z - s * 0.30, s * 0.55, s * 0.17, s * 0.50, 0, { ry: srand() * 3.1 });
+        if (s > 0.95) snowCapV2(scene, x + s * 0.08, yy, z - s * 0.58, s * 0.45, s * 0.14, s * 0.40, 0, { ry: srand() * 3.1 });
+      }
+      /* (snow2) a PLOUGHED ridge, not a row of round piles: a
+         chain of elongated V2 domes along +x, ends tapered down,
+         heights alternating in shovel-length steps, the line
+         itself jittered a breath off straight */
+      function snowRidge(x0, x1, z) {
+        var len = x1 - x0, n = Math.max(3, Math.round(len / 1.15));
+        for (var i = 0; i < n; i++) {
+          var f = n === 1 ? 0.5 : i / (n - 1);
+          var taper = 0.45 + 0.55 * Math.pow(Math.sin(Math.PI * f), 0.7);
+          var hh = 0.21 * taper * (i % 2 ? 0.86 : 1.0);
+          snowCapV2(scene, x0 + f * len, 0.02, z + (srand() - 0.5) * 0.10,
+            0.88, hh, 0.52, 0, { ry: (srand() - 0.5) * 0.35 });
+        }
       }
       // roof-snow segments and other box snow, merged per parent
       // alongside the caps (SNOW_MAT batch, no alpha fringe)
@@ -1610,7 +1684,7 @@
       }
       function finalizeSnow() {
         snowBatches.forEach(function (b, parent) {
-          [['cap', SNOW_CAP_MAT], ['slab', SNOW_MAT]].forEach(function (pair) {
+          [['cap', SNOW_CAP_MAT], ['slab', SNOW_MAT], ['cap2', SNOW_CAP_MAT_V2]].forEach(function (pair) {
             var geos = b[pair[0]];
             if (!geos.length) return;
             var mesh;
@@ -3115,13 +3189,12 @@
           var kerb = new THREE.Mesh(new THREE.BoxGeometry(42, 0.11, 0.2), stdMat(0x565f73, 1));
           kerb.position.set(0, 0.05, 21.15);
           scene.add(kerb);
-          // ploughed ridges along both street edges (gaps at the
-          // plaza path and the chapel lane)
-          for (var px3 = -17; px3 <= 17; px3 += 3.1 + srand() * 1.2) {
-            if (px3 > 1.2 && px3 < 5.2) continue;
-            snowPile(px3 + (srand() - 0.5), 13.7, 0.85 + srand() * 0.5);
-            if (srand() > 0.45) snowPile(px3 + 1.4, 20.9, 0.7 + srand() * 0.4);
-          }
+          // (snow2) ploughed ridges along both street edges —
+          // long tapered RIDGES now, not rows of round piles
+          // (gap on the north edge at the plaza path)
+          snowRidge(-17.5, 1.2, 13.7);
+          snowRidge(5.2, 17.5, 13.7);
+          snowRidge(-17.5, 17.5, 20.9);
           // street furniture: two litter bins on the sidewalk
           [-8.5, 9.8].forEach(function (bx) {
             var bin = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.18, 0.52, 12), stdMat(0x2c4638, 0.8));
