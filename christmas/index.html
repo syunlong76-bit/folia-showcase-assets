@@ -1163,6 +1163,27 @@
         return e;
       }
 
+      /* (chimney) the town-wide chimney registry: every roof
+         stack in town, with the world position of its mouth.
+         The Santa line reads window.__chimneys for its
+         "tap any chimney" routing; each stack also carries a
+         scene-level invisible tap proxy registered as kind
+         'chimney' (a proxy, not the building mesh, so the
+         building's own ixRoot stamp is never overwritten). */
+      var CHIMNEYS = [];
+      window.__chimneys = CHIMNEYS;
+      function regChimney(name, x, y, z) {
+        CHIMNEYS.push({ name: name, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2) });
+      }
+      function chimneyProxy(name, x, topY, z) {
+        regChimney(name, x, topY, z);
+        var glow = glowSpr(x, topY + 0.3, z, 1.15, 1.0, 0.85, 0.5, 0);
+        var proxy = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.9), new THREE.MeshBasicMaterial({ visible: false }));
+        proxy.position.set(x, topY - 0.55, z);
+        scene.add(proxy);
+        registerInteractive(proxy, 'chimney', { glow: glow, fired: true });
+      }
+
       function mulberry32(seed) {
         return function () {
           seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
@@ -1570,6 +1591,32 @@
             snowTargets.flats.push({ x: w[0], z: w[1], y: eaveY + 0.06, r: 0.5 });
           });
         });
+        // (chimney) the inn and white models ship without a
+        // stack: seat a Leavenworth stone chimney on the back
+        // slope near the ridge, stone cap slab + snowCap on
+        // top, registered for the Santa line. The cabin model
+        // carries its own stack (cfg.stockChimney gives its
+        // mouth in this placement's units) — registry + tap
+        // proxy only, no new geometry.
+        if (cfg.addChimney) {
+          var chX = halfW * 0.45, chZ = -halfD * 0.35;
+          var roofYat = ridgeY - (Math.abs(chZ) / halfD) * (ridgeY - eaveY);
+          var shaft2 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.36), stdMat(0x6e6a63, 1));
+          shaft2.position.set(chX, roofYat + 0.42, chZ);
+          shaft2.castShadow = true; shaft2.receiveShadow = true;
+          g.add(shaft2);
+          var capSlab = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.5), stdMat(0x59554e, 1));
+          capSlab.position.set(chX, roofYat + 1.19, chZ);
+          capSlab.castShadow = true;
+          g.add(capSlab);
+          snowCap(g, chX, roofYat + 1.26, chZ, 0.27, 0.055, 0.27);
+          var chw3 = localToWorld(cfg.x, cfg.z, cfg.ry, chX, chZ);
+          chimneyProxy(cfg.name || 'house', chw3[0], (cfg.y || 0) + roofYat + 1.24, chw3[1]);
+        }
+        if (cfg.stockChimney) {
+          var scw2 = localToWorld(cfg.x, cfg.z, cfg.ry, cfg.stockChimney.lx, cfg.stockChimney.lz);
+          chimneyProxy(cfg.name || 'cabin', scw2[0], (cfg.y || 0) + cfg.stockChimney.topY, scw2[1]);
+        }
         var porchLight = null;
         if (cfg.porch) {
           var fw = localToWorld(cfg.x, cfg.z, cfg.ry, 2.1, 3.1);
@@ -1597,8 +1644,8 @@
       }
       var HOUSE_PROPS = {
         cabin: { ridge: 0.86, eave: 0.55, halfD: 0.36, halfW: 0.44 },
-        inn:   { ridge: 0.95, eave: 0.62, halfD: 0.34, halfW: 0.42 },
-        white: { ridge: 0.94, eave: 0.60, halfD: 0.33, halfW: 0.40 }
+        inn:   { ridge: 0.95, eave: 0.62, halfD: 0.34, halfW: 0.42, addChimney: true },
+        white: { ridge: 0.94, eave: 0.60, halfD: 0.33, halfW: 0.40, addChimney: true }
       };
 
       /* ---------------- pines ---------------- */
@@ -2680,11 +2727,11 @@
         }
 
         /* houses — a ring of lit homes around the plaza */
-        placeHouse(cabinG, Object.assign({ x: -8.2, z: -6.4, ry: 0.62, H: 5.6, porch: true }, HOUSE_PROPS.cabin));
-        placeHouse(innG, Object.assign({ x: 7.6, z: -7.4, ry: -0.55, H: 6.6, porch: true }, HOUSE_PROPS.inn));
-        placeHouse(whiteG, Object.assign({ x: 0.8, z: -13.2, ry: 0.12, H: 6.2 }, HOUSE_PROPS.white));
-        placeHouse(innG, Object.assign({ x: -13.6, z: 0.4, ry: 1.35, H: 5.6 }, HOUSE_PROPS.inn));
-        placeHouse(whiteG, Object.assign({ x: 16.8, z: -8.6, ry: -2.0, H: 5.9 }, HOUSE_PROPS.white));
+        placeHouse(cabinG, Object.assign({ x: -8.2, z: -6.4, ry: 0.62, H: 5.6, porch: true, name: '木屋·广场西南', stockChimney: { lx: 1.76, lz: -0.52, topY: 5.95 } }, HOUSE_PROPS.cabin));
+        placeHouse(innG, Object.assign({ x: 7.6, z: -7.4, ry: -0.55, H: 6.6, porch: true, name: '旅馆·广场东南' }, HOUSE_PROPS.inn));
+        placeHouse(whiteG, Object.assign({ x: 0.8, z: -13.2, ry: 0.12, H: 6.2, name: '白屋·广场北' }, HOUSE_PROPS.white));
+        placeHouse(innG, Object.assign({ x: -13.6, z: 0.4, ry: 1.35, H: 5.6, name: '旅馆·广场西' }, HOUSE_PROPS.inn));
+        placeHouse(whiteG, Object.assign({ x: 16.8, z: -8.6, ry: -2.0, H: 5.9, name: '白屋·广场东' }, HOUSE_PROPS.white));
 
         /* chimney smoke over the cabin (local chimney point, rotated out) */
         var chim = localToWorld(-8.2, -6.4, 0.62, 1.76, -0.52);
@@ -2814,12 +2861,12 @@
              somewhere to go
            - a mid ring of pines filling the gaps between the
              inner houses and the far ring ---- */
-        placeHouse(whiteG, Object.assign({ x: -24, z: -16, ry: 0.7, H: 6.6, y: -0.35, noCast: true }, HOUSE_PROPS.white));
-        placeHouse(cabinG, Object.assign({ x: 22, z: -19, ry: -0.6, H: 6.0, y: -0.35, noCast: true }, HOUSE_PROPS.cabin));
-        placeHouse(innG, Object.assign({ x: -9, z: -28, ry: 0.2, H: 7.0, y: -0.4, noCast: true }, HOUSE_PROPS.inn));
-        placeHouse(whiteG, Object.assign({ x: 12, z: -26, ry: -0.25, H: 6.2, y: -0.4, noCast: true }, HOUSE_PROPS.white));
-        placeHouse(cabinG, Object.assign({ x: -29, z: 3, ry: 1.4, H: 5.8, y: -0.35, noCast: true }, HOUSE_PROPS.cabin));
-        placeHouse(innG, Object.assign({ x: 28, z: 6, ry: -1.35, H: 6.4, y: -0.35, noCast: true }, HOUSE_PROPS.inn));
+        placeHouse(whiteG, Object.assign({ x: -24, z: -16, ry: 0.7, H: 6.6, y: -0.35, noCast: true, name: '白屋·远景西北' }, HOUSE_PROPS.white));
+        placeHouse(cabinG, Object.assign({ x: 22, z: -19, ry: -0.6, H: 6.0, y: -0.35, noCast: true, name: '木屋·远景东北', stockChimney: { lx: 1.89, lz: -0.56, topY: 6.38 } }, HOUSE_PROPS.cabin));
+        placeHouse(innG, Object.assign({ x: -9, z: -28, ry: 0.2, H: 7.0, y: -0.4, noCast: true, name: '旅馆·远景北' }, HOUSE_PROPS.inn));
+        placeHouse(whiteG, Object.assign({ x: 12, z: -26, ry: -0.25, H: 6.2, y: -0.4, noCast: true, name: '白屋·远景北' }, HOUSE_PROPS.white));
+        placeHouse(cabinG, Object.assign({ x: -29, z: 3, ry: 1.4, H: 5.8, y: -0.35, noCast: true, name: '木屋·远景西', stockChimney: { lx: 1.82, lz: -0.54, topY: 6.16 } }, HOUSE_PROPS.cabin));
+        placeHouse(innG, Object.assign({ x: 28, z: 6, ry: -1.35, H: 6.4, y: -0.35, noCast: true, name: '旅馆·远景东' }, HOUSE_PROPS.inn));
 
         /* ring road around the plaza + south street */
         (function buildRoads() {
@@ -3321,12 +3368,15 @@
             gbB.build(g);
             snowCap(g, 0, balY + 0.10, d / 2 + 0.39, balW * 0.44, 0.055, 0.3);
           }
-          /* chimney on the back slope (restaurant & hotel) */
+          /* chimney on the back slope (all four main-street
+             buildings since the chimney pass) */
           if (cfg.chimney) {
             var chimB = new GeoBatch(stdMat(0x7a4a3a, 0.95));
             chimB.box(0.42, 1.3, 0.42, w * 0.22, ridgeY - 0.1, -d * 0.18);
             chimB.build(g);
             snowCap(g, w * 0.22, ridgeY + 0.6, -d * 0.18, 0.26, 0.06, 0.26);
+            var chw4 = localToWorld(cfg.x, cfg.z, cfg.ry, w * 0.22, -d * 0.18);
+            chimneyProxy(cfg.name || cfg.kind, chw4[0], ridgeY + 0.58, chw4[1]);
           }
           // (opt2-x) the restaurant's smoke rings: three warm
           // torus puffs parked at the chimney mouth, animated by
@@ -3374,10 +3424,10 @@
           registerInteractive(g, cfg.kind, ixData);
           return g;
         }
-        buildBavarian({ kind: 'shop', x: -12.8, z: 25.2, ry: Math.PI, w: 5.6, d: 4.6, floors: 2, roofH: 2.2, gableFront: true, wall: 0xe8dcc4, roof: 0x5a3a2c, awning: ['#9e2436', '#f0e6d2'], seed: 1 });
-        buildBavarian({ kind: 'restaurant', x: -6.0, z: 25.5, ry: Math.PI, w: 6.2, d: 4.8, floors: 3, roofH: 2.0, gableFront: false, wall: 0xdcc7a2, roof: 0x4c3423, awning: ['#2f6e4f', '#f0e6d2'], hangSign: true, balcony: true, chimney: true, seed: 2, glass: 0xffc98a });
-        buildBavarian({ kind: 'hotel', x: 0.2, z: 25.7, ry: Math.PI, w: 7.0, d: 5.0, floors: 3, roofH: 2.3, gableFront: false, wall: 0xead9b8, roof: 0x63422c, balcony: true, chimney: true, seed: 3 });
-        buildBavarian({ kind: 'bar', x: 14.6, z: 25.3, ry: Math.PI, w: 5.4, d: 4.6, floors: 2, roofH: 2.1, gableFront: true, wall: 0xd8b98f, roof: 0x503627, hangSign: true, seed: 4, glass: 0xff9e50, door: 0x3f5a34 });
+        buildBavarian({ kind: 'shop', name: '商店·主街', x: -12.8, z: 25.2, ry: Math.PI, w: 5.6, d: 4.6, floors: 2, roofH: 2.2, gableFront: true, wall: 0xe8dcc4, roof: 0x5a3a2c, awning: ['#9e2436', '#f0e6d2'], chimney: true, seed: 1 });
+        buildBavarian({ kind: 'restaurant', name: '餐厅·主街', x: -6.0, z: 25.5, ry: Math.PI, w: 6.2, d: 4.8, floors: 3, roofH: 2.0, gableFront: false, wall: 0xdcc7a2, roof: 0x4c3423, awning: ['#2f6e4f', '#f0e6d2'], hangSign: true, balcony: true, chimney: true, seed: 2, glass: 0xffc98a });
+        buildBavarian({ kind: 'hotel', name: '酒店·主街', x: 0.2, z: 25.7, ry: Math.PI, w: 7.0, d: 5.0, floors: 3, roofH: 2.3, gableFront: false, wall: 0xead9b8, roof: 0x63422c, balcony: true, chimney: true, seed: 3 });
+        buildBavarian({ kind: 'bar', name: '酒吧·主街', x: 14.6, z: 25.3, ry: Math.PI, w: 5.4, d: 4.6, floors: 2, roofH: 2.1, gableFront: true, wall: 0xd8b98f, roof: 0x503627, hangSign: true, chimney: true, seed: 4, glass: 0xff9e50, door: 0x3f5a34 });
         /* ---- the chapel: an Alpine village church closing the
            green's east end — cream plaster, steep snow roof, a
            square tower with a belfry, a real bell, a dark spire
@@ -3442,6 +3492,18 @@
           });
           snowCap(g, 0, naveRidge + 0.13, 0, 0.15, 0.10, (naveD + 0.3) / 2);
           roofB.build(g);
+          // (chimney) a small stone stack on the nave's rear
+          // slope — the sacristy stove pipe, in the town's
+          // chimney registry like every dwelling
+          var chShaft = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.36), stdMat(0x6e6a63, 1));
+          chShaft.position.set(1.0, 3.74, -1.6);
+          chShaft.castShadow = true; chShaft.receiveShadow = true;
+          g.add(chShaft);
+          var chCap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.5), stdMat(0x59554e, 1));
+          chCap.position.set(1.0, 4.51, -1.6);
+          chCap.castShadow = true;
+          g.add(chCap);
+          snowCap(g, 1.0, 4.58, -1.6, 0.27, 0.055, 0.27);
           // the tower, proud of the front face
           var towB = new GeoBatch(creamM);
           towB.box(1.5, 3.6, 1.5, 0, 1.8, 2.9);
@@ -3530,6 +3592,8 @@
           scene.add(g);
           contactShadow(CX, CZ, 6.5, 7.5, 0.4);
           registerInteractive(g, 'church', { bell: bellPivot, glassMats: glassMats, glow: churchGlow, fired: true, porchMat: churchPorchMat });
+          var chw5 = localToWorld(CX, CZ, CRY, 1.0, -1.6);
+          chimneyProxy('教堂', chw5[0], 4.49, chw5[1]);
         })();
 
         /* ---- the memorial statue on the green: a lantern-bearer
@@ -4915,6 +4979,12 @@
               d.greeted = true;
               showGreeting(root.position.x, 2.2, root.position.z, now);   // (gift3) +0.2: the new tree layer hangs below the text and must clear the opened lid
             }
+          } else if (it.kind === 'chimney') {
+            // (chimney) a tap answers with a breath of warm
+            // starlight at the stack's mouth — the Santa line's
+            // cue light until the full performance lands (P1+)
+            if (e > 1.4) { if (d.glow) d.glow.material.opacity = 0; it.t0 = -100; continue; }
+            if (d.glow) d.glow.material.opacity = 0.55 * envSin(e, 1.4);
           } else if (it.kind === 'snowman') {
             if (e > 2.6) {
               root.rotation.z = 0; root.rotation.y = d.baseRy;
