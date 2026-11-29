@@ -1067,7 +1067,7 @@
         t.d = [0, 1, 0];
         var b = 0.8 + Math.random() * 0.2;
         t.c = [b * 0.92, b * 0.96, b];
-        t.s = 0.19 + Math.random() * 0.38;
+        t.s = 0.24 + Math.random() * 0.5;   // (snowfix) depth layer one notch up (was 0.19–0.57) to match the near-layer restore; still small, still just depth
         t.sp = 0.45 + Math.random() * 0.95;
       }, { snow: true, opacity: 0.92 });
       scene.add(snow);
@@ -3599,31 +3599,46 @@
         var c = document.createElement('canvas'); c.width = c.height = 128;
         var x = c.getContext('2d');
         x.translate(64, 64);
-        // (opt4-7) irregular crystal: arm lengths and branch
-        // angles vary per arm (seeded, so all six differ), the
-        // halo wash is faint — no two flakes read as the same
-        // stamped disc, and none reads as a disc at all
+        // (snowfix) bold irregular dendrite. opt4-7 thinned the
+        // arms (3/2.2px) and shrank the flakes until the crystal
+        // all but vanished on a real phone. Arms are now drawn
+        // thick with four chevron pairs per arm over a faint
+        // jittered plate, so the sprite keeps a lacy flake
+        // silhouette down to ~10px on screen — still no round
+        // disc: every arm differs in length and angle (seeded).
         var grd = x.createRadialGradient(0, 0, 0, 0, 0, 60);
-        grd.addColorStop(0, 'rgba(255,255,255,0.20)');
+        grd.addColorStop(0, 'rgba(255,255,255,0.14)');
         grd.addColorStop(1, 'rgba(255,255,255,0)');
         x.fillStyle = grd; x.fillRect(-64, -64, 128, 128);
-        x.strokeStyle = 'rgba(255,255,255,0.92)';
-        x.lineCap = 'round';
         var frnd = mulberry32(9182);
+        // faint irregular plate: gives the flake body at small
+        // sizes without ever reading as a stamped circle
+        x.fillStyle = 'rgba(255,255,255,0.16)';
+        x.beginPath();
+        for (var pk = 0; pk < 6; pk++) {
+          var pa = pk * Math.PI / 3 + (frnd() - 0.5) * 0.22;
+          var pr2 = 24 + frnd() * 11;
+          var px2 = Math.sin(pa) * pr2, py2 = -Math.cos(pa) * pr2;
+          if (pk === 0) x.moveTo(px2, py2); else x.lineTo(px2, py2);
+        }
+        x.closePath(); x.fill();
+        x.strokeStyle = 'rgba(255,255,255,0.97)';
+        x.lineCap = 'round';
         for (var k = 0; k < 6; k++) {
-          x.save(); x.rotate(k * Math.PI / 3 + (frnd() - 0.5) * 0.14);
-          var armL = 40 + frnd() * 15;
-          x.lineWidth = 3; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -armL); x.stroke();
-          x.lineWidth = 2.2;
-          [0.42, 0.7].forEach(function (f) {
-            var by = -armL * f, bl = 13 * (1 - f * 0.5) * (0.75 + frnd() * 0.5);
-            x.beginPath(); x.moveTo(0, by); x.lineTo(-bl * 0.62, by - bl * (0.8 + frnd() * 0.4)); x.stroke();
-            x.beginPath(); x.moveTo(0, by); x.lineTo(bl * 0.58, by - bl * (0.8 + frnd() * 0.4)); x.stroke();
+          x.save(); x.rotate(k * Math.PI / 3 + (frnd() - 0.5) * 0.16);
+          var armL = 44 + frnd() * 14;
+          x.lineWidth = 6; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -armL * 0.6); x.stroke();
+          x.lineWidth = 3.4; x.beginPath(); x.moveTo(0, -armL * 0.55); x.lineTo(0, -armL); x.stroke();
+          [0.34, 0.55, 0.74, 0.9].forEach(function (f, ci) {
+            var by = -armL * f, bl = armL * 0.36 * (1 - f * 0.5) * (0.8 + frnd() * 0.4);
+            x.lineWidth = 3.4 - ci * 0.45;
+            x.beginPath(); x.moveTo(0, by); x.lineTo(-bl * 0.66, by - bl * 0.78); x.stroke();
+            x.beginPath(); x.moveTo(0, by); x.lineTo(bl * 0.62, by - bl * 0.82); x.stroke();
           });
           x.restore();
         }
-        x.fillStyle = 'rgba(255,255,255,0.85)';
-        x.beginPath(); x.arc(0, 0, 3.4, 0, Math.PI * 2); x.fill();
+        x.fillStyle = 'rgba(255,255,255,0.95)';
+        x.beginPath(); x.arc(0, 0, 4.6, 0, Math.PI * 2); x.fill();
         return new THREE.CanvasTexture(c);
       }
       var snowFallMat = new THREE.ShaderMaterial({
@@ -3638,8 +3653,8 @@
           '  vPh = aPhase;',
           '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
           '  float dist = max(1.0, -mv.z);',
-          '  gl_PointSize = clamp(aSize * uPR * (150.0 / dist), 1.5, 46.0 * uPR);',   // (opt4-7) was 120: near flakes blew up into dinner plates
-          '  vFade = smoothstep(2.5, 7.0, dist) * (1.0 - 0.35 * smoothstep(34.0, 55.0, dist));',
+          '  gl_PointSize = clamp(aSize * uPR * (150.0 / dist), 1.5, 88.0 * uPR);',   // (snowfix) opt4-7 clamp 46 + tiny sizes made flakes invisible; 88 caps only true lens-huggers, and the sprite is a lacy crystal now, not a disc
+          '  vFade = smoothstep(1.6, 4.2, dist) * (1.0 - 0.35 * smoothstep(34.0, 55.0, dist));',   // (snowfix) was smoothstep(2.5, 7.0): the biggest, closest flakes were faded to half before they could read
           '  gl_Position = projectionMatrix * mv;',
           '}'
         ].join('\n'),
@@ -3651,13 +3666,13 @@
           'varying float vFade;',
           'void main(){',
           '  float shape = fract(vPh * 3.77);',
-          '  float ang = vPh * 6.2831 + uTime * (fract(vPh * 7.31) - 0.5) * 1.4;',
+          '  float ang = vPh * 6.2831 + uTime * (fract(vPh * 7.31) - 0.5) * 2.3;',   // (snowfix) tumble up from ±0.7 to ±1.15 rad/s: a falling flake must visibly turn
           '  vec2 uv = gl_PointCoord - 0.5;',
           '  float ca = cos(ang), sa = sin(ang);',
           '  uv = mat2(ca, -sa, sa, ca) * uv + 0.5;',
           '  vec4 tex = texture2D(uTex, uv);',
           '  float a = tex.a;',   // (opt4-7) EVERY flake is the irregular crystal now — the old shape>0.62 branch drew a perfect opaque disc
-          '  vec3 col = vec3(0.93, 0.96, 1.0) * 1.02;',
+          '  vec3 col = vec3(0.93, 0.96, 1.0) * 1.06;',   // (snowfix) 1.02 -> 1.06
           '  gl_FragColor = vec4(col, a * uOpacity * vFade);',
           '}'
         ].join('\n'),
@@ -3672,16 +3687,16 @@
       var fallPhase = new Float32Array(FALL_N);
       var fallData = [];
       function spawnFlake(i, randomY) {
-        var near = Math.random() < 0.42;
+        var near = Math.random() < 0.5;   // (snowfix) was 0.42: half the curtain is now the big readable flakes
         var a = Math.random() * Math.PI * 2;
         var rr = near ? Math.sqrt(Math.random()) * 9.5 : 8 + Math.sqrt(Math.random()) * 7.5;
         fallPos[i * 3] = Math.cos(a) * rr;
         fallPos[i * 3 + 1] = randomY ? Math.random() * 13 : 11 + Math.random() * 3;
         fallPos[i * 3 + 2] = Math.sin(a) * rr;
-        fallSize[i] = near ? 0.20 + Math.random() * 0.22 : 0.10 + Math.random() * 0.12;   // (opt4-7) near 0.42–0.92 -> 0.20–0.42, far 0.16–0.36 -> 0.10–0.22
+        fallSize[i] = near ? 0.55 + Math.random() * 0.5 : 0.26 + Math.random() * 0.22;   // (snowfix) opt4-7 shrank near 0.42–0.92 -> 0.20–0.42 and far -> 0.10–0.22: 3–6px specks on a phone. Now near 0.55–1.05 / far 0.26–0.48 — past the pre-opt4 scale, safe because the sprite is a crystal, not a disc
         fallData[i] = {
-          sp: near ? 0.95 + Math.random() * 0.75 : 0.55 + Math.random() * 0.5,
-          ph: fallPhase[i], sw: 0.25 + Math.random() * 0.45,
+          sp: near ? 1.0 + Math.random() * 0.8 : 0.55 + Math.random() * 0.5,
+          ph: fallPhase[i], sw: near ? 0.35 + Math.random() * 0.55 : 0.25 + Math.random() * 0.45,
           vx: 0, vy: 0, vz: 0, near: near
         };
       }
