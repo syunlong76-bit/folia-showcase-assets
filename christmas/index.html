@@ -1216,7 +1216,7 @@
         var proxy = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.9), new THREE.MeshBasicMaterial({ visible: false }));
         proxy.position.set(x, topY - 0.55, z);
         scene.add(proxy);
-        registerInteractive(proxy, 'chimney', { glow: glow, fired: true });
+        registerInteractive(proxy, 'chimney', { glow: glow, fired: true, chName: name, chX: x, chTopY: topY, chZ: z });
       }
 
       function mulberry32(seed) {
@@ -4978,6 +4978,177 @@
          registered base pose when its timer expires. ---- */
       function springPulse(e, freq, decay) { return Math.exp(-decay * e) * Math.sin(freq * e); }
       function envSin(e, dur) { return Math.sin(Math.min(1, Math.max(0, e / dur)) * Math.PI); }
+      /* ================= (santa P1) the Santa performance =================
+         One global singleton show, anchored to whichever
+         registered chimney was tapped: THROW (a parcel arcs
+         out of the stack) -> CLIMB (B-route: he rises inside
+         the stack, the mouth and roof hide his lower body,
+         arms gripping) -> STEP-OUT (walk clip, half a metre
+         onto the slope) -> STAND (a wave) -> FADE (gold burst,
+         opacity dissolve). Summon / board / fly-to-moon are
+         P2 and slot between STAND and FADE. The model
+         (Grab3D, CC0) loads lazily in the background and is
+         visible only while a show runs. */
+      var SANTA = { loaded: false, phase: 'idle', t0: 0, ch: null, root: null, inner: null, mixer: null, actions: {}, bones: {}, mat: null, parcel: null, parcelFly: null, yaw: 0 };
+      window.__santa = {
+        state: function () { return { loaded: SANTA.loaded, phase: SANTA.phase, at: SANTA.ch ? SANTA.ch.name : null }; },
+        start: function (i) { var c = CHIMNEYS[i || 0]; if (c) santaRequest({ chName: c.name, chX: c.x, chTopY: c.y, chZ: c.z }); }
+      };
+      (function loadSanta() {
+        new THREE.GLTFLoader().load('assets/santa.glb', function (gltf) {
+          var root = new THREE.Group(), inner = new THREE.Group();
+          root.add(inner); inner.add(gltf.scene);
+          var stray = null;
+          gltf.scene.traverse(function (o) { if (o.name === 'Icosphere') stray = o; });
+          if (stray && stray.parent) stray.parent.remove(stray);   // stray unit sphere in the source file — not a prop
+          var box = new THREE.Box3().setFromObject(gltf.scene);
+          var size = new THREE.Vector3(); box.getSize(size);
+          root.scale.setScalar(1.82 / size.y);
+          inner.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+          var bones = {};
+          gltf.scene.traverse(function (o) {
+            if (o.isBone) bones[o.name] = o;
+            if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+          });
+          var mixer = new THREE.AnimationMixer(gltf.scene);
+          var actions = {};
+          gltf.animations.forEach(function (clip) { actions[clip.name] = mixer.clipAction(clip); });
+          var mat = null;
+          gltf.scene.traverse(function (o) { if (o.isMesh && !mat) mat = o.material; });
+          if (mat) { mat = mat.clone(); mat.transparent = true; gltf.scene.traverse(function (o) { if (o.isMesh) o.material = mat; }); }
+          SANTA.root = root; SANTA.inner = inner; SANTA.mixer = mixer;
+          SANTA.actions = actions; SANTA.bones = bones; SANTA.mat = mat;
+          /* the gift sack: the GLB ships WITHOUT one (checked
+             mesh by mesh — only the body and a stray sphere),
+             and no CC0/CC-BY sack of matching quality turned
+             up, so the sack is built in his own register:
+             a lathe-turned cloth body cinched with a rope
+             torus, gift-box corners pressing through the
+             fabric. Hung on Spine01 so it rides every move. */
+          if (bones.Spine01) {
+            var sack = new THREE.Group();
+            var clothM = stdMat(0x6e4a2f, 1);
+            var pts = [];
+            [[0.02, 0], [0.20, 0.02], [0.27, 0.18], [0.29, 0.34], [0.24, 0.48], [0.13, 0.56], [0.10, 0.60]].forEach(function (pp) { pts.push(new THREE.Vector2(pp[0], pp[1])); });
+            var body = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), clothM);
+            body.castShadow = true;
+            sack.add(body);
+            var rope = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.022, 8, 18), stdMat(0x4a3421, 0.9));
+            rope.rotation.x = Math.PI / 2; rope.position.y = 0.565;
+            sack.add(rope);
+            var knot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), clothM);
+            knot.scale.set(1, 0.75, 1); knot.position.set(0.03, 0.65, 0);
+            sack.add(knot);
+            [[0.17, 0.30, 0.15, 0.4], [-0.16, 0.22, -0.14, -0.3], [0.03, 0.40, -0.19, 0.2]].forEach(function (lp) {
+              var lump = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.19, 0.19), clothM);
+              lump.position.set(lp[0], lp[1], lp[2]); lump.rotation.set(lp[3], lp[3] * 1.7, lp[3] * 0.6);
+              sack.add(lump);
+            });
+            sack.position.set(0, 0.02, -0.30);
+            sack.rotation.x = 0.14;
+            bones.Spine01.add(sack);
+          }
+          /* the thrown parcel: the town's own present livery */
+          var parcel = new THREE.Group();
+          var pBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.30, 0.36), stdMat(0x9e2436, 0.6));
+          pBox.castShadow = true;
+          parcel.add(pBox);
+          var ribM = stdMat(0xd9a441, 0.35, { metalness: 0.6, emissive: 0xd9a441, emissiveIntensity: 0.3 });
+          var r1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.09), ribM); parcel.add(r1);
+          var r2 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.32, 0.38), ribM); parcel.add(r2);
+          parcel.visible = false;
+          scene.add(parcel);
+          SANTA.parcel = parcel;
+          root.visible = false;
+          scene.add(root);
+          SANTA.loaded = true;
+        });
+      })();
+      function santaRequest(d) {
+        if (!SANTA.loaded || SANTA.phase !== 'idle') return;   // busy or loading: the starlight cue alone answers (DS ruling)
+        SANTA.ch = { name: d.chName, x: d.chX, topY: d.chTopY, z: d.chZ };
+        SANTA.phase = 'throw'; SANTA.t0 = perfNow;
+        var ch = SANTA.ch;
+        var fx = -ch.x, fz = -ch.z, fl = Math.hypot(fx, fz) || 1;
+        SANTA.fx = fx / fl; SANTA.fz = fz / fl;
+        SANTA.yaw = Math.atan2(SANTA.fx, SANTA.fz);
+        SANTA.root.rotation.y = SANTA.yaw;
+        SANTA.root.position.set(ch.x, ch.topY - 2.35, ch.z);
+        SANTA.root.visible = true;
+        if (SANTA.mat) SANTA.mat.opacity = 1;
+        SANTA.parcelFly = null;
+        if (SANTA.actions.walk) { SANTA.actions.walk.reset(); SANTA.actions.walk.setEffectiveWeight(1); SANTA.actions.walk.play(); SANTA.actions.walk.timeScale = 0.5; }
+        flyTo({ theta: Math.atan2(ch.x, ch.z), phi: 1.12, radius: 8.5, target: new THREE.Vector3(ch.x, ch.topY - 0.7, ch.z) }, 1.6, 'user');
+      }
+      function tickSanta(now, dt) {
+        if (!SANTA.loaded || SANTA.phase === 'idle') return;
+        var S = SANTA, B = S.bones, ch = S.ch, e = now - S.t0;
+        S.mixer.update(dt);
+        var rootY = S.root.position.y;
+        if (S.phase === 'throw') {
+          var k = Math.min(1, e / 1.5);
+          S.root.position.y = ch.topY - 2.35 + 0.5 * smootherstep(k);
+          // right arm: wind up, then the throwing swing
+          var sw = e < 0.55 ? (e / 0.55) : Math.max(0, 1 - (e - 0.55) / 0.45);
+          vOff(B.RightArm, -2.3 * sw + (e >= 0.55 ? 1.1 * (1 - sw) : 0), 0, -0.35 * sw);
+          vOff(B.RightForeArm, -0.5 * sw, 0, 0);
+          vOff(B.LeftArm, 0.25, 0, 0.3);
+          if (!S.parcelFly && e >= 0.55) {
+            S.parcelFly = { t: 0 };
+            S.parcel.visible = true;
+            spawnBurst(ch.x, ch.topY + 0.25, ch.z, 14, 1.1, 0.9, 0.9, [0.92, 0.93, 0.97]);
+          }
+          if (e >= 1.5) { S.phase = 'climb'; S.t0 = now; }
+        } else if (S.phase === 'climb') {
+          var ck = Math.min(1, e / 2.6);
+          S.root.position.y = (ch.topY - 1.85) + (0.72) * smootherstep(ck);
+          var grip = Math.sin(e * 5.2);
+          vOff(B.LeftArm, -2.55 + grip * 0.35, 0, 0.45);
+          vOff(B.RightArm, -2.55 - grip * 0.35, 0, -0.45);
+          vOff(B.LeftForeArm, -0.55 + grip * 0.2, 0, 0);
+          vOff(B.RightForeArm, -0.55 - grip * 0.2, 0, 0);
+          vOff(B.Spine, 0.22 * Math.sin(Math.min(1, ck) * Math.PI), 0, 0);
+          if (e >= 2.6) { S.phase = 'step'; S.t0 = now; if (S.actions.walk) S.actions.walk.timeScale = 1; }
+        } else if (S.phase === 'step') {
+          var sk = Math.min(1, e / 0.8);
+          S.root.position.x = ch.x + S.fx * 0.62 * smootherstep(sk);
+          S.root.position.z = ch.z + S.fz * 0.62 * smootherstep(sk);
+          S.root.position.y = (ch.topY - 1.13) + Math.sin(sk * Math.PI) * 0.05;
+          vOff(B.LeftArm, 0.3, 0, 0.25); vOff(B.RightArm, 0.3, 0, -0.25);
+          if (e >= 0.8) {
+            S.phase = 'stand'; S.t0 = now;
+            if (S.actions.walk) { S.actions.walk.paused = true; S.actions.walk.time = (S.actions.walk.getClip().duration || 1) * 0.25; }
+          }
+        } else if (S.phase === 'stand') {
+          S.root.position.y = (ch.topY - 1.13) + Math.sin(now * 1.6) * 0.012;
+          var wv = Math.sin(now * 6.5);
+          vOff(B.RightArm, -2.85, 0, -0.30);
+          vOff(B.RightForeArm, -0.25, 0, wv * 0.45);
+          vOff(B.LeftArm, 0.22, 0, 0.30);
+          vOff(B.Head, 0, Math.sin(now * 0.7) * 0.08, 0);
+          if (e >= 4.0) { S.phase = 'fade'; S.t0 = now; spawnBurst(S.root.position.x, ch.topY + 0.6, S.root.position.z, 22, 1.4, 1.0, 0.85, [1, 0.85, 0.5]); }
+        } else if (S.phase === 'fade') {
+          var fk = Math.min(1, e / 1.6);
+          if (S.mat) S.mat.opacity = 1 - fk;
+          S.root.position.y = (ch.topY - 1.13) + fk * 0.35;
+          vOff(B.RightArm, -2.85, 0, -0.30);
+          if (e >= 1.6) {
+            S.phase = 'idle'; S.root.visible = false;
+            if (S.actions.walk) { S.actions.walk.paused = false; S.actions.walk.stop(); }
+          }
+        }
+        // the parcel's parabola (throw -> rest beside the stack)
+        if (S.parcelFly) {
+          var pf = S.parcelFly; pf.t += dt;
+          var pk = Math.min(1, pf.t / 0.95);
+          var sx = ch.x, sy = ch.topY + 0.15, sz = ch.z;
+          var lx = ch.x + S.fx * 1.15, ly = ch.topY - 0.88, lz = ch.z + S.fz * 1.15;
+          S.parcel.position.set(sx + (lx - sx) * pk, sy + (ly - sy) * pk + Math.sin(pk * Math.PI) * 1.05, sz + (lz - sz) * pk);
+          if (pk < 1) { S.parcel.rotation.y += dt * 9; S.parcel.rotation.x += dt * 5; }
+          else { S.parcel.rotation.set(0.12, S.yaw + 0.4, 0.06); S.parcelFly = null; }
+        }
+      }
+
       function tickInteractives(now) {
         for (var i = 0; i < interactives.length; i++) {
           var it = interactives[i];
@@ -5029,9 +5200,13 @@
             }
           } else if (it.kind === 'chimney') {
             // (chimney) a tap answers with a breath of warm
-            // starlight at the stack's mouth — the Santa line's
-            // cue light until the full performance lands (P1+)
-            if (e > 1.4) { if (d.glow) d.glow.material.opacity = 0; it.t0 = -100; continue; }
+            // starlight at the stack's mouth — and, since the
+            // Santa P1 slice, it also calls the show: if Santa
+            // is free he performs at THIS chimney; if he is
+            // busy or still loading, the starlight alone
+            // answers (no queueing, no UI text — DS ruling)
+            if (!d.santaCalled) { d.santaCalled = true; santaRequest(d); }
+            if (e > 1.4) { if (d.glow) d.glow.material.opacity = 0; d.santaCalled = false; it.t0 = -100; continue; }
             if (d.glow) d.glow.material.opacity = 0.55 * envSin(e, 1.4);
           } else if (it.kind === 'snowman') {
             if (e > 2.6) {
@@ -6182,6 +6357,7 @@
         if (townReady && !snowFinalized) { snowFinalized = true; finalizeSnow(); }
         tickInteractives(perfNow);
         tickPeople(perfNow, dt);
+        try { tickSanta(perfNow, dt); } catch (e) {}
         tickSleigh(perfNow);
         moonHalo.material.opacity = 0.17 + moonFlare * 0.22;
         moonHaloFar.material.opacity = 0.08 + moonFlare * 0.06;
