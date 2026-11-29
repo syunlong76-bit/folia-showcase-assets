@@ -58,7 +58,7 @@
     <div id="vignette" aria-hidden="true"></div>
     <div id="bar">
       <div class="stats" id="stats">实时 3D 渲染 · 加载中</div>
-      <div class="credits">模型：Christmas Cabin © Jakers_H · Snow Pine © Chris Lee · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；背景音乐：Last Christmas — cover by J.Fla</div>
+      <div class="credits">模型：Christmas Cabin © Jakers_H · Snow Pine © Chris Lee · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；背景音乐：Last Christmas — cover by J.Fla</div>
     </div>
 
     <script src="assets/three.min.js"></script>
@@ -3738,58 +3738,97 @@
           snowCap(g, 0, 0.27, 0.8, 0.92, 0.055, 0.13);
           snowCap(g, 0, 0.27, -0.8, 0.92, 0.055, 0.13);
           snowCap(g, 0, 1.21, 0, 0.6, 0.06, 0.6);
-          var bronzeM = stdMat(0x4f4438, 0.55, { metalness: 0.6 });
-          var figB = new GeoBatch(bronzeM);
           var PY = 1.19;
-          figB.cyl(0.15, 0.3, 1.02, 20, 0, PY + 0.51, 0);            // long coat (opt4-6: segments up, no more faceted silhouette)
-          figB.cyl(0.155, 0.19, 0.5, 20, 0, PY + 1.24, 0);          // torso
-          figB.cyl(0.045, 0.045, 0.62, 12, -0.26, PY + 1.12, 0, 0, 0, 0.18);   // right arm down
-          figB.cyl(0.045, 0.045, 0.5, 12, 0.24, PY + 1.22, 0.1, 0.9, 0, -0.3); // left arm out, lantern hand
-          figB.sph(0.125, 20, 14, 0, PY + 1.66, 0);                 // head
-          figB.cyl(0.21, 0.21, 0.035, 20, 0, PY + 1.76, 0);         // hat brim
-          figB.cyl(0.125, 0.135, 0.17, 18, 0, PY + 1.86, 0);        // hat crown
-          figB.build(g);
-          // the lantern in his left hand
-          var lampG = new THREE.Group();
-          lampG.position.set(0.38, PY + 1.02, 0.28);
-          var lampFrame = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.22, 0.17), stdMat(0x2a2320, 0.7, { metalness: 0.4 }));
-          lampG.add(lampFrame);
-          var lampCore = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.13, 0.1),
-            new THREE.MeshStandardMaterial({ color: 0xffca7a, emissive: 0xffb45c, emissiveIntensity: 2.4, roughness: 0.5 }));
-          lampG.add(lampCore);
-          g.add(lampG);
-          var statueGlow = localGlow(lampG, 0, 0, 0, 0.85, 1.5, 1.05, 0.5, 0.4);
-          // his snow: hat and shoulders, on a cloned material so
-          // the tap egg can melt it away and let it settle back
+          // (statue) the figure is now a REAL model — "AngelStatue"
+          // by Zsky, CC-BY 3.0 (poly.pizza/m/6v4CL0nKfT): a kneeling
+          // angel leaning on a sword, the classic memorial form this
+          // green's statue always was. Its own slab pedestal groups
+          // are dropped (the town pedestal below stays); figure and
+          // blade take one pale stone material, the red crossguard
+          // keeps its own material — it is the egg's climax light.
+          // Async: the pedestal/wreath stand from the first frame,
+          // the angel fades in when the file lands.
+          var statueData = { snowCaps: null, glow: null, fired: true, berryMats: [], swordMat: null };
           var statueSnowMat = SNOW_MAT.clone();
           statueSnowMat.transparent = true;
           var caps = [];
           function statueCap(x2, y2, z2, sx, sy, sz) {
-            var m = new THREE.Mesh(SNOW_DOMES[(Math.random() * SNOW_DOMES.length) | 0], statueSnowMat);   // (opt3-2) noise dome, not the old smooth disc; the cloned material/egg logic is untouched
+            var m = new THREE.Mesh(SNOW_DOMES[(Math.random() * SNOW_DOMES.length) | 0], statueSnowMat);   // (opt3-2) noise dome, not the old smooth disc
             m.position.set(x2, y2, z2); m.scale.set(sx, sy, sz);
             m.userData.sy = sy;
+            m.userData.bp = { x: x2, y: y2, z: z2 };
             g.add(m); caps.push(m);
           }
-          statueCap(0, PY + 1.97, 0, 0.135, 0.05, 0.135);
-          statueCap(-0.17, PY + 1.47, 0, 0.11, 0.04, 0.11);
-          statueCap(0.17, PY + 1.47, 0, 0.11, 0.04, 0.11);
-          statueCap(0.38, PY + 1.15, 0.28, 0.1, 0.035, 0.1);
-          // (opt2-x) a wreath on the pedestal's front, its berries
-          // kindling when the statue is tapped
-          var wreathMat = new THREE.MeshStandardMaterial({ color: 0xb01e28, emissive: 0xff5148, emissiveIntensity: 0.25, roughness: 0.6 });
+          new THREE.GLTFLoader().load('assets/angel-statue.glb', function (gltf) {
+            gltf.scene.updateMatrixWorld(true);
+            var stoneM = stdMat(0xcdd1d8, 0.88);   // pale stone: the plaza pocket is backlit, a mid-grey read as black
+            var kept = [];
+            gltf.scene.traverse(function (o) {
+              if (!o.isMesh) return;
+              var mats = Array.isArray(o.material) ? o.material : [o.material];
+              var groups = o.geometry.groups && o.geometry.groups.length ? o.geometry.groups : [{ start: 0, count: o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count, materialIndex: 0 }];
+              groups.forEach(function (gr) {
+                var mn = ((mats[gr.materialIndex] || mats[0] || {}).name || '');
+                if (/pilar/i.test(mn)) return;   // its own pedestal: dropped
+                var pg = o.geometry.clone().applyMatrix4(o.matrixWorld);
+                if (groups.length > 1) {
+                  var g2 = new THREE.BufferGeometry();
+                  for (var an in pg.attributes) g2.setAttribute(an, pg.attributes[an].clone());   // cloned: parts are scaled independently below
+                  if (pg.index) g2.setIndex(new THREE.BufferAttribute(pg.index.array.slice(gr.start, gr.start + gr.count), 1));
+                  pg = g2;
+                }
+                kept.push({ geo: pg, sword: /red_sword/i.test(mn) });
+              });
+            });
+            var fig = new THREE.Group();
+            var box = new THREE.Box3();
+            kept.forEach(function (p) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); });
+            var size = new THREE.Vector3(); box.getSize(size);
+            var k = 1.95 / size.y;
+            var cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+            kept.forEach(function (p) {
+              p.geo.scale(k, k, k);
+              p.geo.translate(-cx * k, -box.min.y * k, -cz * k);
+              var mat = stoneM;
+              if (p.sword) {
+                mat = new THREE.MeshStandardMaterial({ color: 0x8e2f26, emissive: 0xff4030, emissiveIntensity: 0.0, roughness: 0.5, metalness: 0.3 });
+                statueData.swordMat = mat;
+              }
+              var mm = new THREE.Mesh(p.geo, mat);
+              mm.castShadow = true;
+              fig.add(mm);
+            });
+            fig.position.y = PY;
+            g.add(fig);
+            // her snow: bowed head and both wing shoulders —
+            // the slide-off egg animates these caps
+            statueCap(0, PY + 1.99, 0.10, 0.135, 0.05, 0.135);
+            statueCap(-0.30, PY + 1.80, -0.16, 0.12, 0.045, 0.12);
+            statueCap(0.30, PY + 1.80, -0.16, 0.12, 0.045, 0.12);
+            statueData.snowCaps = caps;
+          });
+          // a warm glow pooled at the pedestal's front foot —
+          // dark at rest; the egg sweeps it along the base
+          var statueGlow = localGlow(g, 0, 0.32, 0.95, 2.4, 1.3, 0.95, 0.5, 0);
+          statueData.glow = statueGlow;
+          // (opt2-x) a wreath on the pedestal's front; (statue)
+          // five berries now carry individual materials so the
+          // egg can kindle them one after another
           var wreath2 = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.06, 8, 18), stdMat(0x2c5a3c, 0.95));
           wreath2.position.set(0, 0.62, 0.70);
           g.add(wreath2);
-          [[-0.13, 0.52], [0, 0.47], [0.13, 0.52]].forEach(function (bp2) {
-            var berry2 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), wreathMat);
+          [[-0.17, 0.55], [-0.09, 0.48], [0, 0.46], [0.09, 0.48], [0.17, 0.55]].forEach(function (bp2) {
+            var bm = new THREE.MeshStandardMaterial({ color: 0xb01e28, emissive: 0xff5148, emissiveIntensity: 0.25, roughness: 0.6 });
+            var berry2 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), bm);
             berry2.position.set(bp2[0], bp2[1], 0.75);
             g.add(berry2);
+            statueData.berryMats.push(bm);
           });
           g.position.set(3.6, 0, 4.6);
           g.rotation.y = 0.65;
           scene.add(g);
           contactShadow(3.6, 4.6, 2.2, 2.2, 0.45);
-          registerInteractive(g, 'statue', { snowCaps: caps, glow: statueGlow, fired: true, wreathMat: wreathMat });
+          registerInteractive(g, 'statue', statueData);
         })();
 
         /* (opt2-2) presents scattered through the town as eggs —
@@ -5471,20 +5510,37 @@
             if (d.glow) d.glow.material.opacity = 0.34 + 0.45 * cEnv;
             if (d.porchMat) d.porchMat.emissiveIntensity = 0.3 + 2.0 * cEnv;   // (opt2-x) the porch string kindles
           } else if (it.kind === 'statue') {
+            // (statue) enhanced egg: her snow SLIDES off head and
+            // wings with fine snow puffs, the wreath berries kindle
+            // one after another, a warm pool sweeps along the
+            // pedestal foot, and the sword's red crossguard flares
+            // last as the climax. Restrained — no light show.
             if (e > 2.4) {
-              if (d.snowCaps) d.snowCaps.forEach(function (m) { m.material.opacity = 1; m.scale.y = m.userData.sy; });
-              if (d.glow) d.glow.material.opacity = 0.4;
-              if (d.wreathMat) d.wreathMat.emissiveIntensity = 0.25;
+              if (d.snowCaps) d.snowCaps.forEach(function (m) { m.material.opacity = 1; m.scale.y = m.userData.sy; m.position.set(m.userData.bp.x, m.userData.bp.y, m.userData.bp.z); });
+              if (d.glow) { d.glow.material.opacity = 0; d.glow.position.x = 0; }
+              if (d.berryMats) d.berryMats.forEach(function (bm) { bm.emissiveIntensity = 0.25; });
+              if (d.swordMat) d.swordMat.emissiveIntensity = 0;
+              d.fired2 = false;
               it.t0 = -100; continue;
             }
-            var stEnv = e < 0.7 ? e / 0.7 : Math.max(0, 1 - (e - 0.7) / 1.7);
-            if (d.snowCaps) d.snowCaps.forEach(function (m) {
-              m.material.opacity = 1 - 0.92 * stEnv;
-              m.scale.y = m.userData.sy * (1 - 0.55 * stEnv);
+            var slide = smootherstep(Math.min(1, e / 1.1));
+            if (d.snowCaps) d.snowCaps.forEach(function (m, mi) {
+              m.material.opacity = 1 - 0.92 * slide;
+              m.scale.y = m.userData.sy * (1 - 0.4 * slide);
+              m.position.y = m.userData.bp.y - 0.38 * slide;
+              m.position.x = m.userData.bp.x + (mi === 0 ? 0 : (mi === 1 ? -1 : 1)) * 0.10 * slide;
+              m.position.z = m.userData.bp.z + 0.06 * slide;
             });
-            if (!d.fired) { d.fired = true; puffSnow(root.position.x + 0.2, 2.6, root.position.z); }
-            if (d.glow) d.glow.material.opacity = 0.4 + 0.4 * envSin(e, 2.4);
-            if (d.wreathMat) d.wreathMat.emissiveIntensity = 0.25 + 1.6 * envSin(e, 2.4);   // (opt2-x) the pedestal wreath kindles
+            if (!d.fired && e > 0.25) { d.fired = true; puffSnow(root.position.x + 0.2, 3.1, root.position.z); }
+            if (!d.fired2 && e > 0.7) { d.fired2 = true; puffSnow(root.position.x - 0.3, 2.7, root.position.z + 0.2); }
+            if (d.glow) {   // the warm pool sweeps the pedestal foot
+              d.glow.material.opacity = 0.5 * envSin(e, 2.4);
+              d.glow.position.x = -0.85 + 1.7 * (e / 2.4);
+            }
+            if (d.berryMats) d.berryMats.forEach(function (bm, bi) {
+              bm.emissiveIntensity = 0.25 + 1.7 * Math.max(0, envSin(e - bi * 0.26, 1.1));
+            });
+            if (d.swordMat) d.swordMat.emissiveIntensity = 1.9 * Math.max(0, envSin(e - 1.15, 1.25));   // climax: the crossguard kindles
           } else if (it.kind === 'shop') {
             if (e > 2.6) {
               if (d.awning) d.awning.rotation.x = d.awningBase;
