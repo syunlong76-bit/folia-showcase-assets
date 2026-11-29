@@ -2345,12 +2345,12 @@
         var c = Math.cos(FW_TH), s = Math.sin(FW_TH);
         return { x: FW_BOX.x + lx * c + lz * s, z: FW_BOX.z - lx * s + lz * c };
       }
-      var FW_IGN = fwLocal(1.05, 0.30);   // where he stands to light the fuse
+      var FW_IGN = fwLocal(0.90, -0.02);   // where he stands to light the fuse (crate: nudged to the new crate's fuse corner)
       var FW_RET = (function () {
         var dx = FW_POST.x - FW_IGN.x, dz = FW_POST.z - FW_IGN.z, d = Math.sqrt(dx * dx + dz * dz);
         return { x: FW_IGN.x + dx / d * 1.15, z: FW_IGN.z + dz / d * 1.15 };   // two steps back
       })();
-      var FW_FUSE = new THREE.Vector3(fwLocal(0.45, 0.30).x, 0.64, fwLocal(0.45, 0.30).z);
+      var FW_FUSE = new THREE.Vector3(fwLocal(0.33, -0.15).x, 0.62, fwLocal(0.33, -0.15).z);   // (crate) where the TNT crate's rope crosses the rim, operator side
       var fwOpP = null;   // the operator's people[] slot, set in buildPeople
 
       var people = [];
@@ -4837,36 +4837,41 @@
         var g = new THREE.Group();
         g.position.set(FW_BOX.x, 0, FW_BOX.z);
         g.rotation.y = FW_TH;
-        var bodyM = stdMat(0x8a3324, 0.82), darkM = stdMat(0x5e2418, 0.88), goldM = stdMat(0xc9962e, 0.45);
-        function part(geo, m, x, y, z, rz) {
-          var q = new THREE.Mesh(geo, m);
-          q.position.set(x, y, z);
-          if (rz) q.rotation.z = rz;
-          q.castShadow = true; q.receiveShadow = true;
-          g.add(q); return q;
-        }
-        part(new THREE.BoxGeometry(1.15, 0.52, 0.82), bodyM, 0, 0.26, 0);
-        part(new THREE.BoxGeometry(1.19, 0.06, 0.86), darkM, 0, 0.06, 0);
-        part(new THREE.BoxGeometry(1.19, 0.05, 0.86), goldM, 0, 0.515, 0);
-        part(new THREE.BoxGeometry(0.9, 0.16, 0.6), darkM, 0, 0.60, -0.02);   // raised bed the tubes sit in
-        var tubeCols = [0xb03a2e, 0xc9962e, 0x2f6e4f, 0xb03a2e, 0x71563a];
-        for (var ti = 0; ti < 5; ti++) {
-          part(new THREE.CylinderGeometry(0.052, 0.052, 0.5, 10), stdMat(tubeCols[ti], 0.7), -0.36 + ti * 0.18, 0.90, -0.14, (ti % 2 ? -0.055 : 0.055));
-          part(new THREE.CylinderGeometry(0.040, 0.040, 0.02, 10), stdMat(0x1a1512, 1), -0.36 + ti * 0.18 + (ti % 2 ? -0.027 : 0.027), 1.15, -0.14);
-        }
-        for (var tj = 0; tj < 4; tj++) {
-          part(new THREE.CylinderGeometry(0.048, 0.048, 0.36, 10), stdMat(tubeCols[(tj + 2) % 5], 0.7), -0.27 + tj * 0.18, 0.83, 0.13, (tj % 2 ? 0.05 : -0.05));
-        }
-        // the fuse nub on the operator's side rim — FW_FUSE is its tip
-        part(new THREE.CylinderGeometry(0.018, 0.024, 0.13, 8), stdMat(0xd8cfc0, 0.9), 0.45, 0.60, 0.30, 0.35);
-        // snow settled on the rim corners (noise domes, live meshes)
-        snowCap(g, -0.30, 0.56, 0.30, 0.40, 0.055, 0.20, 0, { live: true });
-        snowCap(g, 0.10, 0.70, -0.28, 0.30, 0.045, 0.16, 0, { live: true });
+        // (crate) the self-built crate (redwood box + paper
+        // tubes) is retired — the body is now Grab3D's "TNT
+        // Crate" (CC0): red plank box full of red sticks, the
+        // lid propped open against one end, a shovel at the
+        // other, and the fuse rope spilling over the rim to a
+        // coil on the ground. Native size 0.99 x 0.87 x 0.69,
+        // base already at y=0 and centred on both plan axes
+        // (measured off the loaded model), so it drops into
+        // the group unscaled. It is turned a quarter-turn
+        // inside the group so the model's fuse face (+z in
+        // model space) fronts the operator's side (local +x):
+        // FW_FUSE sits where the rope crosses the rim, the
+        // pictogram lid faces the town, and the launch still
+        // leaves from the box top centre (FW_BOX, untouched).
+        // The invisible proxy keeps crate taps live from the
+        // first frame, even while the GLB is still in flight
+        // (the chimney-proxy pattern); the model's own meshes
+        // join the same entry once they land.
+        var proxy = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 1.05), new THREE.MeshBasicMaterial({ visible: false }));
+        proxy.position.set(0.05, 0.45, 0);
+        g.add(proxy);
+        var ixE = registerInteractive(g, 'fwbox', { fired: true });
+        new THREE.GLTFLoader().load('assets/tnt-crate.glb', function (gltf) {
+          var m = gltf.scene;
+          m.rotation.y = Math.PI / 2;
+          m.traverse(function (o) {
+            if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+            o.userData.ixRoot = ixE;
+          });
+          g.add(m);
+        });
         scene.add(g);
         fwFuseLight = new THREE.PointLight(0xffa245, 0, 6.5, 2);
         fwFuseLight.position.copy(FW_FUSE).y += 0.12;
         scene.add(fwFuseLight);
-        registerInteractive(g, 'fwbox', { fired: true });
       })();
       function fwState(P) {
         if (!P.fw) P.fw = { state: 'idle', t0: 0, queued: false, shows: 0, nextAuto: perfNow + 9, yaw: null, yawT: 0 };
