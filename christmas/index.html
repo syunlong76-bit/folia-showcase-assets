@@ -58,7 +58,7 @@
     <div id="vignette" aria-hidden="true"></div>
     <div id="bar">
       <div class="stats" id="stats">实时 3D 渲染 · 加载中</div>
-      <div class="credits">模型：Christmas Cabin © Jakers_H · Snow Pine © Chris Lee · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；背景音乐：Last Christmas — cover by J.Fla</div>
+      <div class="credits">模型：Christmas Cabin © Jakers_H · Snow Pine © Chris Lee · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；背景音乐：Last Christmas — cover by J.Fla</div>
     </div>
 
     <script src="assets/three.min.js"></script>
@@ -953,71 +953,148 @@
           mesh.instanceMatrix.needsUpdate = true;
           scene.add(mesh);
         }
-        // baubles: 108, colour families carried by instance colour
-        var bauble = new THREE.InstancedMesh(
-          new THREE.SphereGeometry(0.095, 16, 12),
-          new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.55 }), 132);
-        var baubleCols = [0xc22430, 0xd9a441, 0xb8c4d4, 0x2f6e4f];
-        scatter(bauble, 132, function (i) {
-          var s = 0.72 + Math.random() * 0.6;
-          dummy.scale.set(s, s, s);
-          bauble.setColorAt(i, new THREE.Color(baubleCols[(Math.random() * baubleCols.length) | 0]));
-        });
-        if (bauble.instanceColor) bauble.instanceColor.needsUpdate = true;
-        // pinecones: 24, point-down cones in bark brown
-        var cone = new THREE.InstancedMesh(
-          new THREE.ConeGeometry(0.06, 0.17, 10),
-          new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95 }), 30);
-        scatter(cone, 30, function () {
-          var s = 0.8 + Math.random() * 0.5;
-          dummy.scale.set(s, s, s);
-          dummy.rotation.set(Math.PI, 0, 0);
-        });
-        // bells: 18 lathe bells in gold
-        var bellPts = [];
-        [[0.001, 0], [0.052, 0.002], [0.058, 0.03], [0.038, 0.085], [0.02, 0.115], [0.008, 0.125]].forEach(function (p) {
-          bellPts.push(new THREE.Vector2(p[0], p[1]));
-        });
-        var bell = new THREE.InstancedMesh(
-          new THREE.LatheGeometry(bellPts, 14),
-          new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.75 }), 22);
-        scatter(bell, 22, function () {
-          var s = 0.85 + Math.random() * 0.4;
-          dummy.scale.set(s, s, s);
-          dummy.rotation.set(0, Math.random() * Math.PI, (Math.random() - 0.5) * 0.3);
-          dummy.position.y -= 0.1;   // hangs below its bough point
-        });
-        // candy canes: 14 — shaft + hook as two instanced meshes
-        // sharing one placement pass, red/white stripe texture
-        var cc = document.createElement('canvas'); cc.width = 64; cc.height = 64;
-        var cx3 = cc.getContext('2d');
-        cx3.fillStyle = '#f2ead8'; cx3.fillRect(0, 0, 64, 64);
-        cx3.fillStyle = '#c22430';
-        for (var bx2 = -64; bx2 < 128; bx2 += 21) {   // diagonal stripes
-          cx3.save(); cx3.translate(bx2, 0); cx3.rotate(0.5); cx3.fillRect(0, -20, 9, 120); cx3.restore();
+        // (ornaments) REAL models replace the procedural
+        // stand-ins (Miller: the built ones read crude). The
+        // placement math is unchanged — the same golden-angle
+        // spiral at profile x1.17 with the same phase order —
+        // only the geometry/materials now come from licensed
+        // GLBs, one InstancedMesh per model primitive so the
+        // whole layer stays at 7 draw calls. Loads are async;
+        // each set appears when its file lands.
+        //   bauble    "red xmas decoration" by Justin Randall, CC-BY 3.0 (poly.pizza)
+        //   bell      "Bell" by Quaternius, CC0 (poly.pizza)
+        //   pinecone  "Pinecone" by Poly by Google, CC-BY 3.0 (poly.pizza)
+        //   candycane "Candy cane" by Poly by Google, CC-BY 3.0 (poly.pizza)
+        function collectMats(count, phase, fn) {
+          var mats = [];
+          for (var i = 0; i < count; i++) {
+            var f = count === 1 ? 0 : i / (count - 1);
+            var y = 1.18 + Math.pow(f, 1.12) * 6.02;
+            var ang = phase + i * 2.39996;
+            var r = profAt(y) * 1.17 + (snowHash(i, count, phase, 4.2) - 0.5) * 0.07;
+            dummy.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(1, 1, 1);
+            fn(i);
+            dummy.updateMatrix();
+            mats.push(dummy.matrix.clone());
+          }
+          return mats;
         }
-        var caneTex = new THREE.CanvasTexture(cc);
-        caneTex.wrapS = caneTex.wrapT = THREE.RepeatWrapping;
-        var caneMat = new THREE.MeshStandardMaterial({ map: caneTex, roughness: 0.45 });
-        var caneShaft = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.02, 0.19, 8), caneMat, 16);
-        var caneHook = new THREE.InstancedMesh(new THREE.TorusGeometry(0.05, 0.02, 8, 10, Math.PI), caneMat, 16);
-        for (var ci2 = 0; ci2 < 16; ci2++) {
-          var cy = 1.3 + Math.pow(ci2 / 15, 1.1) * 5.6;   // (opt4-5) same golden spiral as the rest
-          var cang = 1.3 + ci2 * 2.39996;
-          var cr = profAt(cy) * 1.17;
-          var cs = 0.85 + Math.random() * 0.35;
-          dummy.position.set(Math.cos(cang) * cr, cy, Math.sin(cang) * cr);
-          dummy.rotation.set(0, -cang + Math.PI / 2, 0);   // cane face pointing outward
-          dummy.scale.set(cs, cs, cs);
-          dummy.updateMatrix();
-          caneShaft.setMatrixAt(ci2, dummy.matrix);
-          dummy.position.y += 0.095 * cs;   // hook sits on the shaft's top
-          dummy.updateMatrix();
-          caneHook.setMatrixAt(ci2, dummy.matrix);
+        function applyMats(mesh, mats) {
+          for (var i = 0; i < mats.length; i++) mesh.setMatrixAt(i, mats[i]);
+          mesh.instanceMatrix.needsUpdate = true;
+          scene.add(mesh);
         }
-        caneShaft.instanceMatrix.needsUpdate = true;
-        caneHook.instanceMatrix.needsUpdate = true;
-        scene.add(caneShaft); scene.add(caneHook);
+        function subGeo(geo, start, count) {
+          // attributes are CLONED per part: the parts are
+          // scaled/translated independently afterwards, and a
+          // shared position attribute would double-transform
+          var g2 = new THREE.BufferGeometry();
+          var attrs = geo.attributes;
+          for (var name in attrs) g2.setAttribute(name, attrs[name].clone());
+          if (geo.index) {
+            var idx = geo.index.array;
+            var sub = idx.slice(start, start + count);
+            g2.setIndex(new THREE.BufferAttribute(sub, 1));
+          }
+          return g2;
+        }
+        function bakedParts(gltf, wantH, mode) {
+          gltf.scene.updateMatrixWorld(true);
+          var box = new THREE.Box3().setFromObject(gltf.scene);
+          var size = new THREE.Vector3(); box.getSize(size);
+          var k = wantH / size.y;
+          var cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+          var ty = mode === 'top' ? -box.max.y : -(box.min.y + box.max.y) / 2;
+          var parts = [];
+          gltf.scene.traverse(function (o) {
+            if (!o.isMesh) return;
+            var geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+            var mats = Array.isArray(o.material) ? o.material : [o.material];
+            var groups = geo.groups && geo.groups.length ? geo.groups : [{ start: 0, count: geo.index ? geo.index.count : geo.attributes.position.count, materialIndex: 0 }];
+            groups.forEach(function (gr) {
+              var pg = groups.length > 1 ? subGeo(geo, gr.start, gr.count) : geo;
+              pg.scale(k, k, k);
+              pg.translate(-cx * k, ty * k, -cz * k);
+              parts.push({ geo: pg, mat: mats[gr.materialIndex] || mats[0] });
+            });
+          });
+          return parts;
+        }
+        var ornLoader = new THREE.GLTFLoader();
+        // baubles: 132, colour families carried by instance colour
+        ornLoader.load('assets/ornaments/bauble.glb', function (gltf) {
+          var parts = bakedParts(gltf, 0.23, 'center');
+          var ballIdx = 0, best = -1;
+          parts.forEach(function (p, pi) {
+            p.geo.computeBoundingBox();
+            var s = new THREE.Vector3(); p.geo.boundingBox.getSize(s);
+            var v = s.x * s.y * s.z;
+            if (v > best) { best = v; ballIdx = pi; }
+          });
+          var meshes = parts.map(function (p, pi) {
+            var m = p.mat;
+            if (pi === ballIdx) { m = m.clone(); m.color.set(0xffffff); m.roughness = 0.32; m.metalness = 0.2; }
+            return new THREE.InstancedMesh(p.geo, m, 132);
+          });
+          var baubleCols = [0xc22430, 0xd9a441, 0xb8c4d4, 0x2f6e4f];
+          var mats = collectMats(132, 1.71, function (i) {
+            var s = 0.72 + Math.random() * 0.6;
+            dummy.scale.set(s, s, s);
+            meshes[ballIdx].setColorAt(i, new THREE.Color(baubleCols[(Math.random() * baubleCols.length) | 0]));
+          });
+          meshes.forEach(function (m) { applyMats(m, mats); });
+          if (meshes[ballIdx].instanceColor) meshes[ballIdx].instanceColor.needsUpdate = true;
+        });
+        // pinecones: 30, hung point-down (the model stands
+        // tip-up; the placement flips it, as before)
+        ornLoader.load('assets/ornaments/pinecone.glb', function (gltf) {
+          var parts = bakedParts(gltf, 0.19, 'center');
+          var meshes = parts.map(function (p) {
+            var m = p.mat;
+            if (p.geo.attributes.color && m) { m = m.clone(); m.vertexColors = true; }
+            else if (m) { m = m.clone(); m.color.set(0x8a6a48); m.roughness = 0.95; }
+            return new THREE.InstancedMesh(p.geo, m, 30);
+          });
+          var mats = collectMats(30, 3.42, function () {
+            var s = 0.8 + Math.random() * 0.5;
+            dummy.scale.set(s, s, s);
+            dummy.rotation.set(Math.PI, 0, 0);
+          });
+          meshes.forEach(function (m) { applyMats(m, mats); });
+        });
+        // bells: 22, hung from the loop (geometry pre-hung:
+        // top at the origin, body below)
+        ornLoader.load('assets/ornaments/bell.glb', function (gltf) {
+          var parts = bakedParts(gltf, 0.15, 'top');
+          var meshes = parts.map(function (p) { return new THREE.InstancedMesh(p.geo, p.mat, 22); });
+          var mats = collectMats(22, 5.13, function () {
+            var s = 0.85 + Math.random() * 0.4;
+            dummy.scale.set(s, s, s);
+            dummy.rotation.set(0, Math.random() * Math.PI, (Math.random() - 0.5) * 0.3);
+            dummy.position.y -= 0.1;   // hangs below its bough point
+          });
+          meshes.forEach(function (m) { applyMats(m, mats); });
+        });
+        // candy canes: 16, the whole cane as one model
+        ornLoader.load('assets/ornaments/candycane.glb', function (gltf) {
+          var parts = bakedParts(gltf, 0.30, 'center');
+          parts.forEach(function (p) { p.geo.computeVertexNormals(); });
+          var meshes = parts.map(function (p) { return new THREE.InstancedMesh(p.geo, p.mat, 16); });
+          for (var ci2 = 0; ci2 < 16; ci2++) {
+            var cy = 1.3 + Math.pow(ci2 / 15, 1.1) * 5.6;   // (opt4-5) same golden spiral as the rest
+            var cang = 1.3 + ci2 * 2.39996;
+            var cr = profAt(cy) * 1.17;
+            var cs = 0.85 + Math.random() * 0.35;
+            dummy.position.set(Math.cos(cang) * cr, cy + 0.05, Math.sin(cang) * cr);
+            dummy.rotation.set(0, -cang + Math.PI / 2, 0);   // cane face pointing outward
+            dummy.scale.set(cs, cs, cs);
+            dummy.updateMatrix();
+            meshes.forEach(function (m) { m.setMatrixAt(ci2, dummy.matrix); });
+          }
+          meshes.forEach(function (m) { m.instanceMatrix.needsUpdate = true; scene.add(m); });
+        });
         // hanging light strings: (opt4-8) FIVE spiral strands,
         // 150 DISCRETE saturated bulbs — warm gold / red / green /
         // blue in a restrained rotation, one warm white in five.
