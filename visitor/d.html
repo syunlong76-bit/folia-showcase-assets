@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>访客页 · Virelai 音乐日记</title>
+<meta name="description" content="一篇来自 Virelai 音乐日记的公开页面：只读呈现，歌曲可在页内播放。">
+<meta property="og:title" content="Virelai 音乐日记 · 访客页">
+<meta property="og:description" content="扫码打开的这一页日记，来自 Virelai。">
+<meta property="og:type" content="article">
+<!-- og:image 需要一张导出的 App 图标 PNG，上线前按 DEPLOY.md 放入 /assets/virelai-icon-512.png（仓根 assets/） -->
+<meta property="og:image" content="https://syunlong76-bit.github.io/folia-showcase-assets/assets/virelai-icon-512.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='48' y2='48' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%232b2a6e'/%3E%3Cstop offset='1' stop-color='%237b3fa0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='44' height='44' rx='11' fill='url(%23g)'/%3E%3Cpath d='M31.5 9.5v16.1a6.8 5.4 0 1 1-2.4-4.1V13l10-2.2v13.4a6.8 5.4 0 1 1-2.4-4.1V8.2z' fill='%23fff' transform='translate(-3.2 1.5) scale(0.94)'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&family=Long+Cang&family=Liu+Jian+Mao+Cao&family=Caveat:wght@600&family=Dancing+Script:wght@600&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Visual language ported 1:1 from the approved sample
+     (ts-spaces/yin-le-ri-ji-ben-yang-ban-v2 client/src/theme.css +
+     components/VisitorPage.tsx). Do not restyle. */
+  :root{
+    color-scheme:dark;
+    --bg:#23201d; --surface:#2e2a26; --text:#f3ede1; --dim:#a89e8d;
+    --border:#453f37; --accent:#c8402a;
+    --paper:#faf4e6; --paper-edge:#efe4cb; --ink:#2e2a26; --ink-dim:#7a7264;
+    --rule:#ddd0b4;
+    --spring:cubic-bezier(0.32,1.35,0.42,1);
+    --spring-soft:cubic-bezier(0.3,1.15,0.4,1);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:#17140f; color:var(--text);
+    font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;
+    min-height:100dvh; display:flex; flex-direction:column;
+  }
+  .font-song{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;}
+  .font-kai{font-family:"Kaiti SC","STKaiti","KaiTi","Noto Serif SC",serif;}
+  .paper-lines{
+    background-image:repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--rule) 31px, var(--rule) 32px);
+    background-position:0 0;
+  }
+  @keyframes fade-in{from{opacity:0}to{opacity:1}}
+  .fade-in{animation:fade-in .25s ease-out both;}
+  @keyframes panel-in{from{opacity:0;transform:translateY(14px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .panel-in{animation:panel-in .45s var(--spring-soft) both;}
+  .spring-press{transition:transform .22s var(--spring-soft),opacity .15s ease-out;}
+  .spring-press:active{transform:scale(.94);}
+  @media (prefers-reduced-motion: reduce){
+    .fade-in,.panel-in{animation-duration:.01s;}
+  }
+
+  .topbar{
+    display:flex; align-items:center; gap:.75rem;
+    padding:calc(.75rem + env(safe-area-inset-top)) 1rem .5rem;
+  }
+  .topbar .title{font-size:15px; color:var(--text);}
+  .topbar .shortlink{margin-left:auto; font-size:12px; color:var(--dim); letter-spacing:.04em;}
+  .col{
+    margin:0 auto; width:100%; max-width:28rem; flex:1;
+    padding:0 1rem calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  /* The paper page */
+  .paper{
+    position:relative; background:var(--paper); color:var(--ink);
+    padding:2rem 1.5rem 1.5rem; box-shadow:0 24px 40px rgba(0,0,0,.5);
+    min-height:576px; /* STICKER_FIELD_H */
+  }
+  .date-row{display:flex; height:2rem; align-items:center; justify-content:space-between;}
+  .date-main{font-size:15px; font-weight:600; letter-spacing:.025em;}
+  .date-main .weekday{margin-left:.5rem; font-size:13px; font-weight:400; color:var(--ink-dim);}
+  .date-iso{font-size:12px; color:var(--ink-dim);}
+
+  .songcard{
+    position:relative; margin-top:1.5rem; overflow:hidden; border-radius:1rem;
+    background:rgba(0,0,0,.045); padding:.75rem;
+  }
+  .songcard .row{display:flex; align-items:center; gap:.75rem;}
+  .songcard .cover{
+    width:3rem; height:3rem; flex-shrink:0; border-radius:.75rem; overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.25rem; color:#fff; box-shadow:inset 0 2px 6px rgba(0,0,0,.25);
+    background:#444;
+  }
+  .songcard .cover img{width:100%; height:100%; object-fit:cover; display:block;}
+  .songcard .meta{min-width:0; flex:1;}
+  .songcard .t{font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .songcard .t .artist{margin-left:.5rem; font-size:13px; font-weight:400; color:var(--ink-dim);}
+  .songcard .lyric{font-size:13px; color:var(--ink-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .playbtn{
+    width:2.75rem; height:2.75rem; flex-shrink:0; border:none; cursor:pointer;
+    border-radius:9999px; background:var(--ink); color:var(--paper);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .playbtn[disabled]{opacity:.35; cursor:default;}
+  .progress{position:absolute; left:0; right:0; bottom:0; height:3px; background:rgba(0,0,0,.1);}
+  .progress > div{height:100%; background:var(--accent); transition:width .3s linear; width:0;}
+
+  .entry-title{margin-top:2rem; height:2rem; line-height:2rem; font-weight:700;}
+  .entry-body{line-height:2rem; white-space:pre-wrap; word-break:break-word;}
+  .entry-body.no-title{margin-top:2rem;}
+  .entry-body.has-title{margin-top:0;}
+  .tags{margin-top:2rem; display:flex; min-height:2rem; flex-wrap:wrap; align-items:center; gap:.375rem;}
+  .tag{
+    border-radius:9999px; background:rgba(68,80,107,.10); padding:6px .75rem;
+    font-size:13px; line-height:1.25rem; color:#44506b;
+  }
+  .sign-block{margin-top:1.5rem; display:flex; flex-direction:column; align-items:flex-end; gap:.25rem; padding-right:.25rem;}
+  .sign-block img.sig-img{height:3.5rem; width:auto;}
+  .sign-block svg.sig-hand{height:3.5rem; width:9rem;}
+
+  /* Sticker field — the shared coordinate contract: full width × 576px,
+     anchored to the paper's top-left corner. x = % of width,
+     y = % of 576. Never re-derive from the surface's own height. */
+  .field{position:absolute; left:0; right:0; top:0; height:576px; pointer-events:none;}
+  .field .sticker{position:absolute; user-select:none;}
+  .field .sticker img{display:block; width:100%; height:100%;
+    filter:drop-shadow(0 6px 10px rgba(46,42,38,.25));}
+  .polaroid{
+    position:relative; background:#fffef9; border-radius:3px;
+    box-shadow:0 10px 24px rgba(46,42,38,.25), 0 2px 6px rgba(46,42,38,.16);
+  }
+  .polaroid .media{position:relative; overflow:hidden; background:#ddd6c7;}
+  .polaroid .media img,.polaroid .media video{width:100%; height:100%; object-fit:cover; display:block;}
+  .polaroid .caption{display:flex; align-items:center; justify-content:center; overflow:hidden;}
+  .polaroid .caption span{
+    width:100%; text-align:center; white-space:nowrap; overflow:hidden;
+    text-overflow:ellipsis; color:#4a4239; line-height:1.25;
+  }
+  .tape{
+    position:absolute; left:50%; z-index:10; box-shadow:0 1px 3px rgba(46,42,38,.18);
+    clip-path:polygon(1.5% 6%, 98.5% 0%, 100% 88%, 97% 100%, 2% 96%, 0% 12%);
+  }
+  .playbadge{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  }
+  .playbadge span{
+    display:flex; align-items:center; justify-content:center; border-radius:9999px;
+    background:rgba(0,0,0,.45); color:#fff; backdrop-filter:blur(2px);
+  }
+
+  /* Comments */
+  .comments{
+    margin-top:1.25rem; border-radius:1.5rem; background:rgba(255,255,255,.06);
+    padding:1rem 1.25rem;
+  }
+  .comments h2{margin:0; font-size:14px; font-weight:400; color:var(--text);}
+  .comments ul{list-style:none; margin:.75rem 0 0; padding:0;}
+  .comments li{display:flex; gap:.75rem; margin-top:1rem;}
+  .comments li:first-child{margin-top:0;}
+  .avatar{
+    width:2rem; height:2rem; flex-shrink:0; border-radius:9999px;
+    background:rgba(255,255,255,.12); color:#fff; font-size:13px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .cmeta{display:flex; align-items:baseline; gap:.5rem;}
+  .cname{font-size:13px; color:var(--text);}
+  .cwhen{font-size:11px; color:var(--dim);}
+  .ctext{margin:.125rem 0 0; font-size:14px; line-height:1.5rem; color:rgba(243,237,225,.9);}
+  .cempty{margin-top:.75rem; font-size:13px; color:var(--dim);}
+  .cform{margin-top:1rem; display:flex; flex-direction:column; gap:.5rem;}
+  .cform .row{display:flex; align-items:center; gap:.5rem;}
+  .cform input{
+    height:2.75rem; border:none; outline:none; border-radius:9999px;
+    background:rgba(255,255,255,.10); padding:0 1rem; color:#fff; font-size:14px;
+    font-family:inherit; min-width:0;
+  }
+  .cform input::placeholder{color:var(--dim);}
+  .cform input.name{width:8.5rem; flex-shrink:0;}
+  .cform input.text{flex:1;}
+  .postbtn{
+    flex-shrink:0; border:none; cursor:pointer; border-radius:9999px;
+    background:var(--accent); color:#fff; padding:.625rem 1rem; font-size:14px;
+    font-family:inherit;
+  }
+  .postbtn[disabled]{opacity:.4; cursor:default;}
+  .cform .hint{font-size:11px; color:var(--dim); min-height:14px;}
+
+  /* Private / error states */
+  .state{
+    margin-top:4rem; display:flex; flex-direction:column; align-items:center; gap:1rem;
+    border-radius:1.5rem; background:var(--paper); padding:3rem 1.5rem;
+    text-align:center; color:var(--ink);
+  }
+  .state .big{font-size:16px; font-weight:600;}
+  .state .small{font-size:14px; color:var(--ink-dim); margin:0;}
+  .state p{margin:0;}
+  .loading{margin-top:4rem; text-align:center; color:var(--dim); font-size:14px;}
+
+  /* Attribution foot — always present, carries the source wherever shared */
+  .foot{margin-top:2.5rem; display:flex; flex-direction:column; align-items:center; gap:.375rem; padding-bottom:.5rem;}
+  .foot .from{font-size:11px; letter-spacing:.22em; color:var(--dim);}
+  .mark{display:inline-flex; align-items:center; gap:.375rem;}
+  .mark .word{font-size:13px; font-weight:600; letter-spacing:.14em;}
+  .mark.tone-paper .word{color:#f3ede1;}
+  .mark.tone-ink .word{color:var(--ink);}
+  .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
+</style>
+</head>
+<body class="fade-in">
+
+<header class="topbar">
+  <span class="mark tone-paper" id="brandMark" aria-label="Virelai"></span>
+  <span class="title font-song">访客页</span>
+  <span class="shortlink" id="shortLink"></span>
+</header>
+
+<main class="col" id="app">
+  <div class="loading font-song" id="loadingState">正在打开这一页…</div>
+  <div id="content" hidden></div>
+  <footer class="foot" id="foot" hidden>
+    <span class="mark tone-paper" id="footMark"></span>
+    <span class="from font-song">来自 Virelai</span>
+  </footer>
+</main>
+
+<script>
+"use strict";
+/* =====================================================================
+   Virelai 音乐日记 · 访客页（独立静态版）
+   蓝本：已过审样板 Space「音乐日记本样板 v2」components/VisitorPage.tsx
+   数据契约：见同目录 ../CONTRACT.md（访客页只按契约渲染，不自创字段）。
+
+   部署形态（2026-11-29 定）：静态页在 GitHub Pages 公开仓
+   syunlong76-bit/folia-showcase-assets 的 visitor/ 下；
+   数据 API 在 EdgeOne 函数（跨源，须开 CORS，见 CONTRACT.md）。
+   ===================================================================== */
+
+/* ---- 部署常量（各只有一处，迁移时只改这里） ---- */
+/* 数据 API 根地址：EdgeOne 函数部署完成后填其域名（如
+   "https://visitor-api.xxx.edgeone.cool"）；留空 = 同源 /api（本地联调用）。
+   将来 virelai.app 落地时，页面与 API 可同源，届时清空此常量即可。 */
+const API_BASE = "";
+/* 本页的公开规范地址前缀（仅用于顶栏短链展示） */
+const CANONICAL_BASE = "https://syunlong76-bit.github.io/folia-showcase-assets/visitor/d.html?id=";
+
+/* ---- 与样板 lib/diary.ts 逐值对齐的常量 ---- */
+const GRID = 32;
+const STICKER_BASE = 84;          // 贴纸边长（scale=1），全渲染面一致
+const STICKER_FIELD_H = 18 * GRID; // 576，贴纸场高（自页面顶边起算）
+const PHOTO_BASE = 168;           // 拍立得宽度（scale=1）
+const SIG_W = 300, SIG_H = 120;   // 手写签名 viewBox
+
+const BODY_FONTS = [
+  { id:"kai",          family:"'Kaiti SC','STKaiti','KaiTi','Noto Serif SC',serif",        label:"楷体",     dy:7, size:17 },
+  { id:"mashanzheng",  family:"'Ma Shan Zheng','Kaiti SC',cursive",                        label:"马善政体", dy:5, size:16 },
+  { id:"zhimangxing",  family:"'Zhi Mang Xing','Kaiti SC',cursive",                        label:"志莽行书", dy:6, size:15 },
+  { id:"longcang",     family:"'Long Cang','Kaiti SC',cursive",                            label:"龙藏体",   dy:4, size:16 },
+  { id:"liujianmaocao",family:"'Liu Jian Mao Cao','Kaiti SC',cursive",                     label:"刘建毛草", dy:8, size:15 },
+  { id:"song",         family:"'Noto Serif SC','Songti SC','STSong',serif",                label:"宋体",     dy:7, size:17 },
+];
+const SIG_FONTS = [
+  { id:"mashanzheng",  family:"'Ma Shan Zheng',cursive",   label:"马善政体" },
+  { id:"zhimangxing",  family:"'Zhi Mang Xing',cursive",   label:"志莽行书" },
+  { id:"longcang",     family:"'Long Cang',cursive",       label:"龙藏体" },
+  { id:"liujianmaocao",family:"'Liu Jian Mao Cao',cursive",label:"刘建毛草" },
+  { id:"caveat",       family:"'Caveat',cursive",          label:"Caveat" },
+  { id:"dancing",      family:"'Dancing Script',cursive",  label:"Dancing" },
+];
+/* 贴纸图（与样板 lib/stickers.ts 同一套 Fluent 3D 贴纸 + 抱心狗 APNG，
+   随静态站一同发布在 assets/stickers/，key 与 App 上行数据一致） */
+const STICKERS = {
+  "pet-heart":"pet-heart.png","note":"note.png","notes":"notes.png",
+  "headphone":"headphone.png","mic":"mic.png","guitar":"guitar.png",
+  "heart":"heart.png","star":"star.png","sparkles":"sparkles.png",
+  "blossom":"blossom.png","rainbow":"rainbow.png","sun":"sun.png",
+  "moon":"moon.png","cat":"cat.png","dog":"dog.png","coffee":"coffee.png",
+  "party":"party.png",
+};
+const COVER_GRADIENTS = [
+  "linear-gradient(135deg,#31456b,#7a4a63)",
+  "linear-gradient(135deg,#5b3a2e,#b3814d)",
+  "linear-gradient(135deg,#2e4a44,#6f9a7d)",
+  "linear-gradient(135deg,#4a2e4e,#96506b)",
+  "linear-gradient(135deg,#63552e,#a8894d)",
+];
+const TAPE_COLORS = [
+  ["rgba(232,176,75,0.80)","rgba(244,203,120,0.80)"],
+  ["rgba(126,164,138,0.78)","rgba(165,194,172,0.78)"],
+  ["rgba(214,138,148,0.76)","rgba(232,176,182,0.76)"],
+  ["rgba(128,163,199,0.76)","rgba(166,192,220,0.76)"],
+];
+
+/* ---- 小工具（与样板同算法） ---- */
+const $ = (sel, el) => (el || document).querySelector(sel);
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function bodyFont(id){ return BODY_FONTS.find(f => f.id === id) || BODY_FONTS[0]; }
+function sigFontFamily(id){ const f = SIG_FONTS.find(f => f.id === id); return (f || SIG_FONTS[0]).family; }
+function coverFor(title){
+  let h = 0; const t = String(title || "");
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 997;
+  return COVER_GRADIENTS[h % COVER_GRADIENTS.length];
+}
+function prettyDate(dateStr){
+  const p = String(dateStr || "").split("-");
+  return `${Number(p[1] || 1)}月${Number(p[2] || 1)}日`;
+}
+function charWobble(ch, i){
+  const code = ch.charCodeAt(0) * 31 + i * 17;
+  return { rot: ((code % 50) / 10 - 2.5) * 0.9, dy: ((code % 40) / 10 - 2) * 1.1 };
+}
+function tapeAngle(uid){
+  let h = 0; const s = String(uid || "");
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 997;
+  return (h % 13) - 6;
+}
+function polaroidMetrics(width, aspect){
+  const pad = width * 0.06;
+  const mediaW = width - pad * 2;
+  const mediaH = mediaW / Math.max(0.2, aspect || 4 / 3);
+  const captionH = width * 0.19;
+  return { pad, mediaW, mediaH, captionH, height: pad + mediaH + captionH };
+}
+function relTime(ts){
+  if (!ts) return "";
+  const now = Date.now(), diff = now - ts;
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, "0"), mm = String(d.getMinutes()).padStart(2, "0");
+  if (diff < 60 * 1000) return "刚刚";
+  if (diff < 3600 * 1000) return `${Math.floor(diff / 60000)} 分钟前`;
+  const startOfDay = (x) => { const t = new Date(x); t.setHours(0,0,0,0); return t.getTime(); };
+  const days = Math.round((startOfDay(now) - startOfDay(ts)) / 86400000);
+  if (days <= 0) return `${Math.floor(diff / 3600000)} 小时前`;
+  if (days === 1) return `昨天 ${hh}:${mm}`;
+  if (days === 2) return `前天 ${hh}:${mm}`;
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function markSVG(size, tone){
+  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true" style="flex-shrink:0">
+    <defs><linearGradient id="vg-${size}-${tone}" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2b2a6e"/><stop offset="1" stop-color="#7b3fa0"/>
+    </linearGradient></defs>
+    <rect x="2" y="2" width="44" height="44" rx="11" fill="url(#vg-${size}-${tone})"/>
+    <path d="M31.5 9.5v16.1a6.8 5.4 0 1 1-2.4-4.1V13l10-2.2v13.4a6.8 5.4 0 1 1-2.4-4.1V8.2z" fill="#fff" transform="translate(-3.2 1.5) scale(0.94)"/>
+  </svg><span class="word">Virelai</span>`;
+}
+
+/* ---- 取 id：?id= 优先（GitHub Pages 定版形态），兼容 /d/<id> 路径
+        与样板旧形态 /d/<date>/<id>（取末段） ---- */
+function entryIdFromLocation(){
+  const q = new URLSearchParams(location.search).get("id");
+  if (q && /^[0-9a-f]{8}$/i.test(q)) return q.toLowerCase();
+  const parts = location.pathname.split("/").filter(Boolean);
+  const dIdx = parts.lastIndexOf("d");
+  if (dIdx >= 0 && parts[dIdx + 1]) {
+    const last = parts[parts.length - 1];
+    if (/^[0-9a-f]{8}$/i.test(last)) return last.toLowerCase();
+  }
+  return null;
+}
+
+/* ---- API（契约见 CONTRACT.md） ---- */
+async function api(path, opts){
+  const res = await fetch(`${API_BASE}${path}`, opts);
+  if (res.status === 404 || res.status === 410) return { __status: res.status };
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+/* ---- 渲染：签名 ---- */
+function renderSignature(sig){
+  if (!sig) return "";
+  if (sig.kind === "image" && sig.url) {
+    return `<img class="sig-img" src="${esc(sig.url)}" alt="签名">`;
+  }
+  if (sig.kind === "font") {
+    const scale = 0.7; // 与样板访客页一致
+    const chars = [...String(sig.text || "")].map((ch, i) => {
+      const w = charWobble(ch, i);
+      return `<span style="display:inline-block;transform:rotate(${w.rot}deg) translateY(${w.dy * scale}px)">${esc(ch)}</span>`;
+    }).join("");
+    return `<div role="img" aria-label="签名 ${esc(sig.text || "")}" style="display:inline-block;transform:rotate(${Number(sig.tilt) || 0}deg)">
+      <span style="font-family:${sigFontFamily(sig.font)};font-size:${(Number(sig.size) || 40) * scale}px;letter-spacing:-0.05em;line-height:1.2;white-space:nowrap;color:var(--ink)">${chars}</span>
+    </div>`;
+  }
+  /* hand：笔触按速度墨宽逐段画（与样板 strokeSegments 同算法） */
+  if (Array.isArray(sig.strokes)) {
+    const segs = [];
+    for (const s of sig.strokes) {
+      const pts = s.points || [];
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const w = ((a.w ?? s.width) + (b.w ?? s.width)) / 2;
+        segs.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${w}"/>`);
+      }
+      if (pts.length === 1) {
+        const p = pts[0];
+        segs.push(`<line x1="${p.x}" y1="${p.y}" x2="${p.x + 0.01}" y2="${p.y + 0.01}" stroke-width="${p.w ?? s.width}"/>`);
+      }
+    }
+    return `<svg class="sig-hand" viewBox="0 0 ${SIG_W} ${SIG_H}" role="img" aria-label="签名"><g stroke="var(--ink)" stroke-linecap="round">${segs.join("")}</g></svg>`;
+  }
+  return "";
+}
+
+/* ---- 渲染：贴纸场（同一坐标契约，只读复现） ---- */
+function renderField(stickers, fontFamily){
+  if (!Array.isArray(stickers) || stickers.length === 0) return "";
+  const items = stickers.map((s) => {
+    const rot = Number(s.rotation) || 0;
+    if (s.kind === "photo") {
+      const width = PHOTO_BASE * (Number(s.scale) || 1);
+      const m = polaroidMetrics(width, Number(s.aspect) || 4 / 3);
+      const [ta, tb] = TAPE_COLORS[(Number(s.tape) || 0) % TAPE_COLORS.length];
+      const tapeH = width * 0.115;
+      const src = s.mediaType === "video" ? (s.posterUrl || s.mediaUrl) : s.mediaUrl;
+      const badge = s.mediaType === "video"
+        ? `<div class="playbadge"><span style="width:${Math.max(30, width * 0.24)}px;height:${Math.max(30, width * 0.24)}px">
+             <svg width="${Math.max(30, width * 0.24) * 0.42}" height="${Math.max(30, width * 0.24) * 0.42}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z"/></svg>
+           </span></div>` : "";
+      const caption = s.caption
+        ? `<div class="caption" style="height:${m.captionH}px"><span style="font-family:${fontFamily};font-size:${Math.max(11, width * 0.082)}px">${esc(s.caption)}</span></div>`
+        : `<div class="caption" style="height:${m.captionH}px"></div>`;
+      return `<div class="sticker" style="left:${Number(s.x)}%;top:${Number(s.y)}%;width:${width}px;height:${m.height}px;transform:translate(-50%,-50%) rotate(${rot}deg)">
+        <div class="polaroid" style="width:${width}px;height:${m.height}px;padding:${m.pad}px ${m.pad}px 0">
+          <div class="tape" style="top:${-tapeH * 0.42}px;width:${width * 0.52}px;height:${tapeH}px;transform:translateX(-50%) rotate(${tapeAngle(s.uid)}deg);background:repeating-linear-gradient(45deg, ${ta} 0 7px, ${tb} 7px 14px)"></div>
+          <div class="media" style="width:${m.mediaW}px;height:${m.mediaH}px">
+            ${src ? `<img src="${esc(src)}" alt="" draggable="false">` : ""}${badge}
+          </div>
+          ${caption}
+        </div>
+      </div>`;
+    }
+    const file = STICKERS[s.key];
+    if (!file) return "";
+    const size = STICKER_BASE * (Number(s.scale) || 1);
+    return `<div class="sticker" style="left:${Number(s.x)}%;top:${Number(s.y)}%;width:${size}px;height:${size}px;transform:translate(-50%,-50%) rotate(${rot}deg)">
+      <img src="assets/stickers/${file}" alt="" draggable="false">
+    </div>`;
+  }).join("");
+  return `<div class="field">${items}</div>`;
+}
+
+/* ---- 渲染：整页 ---- */
+function renderEntry(entry){
+  const face = bodyFont(entry.font);
+  const shift = `transform:translateY(${face.dy}px)`;
+  const song = entry.song || null;
+  const coverInner = song && song.coverUrl
+    ? `<img src="${esc(song.coverUrl)}" alt="">`
+    : `<span aria-hidden="true">♪</span>`;
+  const coverStyle = song && song.coverUrl ? "" : `style="background:${coverFor(song ? song.title : "")}"`;
+  const songHtml = song && song.title ? `
+    <div class="songcard">
+      <div class="row">
+        <div class="cover" ${coverStyle} aria-hidden="true">${coverInner}</div>
+        <div class="meta">
+          <div class="t font-song">${esc(song.title)}<span class="artist">${esc(song.artist || "")}</span></div>
+          ${song.lyric ? `<div class="lyric font-kai">「${esc(song.lyric)}」</div>` : ""}
+        </div>
+        <button type="button" class="playbtn spring-press" id="playBtn" aria-label="播放歌曲" ${song.audioUrl ? "" : "disabled"}>
+          <svg id="playIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1L20 13a1.15 1.15 0 0 0 0-2L8.8 3.9C8 3.4 7 4 7 4.8z"/></svg>
+        </button>
+      </div>
+      <div class="progress" role="progressbar" aria-label="播放进度"><div id="progFill"></div></div>
+      ${song.audioUrl ? `<audio id="songAudio" src="${esc(song.audioUrl)}" preload="metadata"></audio>` : ""}
+    </div>` : "";
+  const tagsHtml = Array.isArray(entry.tags) && entry.tags.length
+    ? `<div class="tags font-song">${entry.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join("")}</div>` : "";
+  return `
+  <section class="paper paper-lines panel-in">
+    <div class="date-row font-song">
+      <div class="date-main">${esc(prettyDate(entry.date))}<span class="weekday">${esc(entry.weekday || "")}</span></div>
+      <span class="date-iso">${esc(entry.date || "")}</span>
+    </div>
+    ${songHtml}
+    ${entry.title ? `<div class="entry-title font-song" style="font-family:${face.family};font-size:${face.size + 3}px;${shift}">${esc(entry.title)}</div>` : ""}
+    <p class="entry-body ${entry.title ? "has-title" : "no-title"}" style="font-family:${face.family};font-size:${face.size}px;${shift}">${esc(entry.body || "")}</p>
+    ${tagsHtml}
+    <div class="sign-block">
+      ${renderSignature(entry.signature)}
+      <span class="mark tone-ink">${markSVG(13, "ink")}</span>
+    </div>
+    ${renderField(entry.stickers, face.family)}
+  </section>
+  <section class="comments panel-in">
+    <h2 class="font-song">评论 · <span id="cCount">…</span></h2>
+    <div id="cList"><p class="cempty font-song">正在加载评论…</p></div>
+    <form class="cform" id="cForm">
+      <div class="row">
+        <input class="name font-song" id="cName" type="text" placeholder="你的昵称" maxlength="20" autocomplete="nickname" aria-label="你的昵称">
+        <input class="text font-song" id="cText" type="text" placeholder="写下你的评论…" maxlength="200" aria-label="写评论">
+        <button class="postbtn spring-press font-song" id="cPost" type="submit" disabled>发表</button>
+      </div>
+      <div class="hint" id="cHint"></div>
+    </form>
+  </section>`;
+}
+
+function bindSong(){
+  const audio = $("#songAudio"), btn = $("#playBtn"), icon = $("#playIcon"), fill = $("#progFill");
+  if (!audio || !btn) return;
+  const PAUSE = `<rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/>`;
+  const PLAY = `<path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1L20 13a1.15 1.15 0 0 0 0-2L8.8 3.9C8 3.4 7 4 7 4.8z"/>`;
+  btn.addEventListener("click", () => { if (audio.paused) { audio.play().catch(() => {}); } else { audio.pause(); } });
+  audio.addEventListener("play", () => { icon.innerHTML = PAUSE; btn.setAttribute("aria-label", "暂停歌曲"); });
+  audio.addEventListener("pause", () => { icon.innerHTML = PLAY; btn.setAttribute("aria-label", "播放歌曲"); });
+  audio.addEventListener("ended", () => { icon.innerHTML = PLAY; });
+  audio.addEventListener("timeupdate", () => {
+    if (fill && audio.duration > 0) fill.style.width = `${(audio.currentTime / audio.duration) * 100}%`;
+  });
+}
+
+/* ---- 评论 ---- */
+let currentId = null;
+function renderComments(list){
+  const box = $("#cList"), count = $("#cCount");
+  if (!box) return;
+  count.textContent = String(list.length);
+  if (!list.length) { box.innerHTML = `<p class="cempty font-song">还没有评论，来写第一条吧。</p>`; return; }
+  box.innerHTML = `<ul>${list.map(c => `
+    <li>
+      <span class="avatar font-song">${esc([...String(c.name || "?")][0] || "?")}</span>
+      <div style="min-width:0">
+        <div class="cmeta"><span class="cname font-song">${esc(c.name)}</span><span class="cwhen">${esc(relTime(c.createdAt))}</span></div>
+        <p class="ctext font-kai">${esc(c.text)}</p>
+      </div>
+    </li>`).join("")}</ul>`;
+}
+async function loadComments(){
+  try {
+    const data = await api(`/api/entries/${currentId}/comments`);
+    if (data && Array.isArray(data.comments)) renderComments(data.comments);
+    else renderComments([]);
+  } catch { renderComments([]); const h = $("#cHint"); if (h) h.textContent = "评论暂时加载失败，稍后再试。"; }
+}
+function bindComments(){
+  const form = $("#cForm"), name = $("#cName"), text = $("#cText"), post = $("#cPost"), hint = $("#cHint");
+  if (!form) return;
+  name.value = localStorage.getItem("virelai-visitor-name") || "";
+  const sync = () => { post.disabled = !(name.value.trim() && text.value.trim()); };
+  name.addEventListener("input", sync); text.addEventListener("input", sync); sync();
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const n = name.value.trim(), t = text.value.trim();
+    if (!n) { hint.textContent = "先填一个昵称，评论才会带上你的名字。"; name.focus(); return; }
+    if (!t) { hint.textContent = "评论内容是空的。"; text.focus(); return; }
+    post.disabled = true; hint.textContent = "正在发表…";
+    try {
+      const res = await fetch(`${API_BASE}/api/entries/${currentId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: n, text: t }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      localStorage.setItem("virelai-visitor-name", n);
+      text.value = ""; hint.textContent = "";
+      await loadComments();
+    } catch { hint.textContent = "发表失败，稍后再试。"; }
+    sync();
+  });
+}
+
+/* ---- 状态页 ---- */
+function renderPrivate(){
+  return `<div class="state panel-in">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="color:var(--ink-dim)" aria-hidden="true">
+      <rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+    </svg>
+    <p class="big font-song">这篇日记是私密的</p>
+    <p class="small font-kai">作者没有开放这一页的扫码访问。</p>
+  </div>`;
+}
+function renderError(){
+  return `<div class="state panel-in">
+    <p class="big font-song">这一页暂时打不开</p>
+    <p class="small font-kai">网络好像不太顺，稍后再扫一次试试。</p>
+  </div>`;
+}
+
+/* ---- 演示数据（#demo：后端未上线时预览渲染；数据形态即契约样例） ---- */
+const DEMO_ENTRY = {
+  id: "demo0001", date: "2026-11-28", weekday: "周六",
+  title: "把心事说给晚风听", font: "kai",
+  body: "雨刚停的时候沿着河边慢慢走，耳机里循环着这首歌。\n走到桥中间停下来，看水里的灯一盏盏亮起来，忽然觉得今天的烦恼也没那么大了。\n回家把这段记下来，留给下次下雨的自己。",
+  song: { title: "夜里的光", artist: "示例歌手", lyric: "把心事说给晚风听", coverUrl: null, audioUrl: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" },
+  tags: ["散步", "夜晚"],
+  stickers: [
+    { uid: "s1", kind: "sticker", key: "moon", x: 84, y: 10, scale: 0.9, rotation: 6 },
+    { uid: "s2", kind: "sticker", key: "pet-heart", x: 14, y: 88, scale: 1, rotation: -4 },
+    { uid: "p1", kind: "photo", mediaType: "image", mediaUrl: "assets/stickers/blossom.png", posterUrl: null, caption: "河边的樱花开了", aspect: 1.33, tape: 0, x: 76, y: 62, scale: 0.8, rotation: -3 },
+  ],
+  signature: { kind: "font", text: "SYL", font: "mashanzheng", size: 44, tilt: -4 },
+  allowScan: true,
+};
+const DEMO_COMMENTS = [
+  { id: "c1", name: "晚风邮差", text: "这首歌我也循环了一整晚，读到这里像被轻轻拍了一下。", createdAt: Date.now() - 2 * 3600 * 1000 },
+  { id: "c2", name: "阿澈", text: "「把心事说给晚风听」——这一句值得裱起来。", createdAt: Date.now() - 5 * 3600 * 1000 },
+  { id: "c3", name: "小满", text: "雨刚停的那段画面感太强了，慢慢走回家真好。", createdAt: Date.now() - 26 * 3600 * 1000 },
+];
+
+/* ---- 主流程 ---- */
+async function main(){
+  $("#brandMark").innerHTML = markSVG(18, "paper");
+  $("#footMark").innerHTML = markSVG(15, "paper");
+  const content = $("#content"), loading = $("#loadingState"), foot = $("#foot");
+  const show = (html) => { loading.hidden = true; content.innerHTML = html; content.hidden = false; foot.hidden = false; };
+
+  if (location.hash === "#demo") {
+    currentId = DEMO_ENTRY.id;
+    $("#shortLink").textContent = "virelai.app/d/demo";
+    show(renderEntry(DEMO_ENTRY));
+    bindSong(); bindComments(); renderComments(DEMO_COMMENTS);
+    return;
+  }
+
+  const id = entryIdFromLocation();
+  if (!id) { show(renderPrivate()); return; }
+  currentId = id;
+  $("#shortLink").textContent = `…/d.html?id=${id}`;
+  try {
+    const data = await api(`/api/entries/${id}`);
+    if (!data || data.__status) { show(renderPrivate()); return; }
+    const entry = data.entry || data;
+    if (!entry || entry.allowScan === false) { show(renderPrivate()); return; }
+    show(renderEntry(entry));
+    bindSong(); bindComments(); loadComments();
+  } catch { show(renderError()); }
+}
+document.addEventListener("DOMContentLoaded", main);
+</script>
+</body>
+</html>

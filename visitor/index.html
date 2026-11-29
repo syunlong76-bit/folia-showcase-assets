@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>访客页 · Virelai 音乐日记</title>
+<!-- visitor/ 的入口只有 d.html（二维码印的就是 d.html?id=<id>）。
+     本页只做转发：带查询参数跳到 d.html，避免 /visitor/ 裸路径打开是白页。 -->
+<script>
+  location.replace("d.html" + location.search + location.hash);
+</script>
+<meta http-equiv="refresh" content="0; url=d.html">
+</head>
+<body>
+<p style="font-family:serif;color:#666">正在打开访客页…若没有自动跳转，请打开 d.html。</p>
+</body>
+</html>
