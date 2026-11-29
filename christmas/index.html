@@ -4170,13 +4170,21 @@
       // of its own) — a tap sends the light wave climbing (see
       // the 'tree' case in tickInteractives). The night tree
       // itself is untouched; this is only a hit proxy.
+      // (treefix) the proxy must cover the VISIBLE crown, not the
+      // trunk core: ornaments ride at prof x1.17, light strings at
+      // x1.20 and the particle sprites bleed further still, so the
+      // old 2.7/3.1 cylinder let real taps on the crown fall
+      // through to the sky/ripple branches and the wave never
+      // fired. Radii widened to 3.3/3.9; height and centre are
+      // unchanged so the star (above 9.2) and the presents at the
+      // skirt (tops < 1 m) keep their own hits.
       var treeHit = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.7, 3.1, 7.6, 10),
+        new THREE.CylinderGeometry(3.3, 3.9, 7.6, 10),
         new THREE.MeshBasicMaterial({ visible: false })
       );
       treeHit.position.set(0, 5.4, 0);   // foliage band only — the presents at the skirt (tops < 1 m) stay tappable
       scene.add(treeHit);
-      registerInteractive(treeHit, 'tree', { fired: true });
+      var treeIxEntry = registerInteractive(treeHit, 'tree', { fired: true });
 
       /* ---------------- fireworks (opt8) ----------------
          One pooled points system; bursts are computed entirely in
@@ -5671,8 +5679,14 @@
         var nowMs = performance.now();
         // (opt4-3) a tap only counts if ONE finger was ever down,
         // briefly, barely moved, and not in the shadow of a pinch
+        // (treefix) drift/time budgets widened to real-finger
+        // scale: a genuine touch tap routinely wanders 10-18 px
+        // and runs past 300 ms, and the old budgets silently ate
+        // those taps (mouse clicks in tests sit at 0 px, which is
+        // why this only ever failed on the phone). Still far
+        // below any deliberate drag.
         var wasTap = singleOnly && dragging && pointers.size === 1 &&
-          nowMs - downT < 300 && movedPx < 10 && nowMs > suppressTapUntil;
+          nowMs - downT < 400 && movedPx < 18 && nowMs > suppressTapUntil;
         pointers.delete(e.pointerId);
         if (pointers.size < 2) { pinching = false; spreadTarget = 0; pinchSnowTarget = 0; pinchLastMid = null; }
         if (pointers.size === 1) {
@@ -5718,6 +5732,20 @@
               ixEntry.t0 = perfNow;
               ixEntry.data.fired = false;
               if (ixEntry.kind === 'present') { ixEntry.data.sparked = false; ixEntry.data.greeted = false; }
+              return;
+            }
+          }
+          // (treefix) second chance for the tree alone: the crown
+          // is particles and sprites — wider than any mesh proxy —
+          // so when a tap has hit NOTHING else, accept a ray that
+          // passes within the crown corridor of the trunk axis.
+          // It runs only on a clean miss, so it can never steal a
+          // tap from the star, the presents or any other prop.
+          if (!ixHit.length && typeof treeIxEntry !== 'undefined' && treeIxEntry) {
+            var axA = new THREE.Vector3(0, 1.2, 0), axB = new THREE.Vector3(0, 9.4, 0);
+            if (raycaster.ray.distanceSqToSegment(axA, axB) < 3.7 * 3.7) {
+              treeIxEntry.t0 = perfNow;
+              treeIxEntry.data.fired = false;
               return;
             }
           }
