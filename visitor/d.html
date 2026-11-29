@@ -10,7 +10,7 @@
 <meta property="og:type" content="article">
 <!-- og:image 需要一张导出的 App 图标 PNG，上线前按 DEPLOY.md 放入 /assets/virelai-icon-512.png（仓根 assets/） -->
 <meta property="og:image" content="https://syunlong76-bit.github.io/folia-showcase-assets/assets/virelai-icon-512.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='48' y2='48' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%232b2a6e'/%3E%3Cstop offset='1' stop-color='%237b3fa0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='44' height='44' rx='11' fill='url(%23g)'/%3E%3Cpath d='M31.5 9.5v16.1a6.8 5.4 0 1 1-2.4-4.1V13l10-2.2v13.4a6.8 5.4 0 1 1-2.4-4.1V8.2z' fill='%23fff' transform='translate(-3.2 1.5) scale(0.94)'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='48' y2='48' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%232b2a6e'/%3E%3Cstop offset='1' stop-color='%237b3fa0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='44' height='44' rx='11' fill='url(%23g)'/%3E%3Cg fill='%23fff' transform='translate(0.6 1.4)'%3E%3Cpath d='M23.4 31.5V13.9c0-1 .7-1.9 1.7-2.1l4.9-.8c1.2-.2 2.2.7 2.2 1.9v5.4c0 1.1-.9 2-2 2-1.9.1-3.7-.3-5.2-1.1v12.3h-1.6z'/%3E%3Cellipse cx='19.6' cy='29.8' rx='5.8' ry='3.9' transform='rotate(-16 19.6 29.8)'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&family=Long+Cang&family=Liu+Jian+Mao+Cao&family=Caveat:wght@600&family=Dancing+Script:wght@600&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
@@ -228,10 +228,9 @@
    ===================================================================== */
 
 /* ---- 部署常量（各只有一处，迁移时只改这里） ---- */
-/* 数据 API 根地址：EdgeOne 函数部署完成后填其域名（如
-   "https://visitor-api.xxx.edgeone.cool"）；留空 = 同源 /api（本地联调用）。
-   将来 virelai.app 落地时，页面与 API 可同源，届时清空此常量即可。 */
-const API_BASE = "";
+/* 数据 API 根地址：EdgeOne 函数 virelai-visitor-api 的域名（2026-11-29 已部署）。
+   将来真域名落地时，页面与 API 可同源，届时清空此常量即可。 */
+const API_BASE = "https://virelai-visitor-api-d4w88jgt.edgeone.cool";
 /* 本页的公开规范地址前缀（仅用于顶栏短链展示） */
 const CANONICAL_BASE = "https://syunlong76-bit.github.io/folia-showcase-assets/visitor/d.html?id=";
 
@@ -332,7 +331,10 @@ function markSVG(size, tone){
       <stop offset="0" stop-color="#2b2a6e"/><stop offset="1" stop-color="#7b3fa0"/>
     </linearGradient></defs>
     <rect x="2" y="2" width="44" height="44" rx="11" fill="url(#vg-${size}-${tone})"/>
-    <path d="M31.5 9.5v16.1a6.8 5.4 0 1 1-2.4-4.1V13l10-2.2v13.4a6.8 5.4 0 1 1-2.4-4.1V8.2z" fill="#fff" transform="translate(-3.2 1.5) scale(0.94)"/>
+    <g fill="#fff" transform="translate(0.6 1.4)">
+      <path d="M23.4 31.5V13.9c0-1 .7-1.9 1.7-2.1l4.9-.8c1.2-.2 2.2.7 2.2 1.9v5.4c0 1.1-.9 2-2 2-1.9.1-3.7-.3-5.2-1.1v12.3h-1.6z"/>
+      <ellipse cx="19.6" cy="29.8" rx="5.8" ry="3.9" transform="rotate(-16 19.6 29.8)"/>
+    </g>
   </svg><span class="word">Virelai</span>`;
 }
 
@@ -577,9 +579,9 @@ const DEMO_ENTRY = {
   song: { title: "夜里的光", artist: "示例歌手", lyric: "把心事说给晚风听", coverUrl: null, audioUrl: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" },
   tags: ["散步", "夜晚"],
   stickers: [
-    { uid: "s1", kind: "sticker", key: "moon", x: 84, y: 10, scale: 0.9, rotation: 6 },
-    { uid: "s2", kind: "sticker", key: "pet-heart", x: 14, y: 88, scale: 1, rotation: -4 },
-    { uid: "p1", kind: "photo", mediaType: "image", mediaUrl: "assets/stickers/blossom.png", posterUrl: null, caption: "河边的樱花开了", aspect: 1.33, tape: 0, x: 76, y: 62, scale: 0.8, rotation: -3 },
+    { uid: "s1", kind: "sticker", key: "moon", x: 60, y: 8.3, scale: 0.6, rotation: 6 },
+    { uid: "s2", kind: "sticker", key: "pet-heart", x: 80, y: 37, scale: 0.55, rotation: -4 },
+    { uid: "p1", kind: "photo", mediaType: "image", mediaUrl: "assets/stickers/blossom.png", posterUrl: null, caption: "河边的樱花开了", aspect: 1.33, tape: 0, x: 24, y: 100, scale: 0.55, rotation: -3 },
   ],
   signature: { kind: "font", text: "SYL", font: "mashanzheng", size: 44, tilt: -4 },
   allowScan: true,
@@ -599,7 +601,7 @@ async function main(){
 
   if (location.hash === "#demo") {
     currentId = DEMO_ENTRY.id;
-    $("#shortLink").textContent = "virelai.app/d/demo";
+    $("#shortLink").textContent = "…/d.html?id=demo";
     show(renderEntry(DEMO_ENTRY));
     bindSong(); bindComments(); renderComments(DEMO_COMMENTS);
     return;
