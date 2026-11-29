@@ -819,7 +819,23 @@
            with a tangential component so the band sways sideways
            like cloth, not just in and out. Amplitude envelope
            swells mid-band and calms at both anchored ends. */
-        var turns = 3.0, y0 = 1.15, y1 = 7.05, seg = 330, halfW = 0.034;
+        /* (ribbon4) Miller 02:29, real-phone close-up verdict on
+           ribbon3: (a) the spiral still stopped short of the
+           crown top — the topmost wrap floated a bare stretch
+           below the star; (b) the band read as a hard orange-gold
+           METAL strip, not the soft silk of the round-4 ribbon.
+           Fix: the spiral now climbs to y 8.42, just under the
+           star, at 3.7 turns so the pitch (1.965) matches the
+           lower wraps exactly — no thinning-out near the top —
+           and the material goes back to cloth: metalness 0,
+           roughness 0.85, pale champagne instead of saturated
+           gold, so the band takes a soft sheen from the scene
+           light instead of throwing a specular streak. The
+           wraps and the wave's frequencies stay; per Miller
+           02:31 the wave AMPLITUDE is raised one size (see
+           ribbonTick) and the loose end moves to the top,
+           lifted clear of the crown instead of tucked in. */
+        var turns = 3.7, y0 = 1.15, y1 = 8.42, seg = 408, halfW = 0.034;
         var posArr = [], idxArr = [], uvArr = [], baseArr = [], radArr = [], tanArr = [], phArr = [], ampArr = [];
         function profR(y) { return TREE_R * Math.pow(Math.max(0.02, 1 - y / TREE_H), 0.82) * 1.06 + 0.30; }
         for (var i = 0; i <= seg; i++) {
@@ -831,10 +847,15 @@
             y = y0 + (y1 - y0) * tt;
             r = profR(y);
           } else {
-            var tf = (tt - 1) / 0.18;         // free tail: shorter and gentler than round 4's
-            ang = Math.PI * 2 * turns + 0.7 + tf * 1.1;
-            y = y1 - tf * tf * 1.4 + Math.sin(tf * Math.PI) * 0.22;   // quadratic ease-in: the tail leaves the spiral tangentially, no peaked kink at the crown
-            r = profR(y1) + tf * tf * 0.8;
+            // (ribbon4, Miller 02:31) the loose end lives at the
+            // TOP now: instead of drooping tucked against the
+            // crown it leaves the spiral, lifts clear and sticks
+            // out into the wind — a free silk end held up by the
+            // breeze, swaying on the wave's largest amplitude.
+            var tf = (tt - 1) / 0.18;
+            ang = Math.PI * 2 * turns + 0.7 + tf * 1.35;
+            y = y1 + Math.sin(tf * Math.PI * 0.55) * 0.62 - tf * tf * 0.18;   // rises off the crown, only beginning to settle at the very tip
+            r = profR(y1) + tf * tf * 1.15;
           }
           var slope = Math.atan2(TREE_R * 0.82 / TREE_H * Math.pow(Math.max(0.02, 1 - Math.min(y, TREE_H * 0.98) / TREE_H), -0.18), 1);
           var wy = Math.cos(slope) * halfW, wr = Math.sin(slope) * halfW;
@@ -861,9 +882,9 @@
         g.setIndex(idxArr);
         g.computeVertexNormals();
         var m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
-          color: 0xd9b878, metalness: 0.22, roughness: 0.5,
-          emissive: 0x33200a, emissiveIntensity: 0.38,
-          transparent: true, opacity: 0.8, side: THREE.DoubleSide
+          color: 0xe7d8b0, metalness: 0.0, roughness: 0.85,
+          emissive: 0x40300f, emissiveIntensity: 0.30,
+          transparent: true, opacity: 0.85, side: THREE.DoubleSide
         }));
         scene.add(m);
         var posAttr = g.attributes.position;
@@ -874,9 +895,14 @@
             // travelling wave: phase = position along band - time,
             // so swells MOVE along the silk instead of pulsing in
             // place; long wavelengths only (no jitter)
-            var wR = Math.sin(ph - now * 2.6) * 0.050 * amp + Math.sin(ph * 0.45 - now * 1.25) * 0.026 * amp;
-            var wT = Math.sin(ph - now * 2.6 + 0.9) * 0.034 * amp;   // sideways cloth sway, quarter-phase behind the radial swell
-            var wY = Math.sin(ph * 0.6 - now * 1.7) * 0.020 * amp;
+            // (ribbon4, Miller 02:31) amplitude raised one size
+            // over ribbon3 — the flying must READ as flying, on
+            // the whole band and on the loose top end alike.
+            // Frequencies are untouched: still long, slow cloth
+            // waves, no jitter, no stiff whipping.
+            var wR = Math.sin(ph - now * 2.6) * 0.080 * amp + Math.sin(ph * 0.45 - now * 1.25) * 0.042 * amp;
+            var wT = Math.sin(ph - now * 2.6 + 0.9) * 0.054 * amp;   // sideways cloth sway, quarter-phase behind the radial swell
+            var wY = Math.sin(ph * 0.6 - now * 1.7) * 0.032 * amp;
             arr[vi * 3] = baseArr[vi * 3] + radArr[vi * 3] * wR + tanArr[vi * 3] * wT;
             arr[vi * 3 + 1] = baseArr[vi * 3 + 1] + wY;
             arr[vi * 3 + 2] = baseArr[vi * 3 + 2] + radArr[vi * 3 + 2] * wR + tanArr[vi * 3 + 2] * wT;
