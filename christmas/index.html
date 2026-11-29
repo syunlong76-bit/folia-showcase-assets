@@ -1179,6 +1179,14 @@
         m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 2;
         scene.add(m); return m;
       }
+      // (plazashadow) the tree's own contact blob + the share of
+      // the crown currently borrowed by the lyric line. The main
+      // loop fades the blob with the crown's presence, so the
+      // ground never keeps a full-strength "shadow" while the
+      // tree's particles are away forming lyrics or dispersed
+      // by the bloom gesture. Filled in buildPresents and in
+      // the glyph assignment further below.
+      var treeBlobShadow = null, lyrBorrowFrac = 0;
       function contactShadow(x, z, sx, sz, opacity) { return groundDisc(shadowTexC, 0xffffff, opacity, THREE.NormalBlending, sx, sz, x, z, 0.015); }
       function warmPool(x, z, r, opacity) { return groundDisc(poolTexW, 0xff9a3c, opacity, THREE.AdditiveBlending, r * 2, r * 2, x, z, 0.03); }
       function glowSpr(x, y, z, scale, r, g, b, opacity) {
@@ -2854,7 +2862,13 @@
           placePresent(-1.35, 1.15, 0.52, 0.44, 0.52, 0x274b73, 0xf0e6d2, -0.3);
           placePresent(-0.75, -1.65, 0.58, 0.5, 0.58, 0x2f6e4f, 0xd9a441, 0.9);
           placePresent(1.15, -1.5, 0.46, 0.4, 0.46, 0xe8dcc4, 0x9e2436, -0.7);
-          contactShadow(0, 0, 5.8, 5.8, 0.38);
+          // (plazashadow) the dark disc Miller read as "the
+          // tree's shadow" is THIS blob: a static radial-gradient
+          // contact disc, not a cast shadow (the particle tree
+          // casts none). Sized to the trunk + presents cluster
+          // rather than the whole crown, and its opacity now
+          // follows the crown's presence in the main loop.
+          treeBlobShadow = contactShadow(0, 0, 5.2, 5.2, 0.38);
         })();
         /* light canopy: catenary swags of bulbs between the lamps
            and from every lamp up to the tree */
@@ -5407,6 +5421,7 @@
           rga.aDelay.array[ridx] = Math.random() * 0.4;
           rga.aChar.array[ridx] = -1;
         }
+        lyrBorrowFrac = (n + ribN) / Math.max(1, orbit.userData.count);   // (plazashadow) crown share away on this line
         POOL.forEach(function (sys) {
           var ga = sys.geometry.attributes;
           ga.aLyr.needsUpdate = true;
@@ -5890,6 +5905,16 @@
         spreadCur += (spreadTarget - spreadCur) * (1 - Math.pow(0.001, dt));
         if (!pinching && spreadTarget > 0 && spreadCur > 0.4) spreadTarget = 0;
         setSpreadMats(spreadCur);
+        // (plazashadow) the tree's contact blob breathes with
+        // the crown: the borrowed share (scaled by the live
+        // fly/return morph envelope) and the bloom spread thin
+        // the tree, so its ground disc thins with it, floored
+        // at 30% so the trunk always keeps some grounding.
+        if (treeBlobShadow) {
+          var morphP = sharedU.uFly.value * (1 - sharedU.uReturn.value);
+          var presenceP = 1 - lyrBorrowFrac * morphP * 0.9 - spreadCur * 0.55;
+          treeBlobShadow.material.opacity = 0.38 * Math.max(0.3, presenceP);
+        }
 
         // (opt1) the star breathes slowly and shallowly — a candle,
         // not a strobe: ±5% brightness, ±3% size at 0.8 rad/s.
