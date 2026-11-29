@@ -199,6 +199,8 @@
          flight in place and re-syncs the user goal to wherever the
          view currently is. No two writers ever fight again. ---- */
       var camMode = 'user';   // 'user' | 'follow' | 'trans'
+      var camPan = new THREE.Vector3();   // (opt4-3) two-finger pan offset on the user goal
+      var panTargetV = new THREE.Vector3();
       var view = {
         theta: dv0.theta, phi: dv0.phi, radius: dv0.radius,
         target: camTarget.clone()
@@ -259,7 +261,8 @@
               Math.sin(follow.theta - view.theta), Math.cos(follow.theta - view.theta));
             gPhi = follow.phi; gRadius = follow.radius; gTarget = follow.focus;
           } else {
-            gTheta = rig.tTheta; gPhi = rig.tPhi; gRadius = rig.tRadius; gTarget = camTarget;
+            gTheta = rig.tTheta; gPhi = rig.tPhi; gRadius = rig.tRadius;
+            panTargetV.copy(camTarget).add(camPan); gTarget = panTargetV;
           }
           var k = 1 - Math.pow(0.0001, dt); // spring follow
           view.theta += (gTheta - view.theta) * k;
@@ -792,58 +795,78 @@
          silhouette). Pure decoration added ONTO the tree: the
          tree's particle pool, geometry and motion are untouched,
          and deleting this block removes the ribbon cleanly. ---- */
+      /* ---------------- (opt4-4) the tree ribbon, third life --
+         Round 2's band was stiff and wide, round 3's thinner
+         striped band was still a rigid helix (Miller: "很丑，我要
+         很轻柔的，会随风飘动的"). Gone entirely. What wraps the
+         tree now is a narrow champagne-gold silk strip whose
+         vertices ride a travelling wave every frame (amplitude
+         grows along the band), and past the spiral's end the
+         strip keeps going as a FREE TAIL that hangs and sways
+         in the wind. Sheer (opacity 0.88), soft metal sheen,
+         no texture, no pattern. The tree itself is untouched;
+         ribbonTick is called from the main loop. ---- */
+      var ribbonTick = null;
       (function buildTreeRibbon() {
-        // (opt3-5) rebuilt: Miller named this ribbon the chief
-        // offender among the tree decorations — the round-2 band
-        // was 0.30 wide, flat colour, no pattern, no edge. Now a
-        // 0.10-wide satin band with a woven red/gold stripe
-        // texture (thread shading + gold edge lines), still
-        // exactly one spiral turn hugging the bough profile.
-        var turns = 1.0, y0 = 1.35, y1 = 6.95, seg = 96, halfW = 0.05;
-        var posArr = [], idxArr = [], normArr = [], uvArr = [];
+        var turns = 1.0, y0 = 1.35, y1 = 6.95, seg = 150, halfW = 0.038;
+        var posArr = [], idxArr = [], uvArr = [], baseArr = [], radArr = [], phArr = [], ampArr = [];
+        function profR(y) { return TREE_R * Math.pow(Math.max(0.02, 1 - y / TREE_H), 0.82) * 1.06 + 0.30; }
         for (var i = 0; i <= seg; i++) {
-          var t = i / seg;
-          var ang = t * Math.PI * 2 * turns + 0.7;
-          var y = y0 + (y1 - y0) * t;
-          var prof = TREE_R * Math.pow(Math.max(0.02, 1 - y / TREE_H), 0.82);
-          var r = prof * 1.06 + 0.30;   // boughs reach ~profile*1.3 at their tips: the ribbon nestles into the outer third, weaving through the point clusters like a real garland
-          var cx = Math.cos(ang) * r, cz = Math.sin(ang) * r;
-          // ribbon width runs along the cone slope, not the vertical
-          var slope = Math.atan2(TREE_R * 0.82 / TREE_H * Math.pow(Math.max(0.02, 1 - y / TREE_H), -0.18), 1);
-          var wy = Math.cos(slope) * halfW, wr = Math.sin(slope) * halfW;
-          posArr.push(cx - Math.cos(ang) * wr, y - wy, cz - Math.sin(ang) * wr);
-          posArr.push(cx + Math.cos(ang) * wr, y + wy, cz + Math.sin(ang) * wr);
-          normArr.push(Math.cos(ang), 0.35, Math.sin(ang), Math.cos(ang), 0.35, Math.sin(ang));
-          uvArr.push(t * 14, 0, t * 14, 1);
-          if (i < seg) {
-            var a = i * 2;
-            idxArr.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          var t = i / seg;                    // 0..1 spiral, 1..1.3 tail (in tTail below)
+          var tt = t * 1.3;                   // extended parameter: spiral ends at tt=1
+          var ang, y, r;
+          if (tt <= 1) {
+            ang = tt * Math.PI * 2 * turns + 0.7;
+            y = y0 + (y1 - y0) * tt;
+            r = profR(y);
+          } else {
+            var tf = tt - 1;                  // free tail: unwraps outward and droops
+            ang = Math.PI * 2 * turns + 0.7 + tf * 1.5;
+            y = y1 - tf * 2.6 + Math.sin(tf * Math.PI) * 0.3;
+            r = profR(y1) + tf * 1.1;
           }
+          var slope = Math.atan2(TREE_R * 0.82 / TREE_H * Math.pow(Math.max(0.02, 1 - Math.min(y, TREE_H * 0.98) / TREE_H), -0.18), 1);
+          var wy = Math.cos(slope) * halfW, wr = Math.sin(slope) * halfW;
+          var ca = Math.cos(ang), sa = Math.sin(ang);
+          var amp = tt <= 1 ? 0.35 + tt * 0.75 : 1.1 + (tt - 1) * 5.5;   // the tail flutters hardest
+          for (var side = 0; side < 2; side++) {
+            var sgn = side === 0 ? -1 : 1;
+            var curl = Math.sin((side) * Math.PI) * 0.0;   // placeholder kept simple: curl baked via radial offset below
+            var bx = ca * (r + sgn * wr) + ca * 0.012 * (side - 0.5);
+            var bz = sa * (r + sgn * wr) + sa * 0.012 * (side - 0.5);
+            var by = y + sgn * wy + (side - 0.5) * 0.02;
+            posArr.push(bx, by, bz);
+            baseArr.push(bx, by, bz);
+            radArr.push(ca, 0, sa);
+            phArr.push(tt * 13.0);
+            ampArr.push(amp);
+            uvArr.push(tt * 10, side);
+          }
+          if (i < seg) { var a2 = i * 2; idxArr.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2); }
         }
         var g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(posArr), 3));
-        g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normArr), 3));
         g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvArr), 2));
         g.setIndex(idxArr);
-        var rc = document.createElement('canvas'); rc.width = 256; rc.height = 64;
-        var rx2 = rc.getContext('2d');
-        rx2.fillStyle = '#a31621'; rx2.fillRect(0, 0, 256, 64);
-        for (var wx = 0; wx < 256; wx += 4) {   // woven thread shading along the band
-          rx2.fillStyle = (wx / 4) % 2 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.05)';
-          rx2.fillRect(wx, 0, 2, 64);
-        }
-        rx2.fillStyle = '#d9a441';   // gold edge lines (canvas y = across the band)
-        rx2.fillRect(0, 5, 256, 4); rx2.fillRect(0, 55, 256, 4);
-        rx2.fillStyle = 'rgba(217,164,65,0.55)';
-        rx2.fillRect(0, 29, 256, 2); rx2.fillRect(0, 33, 256, 2);
-        var ribTex = new THREE.CanvasTexture(rc);
-        ribTex.wrapS = THREE.RepeatWrapping;
-        ribTex.anisotropy = 4;
+        g.computeVertexNormals();
         var m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
-          map: ribTex, roughness: 0.42, metalness: 0.08,
-          emissive: 0x3d070c, emissiveIntensity: 0.35, side: THREE.DoubleSide
+          color: 0xd9b878, metalness: 0.38, roughness: 0.34,
+          emissive: 0x33200a, emissiveIntensity: 0.5,
+          transparent: true, opacity: 0.88, side: THREE.DoubleSide
         }));
         scene.add(m);
+        var posAttr = g.attributes.position;
+        ribbonTick = function (now) {
+          var arr = posAttr.array;
+          for (var vi = 0; vi < phArr.length; vi++) {
+            var w1 = Math.sin(now * 1.9 + phArr[vi]) * 0.055 * ampArr[vi];
+            var w2 = Math.sin(now * 1.15 + phArr[vi] * 0.6) * 0.03 * ampArr[vi];
+            arr[vi * 3] = baseArr[vi * 3] + radArr[vi * 3] * (w1 + w2);
+            arr[vi * 3 + 1] = baseArr[vi * 3 + 1] + Math.sin(now * 1.45 + phArr[vi] * 1.3) * 0.028 * ampArr[vi];
+            arr[vi * 3 + 2] = baseArr[vi * 3 + 2] + radArr[vi * 3 + 2] * (w1 + w2);
+          }
+          posAttr.needsUpdate = true;
+        };
       })();
 
       /* ---------------- (opt3-5) tree ornaments: real geometry --
@@ -858,11 +881,20 @@
       (function buildTreeOrnaments() {
         function profAt(y) { return TREE_R * Math.pow(Math.max(0.02, 1 - y / TREE_H), 0.82); }
         var dummy = new THREE.Object3D();
+        var scatterPhase = 0.0;
         function scatter(mesh, count, fn) {
+          // (opt4-5) contour placement, not random scatter: each
+          // ornament steps along a golden-angle spiral that
+          // descends the cone, so items form even layered rings
+          // hugging the silhouette — radius is ALWAYS the bough
+          // profile at that height (x1.17, just inside the bough
+          // tips at ~x1.3), never floating, never clumped
+          scatterPhase += 1.71;
           for (var i = 0; i < count; i++) {
-            var y = 1.15 + Math.pow(Math.random(), 0.8) * 6.1;   // 1.15–7.25, a little denser low on the tree
-            var ang = Math.random() * Math.PI * 2;
-            var r = profAt(y) * 1.24 + (Math.random() - 0.5) * 0.10;
+            var f = count === 1 ? 0 : i / (count - 1);
+            var y = 1.18 + Math.pow(f, 1.12) * 6.02;   // 1.18–7.20, denser toward the skirt
+            var ang = scatterPhase + i * 2.39996;
+            var r = profAt(y) * 1.17 + (snowHash(i, count, scatterPhase, 4.2) - 0.5) * 0.07;
             dummy.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
             dummy.rotation.set(0, 0, 0);
             dummy.scale.set(1, 1, 1);
@@ -875,10 +907,10 @@
         }
         // baubles: 108, colour families carried by instance colour
         var bauble = new THREE.InstancedMesh(
-          new THREE.SphereGeometry(0.095, 14, 10),
-          new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.55 }), 108);
+          new THREE.SphereGeometry(0.095, 16, 12),
+          new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.55 }), 132);
         var baubleCols = [0xc22430, 0xd9a441, 0xb8c4d4, 0x2f6e4f];
-        scatter(bauble, 108, function (i) {
+        scatter(bauble, 132, function (i) {
           var s = 0.72 + Math.random() * 0.6;
           dummy.scale.set(s, s, s);
           bauble.setColorAt(i, new THREE.Color(baubleCols[(Math.random() * baubleCols.length) | 0]));
@@ -886,9 +918,9 @@
         if (bauble.instanceColor) bauble.instanceColor.needsUpdate = true;
         // pinecones: 24, point-down cones in bark brown
         var cone = new THREE.InstancedMesh(
-          new THREE.ConeGeometry(0.06, 0.17, 8),
-          new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95 }), 24);
-        scatter(cone, 24, function () {
+          new THREE.ConeGeometry(0.06, 0.17, 10),
+          new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95 }), 30);
+        scatter(cone, 30, function () {
           var s = 0.8 + Math.random() * 0.5;
           dummy.scale.set(s, s, s);
           dummy.rotation.set(Math.PI, 0, 0);
@@ -899,9 +931,9 @@
           bellPts.push(new THREE.Vector2(p[0], p[1]));
         });
         var bell = new THREE.InstancedMesh(
-          new THREE.LatheGeometry(bellPts, 12),
-          new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.75 }), 18);
-        scatter(bell, 18, function () {
+          new THREE.LatheGeometry(bellPts, 14),
+          new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.75 }), 22);
+        scatter(bell, 22, function () {
           var s = 0.85 + Math.random() * 0.4;
           dummy.scale.set(s, s, s);
           dummy.rotation.set(0, Math.random() * Math.PI, (Math.random() - 0.5) * 0.3);
@@ -919,12 +951,12 @@
         var caneTex = new THREE.CanvasTexture(cc);
         caneTex.wrapS = caneTex.wrapT = THREE.RepeatWrapping;
         var caneMat = new THREE.MeshStandardMaterial({ map: caneTex, roughness: 0.45 });
-        var caneShaft = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.02, 0.19, 8), caneMat, 14);
-        var caneHook = new THREE.InstancedMesh(new THREE.TorusGeometry(0.05, 0.02, 8, 10, Math.PI), caneMat, 14);
-        for (var ci2 = 0; ci2 < 14; ci2++) {
-          var cy = 1.3 + Math.random() * 5.6;
-          var cang = Math.random() * Math.PI * 2;
-          var cr = profAt(cy) * 1.24;
+        var caneShaft = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.02, 0.19, 8), caneMat, 16);
+        var caneHook = new THREE.InstancedMesh(new THREE.TorusGeometry(0.05, 0.02, 8, 10, Math.PI), caneMat, 16);
+        for (var ci2 = 0; ci2 < 16; ci2++) {
+          var cy = 1.3 + Math.pow(ci2 / 15, 1.1) * 5.6;   // (opt4-5) same golden spiral as the rest
+          var cang = 1.3 + ci2 * 2.39996;
+          var cr = profAt(cy) * 1.17;
           var cs = 0.85 + Math.random() * 0.35;
           dummy.position.set(Math.cos(cang) * cr, cy, Math.sin(cang) * cr);
           dummy.rotation.set(0, -cang + Math.PI / 2, 0);   // cane face pointing outward
@@ -938,24 +970,30 @@
         caneShaft.instanceMatrix.needsUpdate = true;
         caneHook.instanceMatrix.needsUpdate = true;
         scene.add(caneShaft); scene.add(caneHook);
-        // hanging light strings: 3 spiral strands, 96 tiny bulbs,
-        // warm palette, pure emissive (MeshBasic) — no new lights
+        // hanging light strings: (opt4-8) FIVE spiral strands,
+        // 150 DISCRETE saturated bulbs — warm gold / red / green /
+        // blue in a restrained rotation, one warm white in five.
+        // Solid little spheres with their own geometry, NOT
+        // points, NOT sprites: they can never smear into the
+        // white glow-dust the old pale points dissolved into,
+        // and snow (pale, soft, irregular) is told apart at a
+        // glance. Pure colour (MeshBasic) — no new lights.
         var bulbs = new THREE.InstancedMesh(
-          new THREE.SphereGeometry(0.034, 8, 6),
-          new THREE.MeshBasicMaterial({ color: 0xffffff }), 96);
-        var bulbCols = [0xffc46a, 0xff9d5c, 0xfff1c9, 0xff7a6b];
-        for (var bi3 = 0; bi3 < 96; bi3++) {
-          var strand = bi3 % 3, j = (bi3 / 3) | 0;
-          var f = j / 31;
-          var by = 1.3 + f * 5.6;
-          var bang = f * Math.PI * 4 + strand * (Math.PI * 2 / 3);
-          var br = profAt(by) * 1.27;
+          new THREE.SphereGeometry(0.042, 10, 8),
+          new THREE.MeshBasicMaterial({ color: 0xffffff }), 150);
+        var bulbCols = [0xffb340, 0xff4438, 0xffb340, 0x38d165, 0xfff1c9, 0x4d8dff, 0xffb340, 0xff4438];
+        for (var bi3 = 0; bi3 < 150; bi3++) {
+          var strand = bi3 % 5, j = (bi3 / 5) | 0;
+          var f = j / 29;
+          var by = 1.3 + f * 5.6 + Math.sin(f * Math.PI * 32) * 0.035;   // (opt4-5) gentle catenary ripple along the strand
+          var bang = f * Math.PI * 4 + strand * (Math.PI * 2 / 5);
+          var br = profAt(by) * 1.20;
           dummy.position.set(Math.cos(bang) * br, by, Math.sin(bang) * br);
           dummy.rotation.set(0, 0, 0);
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           bulbs.setMatrixAt(bi3, dummy.matrix);
-          bulbs.setColorAt(bi3, new THREE.Color(bulbCols[(Math.random() * bulbCols.length) | 0]));
+          bulbs.setColorAt(bi3, new THREE.Color(bulbCols[bi3 % bulbCols.length]));   // ordered rotation, not random clumps of one colour
         }
         bulbs.instanceMatrix.needsUpdate = true;
         if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
@@ -1311,20 +1349,68 @@
       }
       function snowCap(parent, x, y, z, sx, sy, sz, rx, opts) {
         var dome = SNOW_DOMES[(Math.random() * SNOW_DOMES.length) | 0];
+        var ry = (opts && opts.ry) || 0, rz = (opts && opts.rz) || 0;
         if ((opts && opts.live) || snowFinalized) {
           var m = new THREE.Mesh(dome, SNOW_CAP_MAT);
           m.position.set(x, y, z); m.scale.set(sx, sy, sz);
-          if (rx) m.rotation.x = rx;
+          m.rotation.set(rx || 0, ry, rz);
           m.receiveShadow = true;
           parent.add(m); return m;
         }
-        snowBatchFor(parent, 'cap').push(snowXform(dome, x, y, z, sx, sy, sz, rx));
+        snowBatchFor(parent, 'cap').push(snowXform(dome, x, y, z, sx, sy, sz, rx, ry, rz));
         return null;
+      }
+      /* (opt4-1) slope snow that is NOT a slab: three overlapping
+         elongated noise domes laid along a roof pitch, following
+         its angle (rx for z-slopes, rz for x-slopes), centres
+         lifted along the slope normal so the layer hugs the roof
+         instead of hovering as a straight-edged board. */
+      function slopeSnow(parent, cx, cy, cz, len, wid, thick, rx, rz) {
+        var dirx = 0, diry = 0, dirz = 0, nx = 0, ny = 1, nz = 0;
+        if (rz) { var a = rz; dirx = Math.cos(a); diry = Math.sin(a); nx = -Math.sin(a); ny = Math.cos(a); }
+        else { var b = rx || 0; dirz = Math.cos(b); diry = -Math.sin(b); ny = Math.cos(b); nz = Math.sin(b); }
+        for (var k = -1; k <= 1; k++) {
+          var off = k * len * 0.27;
+          snowCap(parent,
+            cx + dirx * off + nx * thick * 0.35,
+            cy + diry * off + ny * thick * 0.35,
+            cz + dirz * off + nz * thick * 0.35,
+            rz ? len * 0.30 : wid * 0.5,
+            thick * (1 + (k === 0 ? 0.25 : 0)),
+            rz ? wid * 0.5 : len * 0.30,
+            rx || 0, { rz: rz || 0 });
+        }
+      }
+      /* (opt4-1) a ground snow pile is a CLUSTER of three domes,
+         never one squashed disc */
+      function snowPile(x, z, s, y) {
+        snowCap(scene, x, y || 0.02, z, s, s * 0.30, s * 0.86);
+        snowCap(scene, x + s * 0.55, (y || 0.02), z + s * 0.3, s * 0.62, s * 0.20, s * 0.55);
+        snowCap(scene, x - s * 0.5, (y || 0.02), z - s * 0.28, s * 0.55, s * 0.17, s * 0.5);
       }
       // roof-snow segments and other box snow, merged per parent
       // alongside the caps (SNOW_MAT batch, no alpha fringe)
+      function makeSnowSlabGeo(w, h, d, seed) {
+        // (opt4-1) a slab in name only: subdivided box whose top
+        // is noise-bumped and whose long edges slump, so roof snow
+        // stops reading as a straight board
+        var g = new THREE.BoxGeometry(w, h, d, 8, 1, 6);
+        var p = g.attributes.position;
+        for (var i = 0; i < p.count; i++) {
+          var vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+          if (vy > 0) {
+            var n = snowNoise3(vx * 1.4 + seed, 0.7, vz * 1.4, seed) - 0.5;
+            var edge = Math.pow(Math.abs(vx) / (w / 2), 6) * 0.45 + Math.pow(Math.abs(vz) / (d / 2), 6) * 0.3;
+            p.setY(i, vy + n * h * 0.8 - edge * h);
+          } else { p.setX(i, vx * 0.94); p.setZ(i, vz * 0.92); }
+        }
+        g.computeVertexNormals();
+        return g;
+      }
+      var snowSlabSeed = 3.7;
       function snowSlab(parent, w, h, d, x, y, z, rx, ry, rz) {
-        var g2 = snowXform(new THREE.BoxGeometry(w, h, d), x, y, z, 1, 1, 1, rx, ry, rz);
+        snowSlabSeed += 1.31;
+        var g2 = snowXform(makeSnowSlabGeo(w, h, d, snowSlabSeed), x, y, z, 1, 1, 1, rx, ry, rz);
         if (snowFinalized) {
           var m = new THREE.Mesh(g2, SNOW_MAT);
           m.receiveShadow = true;
@@ -1494,9 +1580,7 @@
         contactShadow(x, z, 1.3, 1.3, 0.55);
         warmPool(x, z, 3.0, 0.30);
         var lampGlow = glowSpr(x, 3.05, z, 1.7, 1.6, 1.05, 0.5, 0.32);
-        var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.07, 10), SNOW_MAT);
-        cap.position.set(x, 3.37, z); cap.receiveShadow = true;
-        scene.add(cap);
+        snowCap(scene, x, 3.40, z, 0.21, 0.075, 0.21);   // (opt4-1) was a flat cylinder disc on the lamp crown
         // (opt2) a Christmas wreath on every lamp post, hung toward
         // the plaza — the reference street's green rings with their
         // red berries, in the scene's own low-poly language
@@ -1660,9 +1744,19 @@
         if (size.z > size.x) inner.rotation.y = Math.PI / 2;
         var len = Math.max(size.x, size.z), wid = Math.min(size.x, size.z);
         g.add(inner);
-        var roofSnow = snowCap(g, 0, 1.53, 0, len * 0.3, 0.055, wid * 0.36, 0, { live: true });
+        // (opt4-6) roof snow follows the roof as TWO overlapping
+        // domes in one group (the tap egg animates the group)
+        var roofSnow = new THREE.Group();
+        roofSnow.position.set(0, 1.53, 0);
+        [[-len * 0.16, len * 0.21, wid * 0.37], [len * 0.15, len * 0.19, wid * 0.34]].forEach(function (dm) {
+          var dmesh = new THREE.Mesh(SNOW_DOMES[(Math.random() * SNOW_DOMES.length) | 0], SNOW_CAP_MAT);
+          dmesh.position.set(dm[0], 0, 0); dmesh.scale.set(dm[1], 0.06, dm[2]);
+          dmesh.receiveShadow = true;
+          roofSnow.add(dmesh);
+        });
+        g.add(roofSnow);
         roofSnow.userData.p0 = roofSnow.position.clone();
-        roofSnow.userData.sy = roofSnow.scale.y;
+        roofSnow.userData.sy = 1;
         // (opt2-x) a pair of wipers parked on the windscreen —
         // tapping the car sweeps them (see tickInteractives)
         var wipers = [];
@@ -2107,7 +2201,7 @@
         path.position.set(3.1, 0.013, 8.6); path.rotation.y = 0.35; path.receiveShadow = true;
         scene.add(path);
         [[9.8, 0.7], [10.6, 2.4], [-10.2, 1.2], [-9.6, -2.8], [6.5, -8.6], [-5.5, 8.9], [3.2, 9.7], [-8.8, -7.5]].forEach(function (pl, i) {
-          snowCap(scene, pl[0], 0.02, pl[1], 0.8 + srand() * 0.6, 0.22 + srand() * 0.18, 0.7 + srand() * 0.4);
+          snowPile(pl[0], pl[1], 0.8 + srand() * 0.6);   // (opt4-1) clustered domes, not one disc
         });
       })();
 
@@ -2457,8 +2551,8 @@
           // plaza path and the chapel lane)
           for (var px3 = -17; px3 <= 17; px3 += 3.1 + srand() * 1.2) {
             if (px3 > 1.2 && px3 < 5.2) continue;
-            snowCap(scene, px3 + (srand() - 0.5), 0.03, 13.7, 0.85 + srand() * 0.5, 0.26 + srand() * 0.12, 0.5);
-            if (srand() > 0.45) snowCap(scene, px3 + 1.4, 0.03, 20.9, 0.7 + srand() * 0.4, 0.2 + srand() * 0.1, 0.42);
+            snowPile(px3 + (srand() - 0.5), 13.7, 0.85 + srand() * 0.5);
+            if (srand() > 0.45) snowPile(px3 + 1.4, 20.9, 0.7 + srand() * 0.4);
           }
           // street furniture: two litter bins on the sidewalk
           [-8.5, 9.8].forEach(function (bx) {
@@ -2588,7 +2682,7 @@
           body.castShadow = true; body.receiveShadow = true;
           g.add(body);
           /* roof slopes + snow load */
-          var roofB = new GeoBatch(roofM), snowB = new GeoBatch(SNOW_MAT);
+          var roofB = new GeoBatch(roofM);
           var rise = ridgeY - wallTop;
           if (cfg.gableFront) {
             var run = w / 2, sLen = Math.sqrt(rise * rise + run * run), sAng = Math.atan2(rise, run);
@@ -2596,20 +2690,21 @@
               var mx = sgn * run / 2, my = (wallTop + ridgeY) / 2;
               var nx = Math.sin(sAng) * sgn, ny = Math.cos(sAng);
               roofB.box(sLen + 0.25, 0.1, d + 0.55, mx + nx * 0.05, my + ny * 0.05, 0, 0, 0, -sgn * sAng);
-              snowB.box(sLen + 0.05, 0.16, d + 0.4, mx + nx * 0.145, my + ny * 0.145, 0, 0, 0, -sgn * sAng);
+              // (opt4-1) was a straight snow box per slope
+              slopeSnow(g, mx + nx * 0.10, my + ny * 0.10, 0, sLen + 0.05, d + 0.4, 0.17, 0, -sgn * sAng);
             });
-            snowB.cyl(0.1, 0.1, d + 0.3, 8, 0, ridgeY + 0.12, 0, Math.PI / 2, 0, 0);
+            snowCap(g, 0, ridgeY + 0.13, 0, 0.15, 0.10, (d + 0.3) / 2);
           } else {
             var run2 = d / 2, sLen2 = Math.sqrt(rise * rise + run2 * run2), sAng2 = Math.atan2(rise, run2);
             [1, -1].forEach(function (sgn) {
               var mz = sgn * run2 / 2, my2 = (wallTop + ridgeY) / 2;
               var nz = Math.sin(sAng2) * sgn, ny2 = Math.cos(sAng2);
               roofB.box(w + 0.55, 0.1, sLen2 + 0.25, 0, my2 + ny2 * 0.05, mz + nz * 0.05, sgn * sAng2, 0, 0);
-              snowB.box(w + 0.4, 0.16, sLen2 + 0.05, 0, my2 + ny2 * 0.145, mz + nz * 0.145, sgn * sAng2, 0, 0);
+              slopeSnow(g, 0, my2 + ny2 * 0.10, mz + nz * 0.10, sLen2 + 0.05, w + 0.4, 0.17, sgn * sAng2, 0);
             });
-            snowB.cyl(0.1, 0.1, w + 0.3, 8, 0, ridgeY + 0.12, 0, 0, 0, Math.PI / 2);
+            snowCap(g, 0, ridgeY + 0.13, 0, (w + 0.3) / 2, 0.10, 0.15);
           }
-          roofB.build(g); snowB.build(g);
+          roofB.build(g);
           /* half-timber on the front: posts, floor beams, braces */
           var timB = new GeoBatch(timberM);
           var fz = d / 2 + 0.03;
@@ -2729,7 +2824,8 @@
             awning.rotation.x = -0.38;
             awning.castShadow = true;
             g.add(awning);
-            snowCap(g, -w * 0.1, 2.02, d / 2 + 0.42, sfW * 0.42, 0.035, 0.4);
+            snowCap(g, -w * 0.1, 2.03, d / 2 + 0.42, sfW * 0.42, 0.06, 0.4);
+            snowCap(g, -w * 0.1 + sfW * 0.2, 2.02, d / 2 + 0.36, sfW * 0.2, 0.045, 0.3);
             var rodB = new GeoBatch(timberM);
             rodB.box(0.04, 0.04, 0.95, -w * 0.1 - sfW / 2, 1.62, d / 2 + 0.42, -0.5, 0, 0);
             rodB.box(0.04, 0.04, 0.95, -w * 0.1 + sfW / 2, 1.62, d / 2 + 0.42, -0.5, 0, 0);
@@ -2818,7 +2914,7 @@
             var gbB = new GeoBatch(stdMat(0xa33327, 0.55, { emissive: 0xa33327, emissiveIntensity: 0.5 }));
             for (var gb2 = 0; gb2 < 6; gb2++) gbB.sph(0.04, 6, 5, -balW / 2 + (gb2 + 0.5) * balW / 6, balY + 0.5, d / 2 + 0.83);
             gbB.build(g);
-            snowCap(g, 0, balY + 0.09, d / 2 + 0.39, balW * 0.44, 0.035, 0.3);
+            snowCap(g, 0, balY + 0.10, d / 2 + 0.39, balW * 0.44, 0.055, 0.3);
           }
           /* chimney on the back slope (restaurant & hotel) */
           if (cfg.chimney) {
@@ -2930,17 +3026,17 @@
           g.add(nave);
           // steep roof + snow (eaves-front: ridge runs along z here
           // because the nave prism was built across its depth)
-          var roofB = new GeoBatch(stdMat(0x4c3423, 0.92)), snowB = new GeoBatch(SNOW_MAT);
+          var roofB = new GeoBatch(stdMat(0x4c3423, 0.92));
           var rise = naveRidge - naveWall, run = naveW / 2;
           var sLen = Math.sqrt(rise * rise + run * run), sAng = Math.atan2(rise, run);
           [1, -1].forEach(function (sgn) {
             var mx = sgn * run / 2, my = (naveWall + naveRidge) / 2;
             var nx = Math.sin(sAng) * sgn, ny = Math.cos(sAng);
             roofB.box(sLen + 0.25, 0.1, naveD + 0.55, mx + nx * 0.05, my + ny * 0.05, 0, 0, 0, -sgn * sAng);
-            snowB.box(sLen + 0.05, 0.16, naveD + 0.4, mx + nx * 0.145, my + ny * 0.145, 0, 0, 0, -sgn * sAng);
+            slopeSnow(g, mx + nx * 0.10, my + ny * 0.10, 0, sLen + 0.05, naveD + 0.4, 0.17, 0, -sgn * sAng);   // (opt4-1) was a straight snow box
           });
-          snowB.cyl(0.1, 0.1, naveD + 0.3, 8, 0, naveRidge + 0.12, 0, Math.PI / 2, 0, 0);
-          roofB.build(g); snowB.build(g);
+          snowCap(g, 0, naveRidge + 0.13, 0, 0.15, 0.10, (naveD + 0.3) / 2);
+          roofB.build(g);
           // the tower, proud of the front face
           var towB = new GeoBatch(creamM);
           towB.box(1.5, 3.6, 1.5, 0, 1.8, 2.9);
@@ -3044,21 +3140,20 @@
           pedB.box(0.96, 0.6, 0.96, 0, 0.8, 0);
           pedB.box(1.14, 0.09, 1.14, 0, 1.14, 0);
           pedB.build(g);
-          var rimB = new GeoBatch(SNOW_MAT);
-          rimB.box(1.78, 0.05, 0.2, 0, 0.26, 0.8);
-          rimB.box(1.78, 0.05, 0.2, 0, 0.26, -0.8);
-          rimB.box(1.16, 0.05, 1.16, 0, 1.2, 0);
-          rimB.build(g);
+          // (opt4-1) was three straight snow bars (GeoBatch boxes)
+          snowCap(g, 0, 0.27, 0.8, 0.92, 0.055, 0.13);
+          snowCap(g, 0, 0.27, -0.8, 0.92, 0.055, 0.13);
+          snowCap(g, 0, 1.21, 0, 0.6, 0.06, 0.6);
           var bronzeM = stdMat(0x4f4438, 0.55, { metalness: 0.6 });
           var figB = new GeoBatch(bronzeM);
           var PY = 1.19;
-          figB.cyl(0.15, 0.3, 1.02, 12, 0, PY + 0.51, 0);            // long coat
-          figB.cyl(0.155, 0.19, 0.5, 12, 0, PY + 1.24, 0);          // torso
-          figB.cyl(0.045, 0.045, 0.62, 8, -0.26, PY + 1.12, 0, 0, 0, 0.18);   // right arm down
-          figB.cyl(0.045, 0.045, 0.5, 8, 0.24, PY + 1.22, 0.1, 0.9, 0, -0.3); // left arm out, lantern hand
-          figB.sph(0.125, 14, 10, 0, PY + 1.66, 0);                 // head
-          figB.cyl(0.21, 0.21, 0.035, 14, 0, PY + 1.76, 0);         // hat brim
-          figB.cyl(0.125, 0.135, 0.17, 12, 0, PY + 1.86, 0);        // hat crown
+          figB.cyl(0.15, 0.3, 1.02, 20, 0, PY + 0.51, 0);            // long coat (opt4-6: segments up, no more faceted silhouette)
+          figB.cyl(0.155, 0.19, 0.5, 20, 0, PY + 1.24, 0);          // torso
+          figB.cyl(0.045, 0.045, 0.62, 12, -0.26, PY + 1.12, 0, 0, 0, 0.18);   // right arm down
+          figB.cyl(0.045, 0.045, 0.5, 12, 0.24, PY + 1.22, 0.1, 0.9, 0, -0.3); // left arm out, lantern hand
+          figB.sph(0.125, 20, 14, 0, PY + 1.66, 0);                 // head
+          figB.cyl(0.21, 0.21, 0.035, 20, 0, PY + 1.76, 0);         // hat brim
+          figB.cyl(0.125, 0.135, 0.17, 18, 0, PY + 1.86, 0);        // hat crown
           figB.build(g);
           // the lantern in his left hand
           var lampG = new THREE.Group();
@@ -3158,7 +3253,9 @@
           'uniform float uTime;',
           'uniform float uPR;',
           'varying float vA;',
+          'varying float vSeed;',
           'void main(){',
+          '  vSeed = aSize;',
           '  float age = uTime - aBirth;',
           '  float fi = smoothstep(0.0, 0.5, age);',
           '  float fo = 1.0 - smoothstep(aLife - 7.0, aLife, age);',
@@ -3170,10 +3267,16 @@
         ].join('\n'),
         fragmentShader: [
           'varying float vA;',
+          'varying float vSeed;',
           'void main(){',
           '  vec2 uv = gl_PointCoord - 0.5;',
-          '  float a = smoothstep(0.5, 0.1, length(uv));',
-          '  gl_FragColor = vec4(0.93, 0.97, 1.0, a * vA * 0.95);',
+          // (opt4-7) irregular clump edge: the radius wobbles with
+          // angle (seeded per flake), so stuck snow reads as a
+          // ragged patch, never a stamped round disc
+          '  float ang = atan(uv.y, uv.x);',
+          '  float wob = 0.82 + 0.16 * sin(ang * 5.0 + vSeed * 40.0) + 0.10 * sin(ang * 9.0 - vSeed * 71.0);',
+          '  float a = smoothstep(0.5, 0.16, length(uv) / max(0.55, wob));',
+          '  gl_FragColor = vec4(0.93, 0.97, 1.0, a * vA * 0.9);',
           '}'
         ].join('\n'),
         depthWrite: false,
@@ -3191,7 +3294,7 @@
         accPos[i * 3] = x; accPos[i * 3 + 1] = y; accPos[i * 3 + 2] = z;
         accBirth[i] = perfNow;
         accLife[i] = 24 + Math.random() * 18;
-        accSize[i] = 0.24 + Math.random() * 0.24;
+        accSize[i] = 0.17 + Math.random() * 0.17;   // (opt4-7) was 0.24–0.48
         accGeo.attributes.position.needsUpdate = true;
         accGeo.attributes.aBirth.needsUpdate = true;
         accGeo.attributes.aLife.needsUpdate = true;
@@ -3210,25 +3313,31 @@
         var c = document.createElement('canvas'); c.width = c.height = 128;
         var x = c.getContext('2d');
         x.translate(64, 64);
+        // (opt4-7) irregular crystal: arm lengths and branch
+        // angles vary per arm (seeded, so all six differ), the
+        // halo wash is faint — no two flakes read as the same
+        // stamped disc, and none reads as a disc at all
         var grd = x.createRadialGradient(0, 0, 0, 0, 0, 60);
-        grd.addColorStop(0, 'rgba(255,255,255,0.5)');
+        grd.addColorStop(0, 'rgba(255,255,255,0.20)');
         grd.addColorStop(1, 'rgba(255,255,255,0)');
         x.fillStyle = grd; x.fillRect(-64, -64, 128, 128);
-        x.strokeStyle = 'rgba(255,255,255,0.95)';
+        x.strokeStyle = 'rgba(255,255,255,0.92)';
         x.lineCap = 'round';
+        var frnd = mulberry32(9182);
         for (var k = 0; k < 6; k++) {
-          x.save(); x.rotate(k * Math.PI / 3);
-          x.lineWidth = 4; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -52); x.stroke();
-          x.lineWidth = 3;
-          [0.45, 0.72].forEach(function (f) {
-            var by = -52 * f, bl = 16 * (1 - f * 0.55);
-            x.beginPath(); x.moveTo(0, by); x.lineTo(-bl * 0.6, by - bl); x.stroke();
-            x.beginPath(); x.moveTo(0, by); x.lineTo(bl * 0.6, by - bl); x.stroke();
+          x.save(); x.rotate(k * Math.PI / 3 + (frnd() - 0.5) * 0.14);
+          var armL = 40 + frnd() * 15;
+          x.lineWidth = 3; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -armL); x.stroke();
+          x.lineWidth = 2.2;
+          [0.42, 0.7].forEach(function (f) {
+            var by = -armL * f, bl = 13 * (1 - f * 0.5) * (0.75 + frnd() * 0.5);
+            x.beginPath(); x.moveTo(0, by); x.lineTo(-bl * 0.62, by - bl * (0.8 + frnd() * 0.4)); x.stroke();
+            x.beginPath(); x.moveTo(0, by); x.lineTo(bl * 0.58, by - bl * (0.8 + frnd() * 0.4)); x.stroke();
           });
           x.restore();
         }
-        x.fillStyle = 'rgba(255,255,255,0.9)';
-        x.beginPath(); x.arc(0, 0, 5, 0, Math.PI * 2); x.fill();
+        x.fillStyle = 'rgba(255,255,255,0.85)';
+        x.beginPath(); x.arc(0, 0, 3.4, 0, Math.PI * 2); x.fill();
         return new THREE.CanvasTexture(c);
       }
       var snowFallMat = new THREE.ShaderMaterial({
@@ -3243,7 +3352,7 @@
           '  vPh = aPhase;',
           '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
           '  float dist = max(1.0, -mv.z);',
-          '  gl_PointSize = clamp(aSize * uPR * (150.0 / dist), 1.5, 120.0 * uPR);',
+          '  gl_PointSize = clamp(aSize * uPR * (150.0 / dist), 1.5, 46.0 * uPR);',   // (opt4-7) was 120: near flakes blew up into dinner plates
           '  vFade = smoothstep(2.5, 7.0, dist) * (1.0 - 0.35 * smoothstep(34.0, 55.0, dist));',
           '  gl_Position = projectionMatrix * mv;',
           '}'
@@ -3261,9 +3370,8 @@
           '  float ca = cos(ang), sa = sin(ang);',
           '  uv = mat2(ca, -sa, sa, ca) * uv + 0.5;',
           '  vec4 tex = texture2D(uTex, uv);',
-          '  float dotA = smoothstep(0.5, 0.06, length(gl_PointCoord - 0.5));',
-          '  float a = shape > 0.62 ? dotA : tex.a;',
-          '  vec3 col = vec3(0.93, 0.96, 1.0) * (shape > 0.62 ? 0.95 : 1.05);',
+          '  float a = tex.a;',   // (opt4-7) EVERY flake is the irregular crystal now — the old shape>0.62 branch drew a perfect opaque disc
+          '  vec3 col = vec3(0.93, 0.96, 1.0) * 1.02;',
           '  gl_FragColor = vec4(col, a * uOpacity * vFade);',
           '}'
         ].join('\n'),
@@ -3284,7 +3392,7 @@
         fallPos[i * 3] = Math.cos(a) * rr;
         fallPos[i * 3 + 1] = randomY ? Math.random() * 13 : 11 + Math.random() * 3;
         fallPos[i * 3 + 2] = Math.sin(a) * rr;
-        fallSize[i] = near ? 0.42 + Math.random() * 0.5 : 0.16 + Math.random() * 0.2;
+        fallSize[i] = near ? 0.20 + Math.random() * 0.22 : 0.10 + Math.random() * 0.12;   // (opt4-7) near 0.42–0.92 -> 0.20–0.42, far 0.16–0.36 -> 0.10–0.22
         fallData[i] = {
           sp: near ? 0.95 + Math.random() * 0.75 : 0.55 + Math.random() * 0.5,
           ph: fallPhase[i], sw: 0.25 + Math.random() * 0.45,
@@ -3345,6 +3453,19 @@
               d.vx += ((-sz2 / sd) * 2.1 + (sx2 / sd) * 0.7 + stir.vx * 0.45) * sf;
               d.vz += ((sx2 / sd) * 2.1 + (sz2 / sd) * 0.7 + stir.vz * 0.45) * sf;
               d.vy += 0.55 * sf;
+            }
+          }
+          // (opt4-2) flakes yield to a live burst: pushed out of
+          // its volume while it is young, so sparks never drown
+          // in the snow curtain they share the sky with
+          for (var fwb = 0; fwb < fwBursts.length; fwb++) {
+            var fb2 = fwBursts[fwb], fage = now - fb2.t;
+            if (fage < 0 || fage > 2.4) continue;
+            var fdx = x - fb2.x, fdy = y - fb2.y, fdz = z - fb2.z;
+            var fd2 = fdx * fdx + fdy * fdy + fdz * fdz;
+            if (fd2 < 110) {
+              var fd = Math.sqrt(fd2) || 0.01, fpush = (1 - fd / 10.5) * dt * 26;
+              d.vx += (fdx / fd) * fpush; d.vz += (fdz / fd) * fpush; d.vy += (fdy / fd) * fpush * 0.6;
             }
           }
           var vdec = Math.pow(0.22, dt);
@@ -3718,7 +3839,21 @@
          r 11–17, and every trigger fires a salvo of 2–3 shells
          staggered by birth offset (the shader hides unborn
          particles, so a salvo costs no timers). ---- */
-      var FW_N = 1000;
+      /* (opt4-2) REAL fireworks, rebuilt. Round 3's shells were
+         still sparks lost in the snow curtain (Miller: "我要真的
+         真实烟花，很大一片五颜六色的"). Now every shell rides a
+         ROCKET up from the ground with a sparkling trail, then
+         bursts as one of four types — peony sphere (620 stars,
+         4 colours mixed), ring (520 stars in a tilted plane),
+         willow (700 gold stars, long life, heavy droop) and a
+         sphere with three delayed secondary micro-bursts.
+         Stars twinkle (per-star seed drives size/alpha shimmer
+         that grows with age), drag and gravity are per-particle,
+         and while a burst is young the falling-snow layers DIM
+         and the near flakes are pushed out of the burst volume,
+         so the firework owns the sky it explodes in. Pool 9000:
+         a full 4-shell salvo with rockets + secondaries fits. */
+      var FW_N = 9000;
       var fwGeo = new THREE.BufferGeometry();
       var fwPos = new Float32Array(FW_N * 3);
       var fwVel = new Float32Array(FW_N * 3);
@@ -3726,13 +3861,17 @@
       var fwBirth = new Float32Array(FW_N);
       var fwLife = new Float32Array(FW_N);
       var fwSize = new Float32Array(FW_N);
-      for (var fwi = 0; fwi < FW_N; fwi++) { fwBirth[fwi] = -100; fwPos[fwi * 3 + 1] = -60; }
+      var fwSeed = new Float32Array(FW_N);
+      var fwGrav = new Float32Array(FW_N);
+      for (var fwi = 0; fwi < FW_N; fwi++) { fwBirth[fwi] = -100; fwPos[fwi * 3 + 1] = -60; fwGrav[fwi] = 1.3; }
       fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3));
       fwGeo.setAttribute('aVel', new THREE.BufferAttribute(fwVel, 3));
       fwGeo.setAttribute('aColor', new THREE.BufferAttribute(fwCol, 3));
       fwGeo.setAttribute('aBirth', new THREE.BufferAttribute(fwBirth, 1));
       fwGeo.setAttribute('aLife', new THREE.BufferAttribute(fwLife, 1));
       fwGeo.setAttribute('aSize', new THREE.BufferAttribute(fwSize, 1));
+      fwGeo.setAttribute('aSeed', new THREE.BufferAttribute(fwSeed, 1));
+      fwGeo.setAttribute('aGrav', new THREE.BufferAttribute(fwGrav, 1));
       var fwMat = new THREE.ShaderMaterial({
         uniforms: { uTime: { value: 0 }, uPR: { value: DPR } },
         vertexShader: [
@@ -3741,31 +3880,37 @@
           'attribute float aBirth;',
           'attribute float aLife;',
           'attribute float aSize;',
+          'attribute float aSeed;',
+          'attribute float aGrav;',
           'uniform float uTime;',
           'uniform float uPR;',
           'varying vec3 vC;',
           'varying float vA;',
+          'varying float vTw;',
           'void main(){',
           '  float age = uTime - aBirth;',
           '  float f = clamp(age / aLife, 0.0, 1.0);',
-          '  vec3 p = position + aVel * age * (1.0 - 0.3 * f) + vec3(0.0, -1.3, 0.0) * age * age * 0.5;',
-          '  vA = (age < 0.0 || age > aLife) ? 0.0 : pow(1.0 - f, 1.35) * smoothstep(0.0, 0.04, f);',
+          '  vec3 p = position + aVel * age * (1.0 - 0.32 * f) + vec3(0.0, -aGrav, 0.0) * age * age * 0.5;',
+          '  float twk = 0.72 + 0.5 * sin(uTime * (5.0 + aSeed * 9.0) + aSeed * 43.7);',
+          '  vTw = mix(1.0, twk, smoothstep(0.12, 0.55, f));',   // twinkle grows as the star ages
+          '  vA = (age < 0.0 || age > aLife) ? 0.0 : pow(1.0 - f, 1.25) * smoothstep(0.0, 0.03, f);',
           '  vC = aColor;',
           '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
-          '  gl_PointSize = aSize * uPR * (150.0 / max(1.0, -mv.z));',
+          '  gl_PointSize = aSize * (0.8 + 0.45 * vTw) * uPR * (150.0 / max(1.0, -mv.z));',
           '  gl_Position = projectionMatrix * mv;',
           '}'
         ].join('\n'),
         fragmentShader: [
           'varying vec3 vC;',
           'varying float vA;',
+          'varying float vTw;',
           'void main(){',
           '  vec2 uv = gl_PointCoord - 0.5;',
           '  float d = length(uv);',
           '  float core = smoothstep(0.2, 0.03, d);',
           '  float halo = pow(smoothstep(0.5, 0.0, d), 2.6);',
           '  float a = clamp(core + halo * 0.55, 0.0, 1.0);',
-          '  gl_FragColor = vec4(vC * (0.85 + 1.6 * core), a * vA);',
+          '  gl_FragColor = vec4(vC * (1.05 + 2.3 * core) * (0.75 + 0.45 * vTw), a * vA * (0.7 + 0.5 * vTw));',
           '}'
         ].join('\n'),
         blending: THREE.AdditiveBlending,
@@ -3778,51 +3923,118 @@
       fwPts.renderOrder = 6;
       scene.add(fwPts);
       var fwNext = 0;
-      var FW_COLORS = [[1, 0.78, 0.35], [1, 0.36, 0.3], [0.45, 1, 0.6], [0.5, 0.72, 1], [1, 0.55, 0.8], [0.95, 0.9, 1]];
-      function spawnBurst(x, y, z, count, speed, life, size, col, cols, delay) {
-        for (var i = 0; i < count; i++) {
-          var idx = fwNext; fwNext = (fwNext + 1) % FW_N;
-          var th = Math.random() * Math.PI * 2, pu = Math.acos(2 * Math.random() - 1);
-          var sp = speed * (0.35 + Math.random() * 0.75);
-          fwPos[idx * 3] = x; fwPos[idx * 3 + 1] = y; fwPos[idx * 3 + 2] = z;
-          fwVel[idx * 3] = Math.sin(pu) * Math.cos(th) * sp;
-          fwVel[idx * 3 + 1] = Math.cos(pu) * sp * 0.92;
-          fwVel[idx * 3 + 2] = Math.sin(pu) * Math.sin(th) * sp;
-          // (opt3-3) cols = a palette mixed INSIDE one burst;
-          // col (single colour) remains for the small spark calls
-          var pc = cols ? cols[(Math.random() * cols.length) | 0] : col;
-          var pj = 0.88 + Math.random() * 0.2;
-          fwCol[idx * 3] = pc[0] * pj; fwCol[idx * 3 + 1] = pc[1] * pj; fwCol[idx * 3 + 2] = pc[2] * pj;
-          fwBirth[idx] = perfNow + (delay || 0);
-          fwLife[idx] = life * (0.7 + Math.random() * 0.6);
-          fwSize[idx] = size * (0.75 + Math.random() * 0.6);
-        }
+      var fwBursts = [];        // {x,y,z,t} live burst centres — the snow curtain yields to these
+      var lastFwT = -100;       // last burst birth (perfNow clock) — drives the snow dimming
+      var FW_COLORS = [[1, 0.78, 0.35], [1, 0.36, 0.3], [0.45, 1, 0.6], [0.5, 0.72, 1], [1, 0.55, 0.8], [0.95, 0.9, 1], [1, 0.5, 0.22], [0.62, 0.5, 1]];
+      function fwFlush() {
         fwGeo.attributes.position.needsUpdate = true;
         fwGeo.attributes.aVel.needsUpdate = true;
         fwGeo.attributes.aColor.needsUpdate = true;
         fwGeo.attributes.aBirth.needsUpdate = true;
         fwGeo.attributes.aLife.needsUpdate = true;
         fwGeo.attributes.aSize.needsUpdate = true;
+        fwGeo.attributes.aSeed.needsUpdate = true;
+        fwGeo.attributes.aGrav.needsUpdate = true;
+      }
+      function fwPut(x, y, z, vx, vy, vz, pc, birth, life, size, grav) {
+        var idx = fwNext; fwNext = (fwNext + 1) % FW_N;
+        fwPos[idx * 3] = x; fwPos[idx * 3 + 1] = y; fwPos[idx * 3 + 2] = z;
+        fwVel[idx * 3] = vx; fwVel[idx * 3 + 1] = vy; fwVel[idx * 3 + 2] = vz;
+        var pj = 0.9 + Math.random() * 0.25;
+        fwCol[idx * 3] = pc[0] * pj; fwCol[idx * 3 + 1] = pc[1] * pj; fwCol[idx * 3 + 2] = pc[2] * pj;
+        fwBirth[idx] = birth;
+        fwLife[idx] = life;
+        fwSize[idx] = size;
+        fwSeed[idx] = Math.random();
+        fwGrav[idx] = grav;
+      }
+      function spawnBurst(x, y, z, count, speed, life, size, col, cols, delay, opts) {
+        opts = opts || {};
+        var grav = opts.grav != null ? opts.grav : 1.3;
+        var ring = opts.ring || null;
+        var baseBirth = perfNow + (delay || 0);
+        for (var i = 0; i < count; i++) {
+          var vx, vy, vz;
+          if (ring) {
+            var ra = Math.random() * Math.PI * 2;
+            var rsp = speed * (0.88 + Math.random() * 0.24);
+            vx = (ring[0] * Math.cos(ra) + ring[3] * Math.sin(ra)) * rsp;
+            vy = (ring[1] * Math.cos(ra) + ring[4] * Math.sin(ra)) * rsp;
+            vz = (ring[2] * Math.cos(ra) + ring[5] * Math.sin(ra)) * rsp;
+          } else {
+            var th = Math.random() * Math.PI * 2, pu = Math.acos(2 * Math.random() - 1);
+            var sp = speed * (opts.tight ? (0.72 + Math.random() * 0.38) : (0.35 + Math.random() * 0.75));
+            vx = Math.sin(pu) * Math.cos(th) * sp;
+            vy = Math.cos(pu) * sp * 0.94;
+            vz = Math.sin(pu) * Math.sin(th) * sp;
+          }
+          var pc = cols ? cols[(Math.random() * cols.length) | 0] : col;
+          fwPut(x, y, z, vx, vy, vz, pc, baseBirth,
+            life * (0.72 + Math.random() * 0.55),
+            size * (0.75 + Math.random() * 0.65), grav);
+        }
+        fwFlush();
+      }
+      function pickCols(n) {
+        var pool = FW_COLORS.slice(), out = [];
+        for (var i = 0; i < n; i++) out.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
+        return out;
       }
       function launchFirework(x, y, z, delay) {
-        // (opt3-3) one shell = 210 particles (was 120), point size
-        // 0.50 (was 0.34), life ~3 s (was 2.3), three colours mixed
-        // per burst (was one colour for the whole shell)
-        var pool = FW_COLORS.slice(), cols = [];
-        for (var ci = 0; ci < 3; ci++) cols.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
-        spawnBurst(x, y, z, 210, 4.6, 3.0, 0.50, cols[0], cols, delay || 0);
+        delay = delay || 0;
+        // the rocket: a sparkling trail climbing from the ground
+        // to the burst point over ~1.05 s, the burst born at apex
+        var RISE = 1.05, TRAIL = 44, baseY = 0.6;
+        for (var ti = 0; ti < TRAIL; ti++) {
+          var tf = ti / TRAIL;
+          fwPut(
+            x + (Math.random() - 0.5) * 0.14, baseY + (y - baseY) * tf, z + (Math.random() - 0.5) * 0.14,
+            (Math.random() - 0.5) * 0.5, 1.5 + Math.random() * 0.8, (Math.random() - 0.5) * 0.5,
+            [1, 0.85, 0.55], perfNow + delay + tf * RISE, 0.5 + Math.random() * 0.3, 0.34, 0.35);
+        }
+        var bt = delay + RISE;
+        var type = Math.random();
+        if (type < 0.42) {
+          // peony sphere: 620 stars, FOUR colours in one shell
+          spawnBurst(x, y, z, 620, 6.6, 3.8, 0.62, null, pickCols(4), bt);
+        } else if (type < 0.62) {
+          // ring: 520 stars in one tilted plane + a small core
+          var nth = Math.random() * Math.PI * 2, nph = Math.acos(2 * Math.random() - 1);
+          var nnx = Math.sin(nph) * Math.cos(nth), nny = Math.cos(nph), nnz = Math.sin(nph) * Math.sin(nth);
+          var ux = -nnz, uy = 0, uz = nnx;   // basis u in the plane (n x up-ish), v = n x u
+          var ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+          var vx2 = nny * uz - nnz * uy, vy2 = nnz * ux - nnx * uz, vz2 = nnx * uy - nny * ux;
+          spawnBurst(x, y, z, 520, 6.9, 3.5, 0.6, null, pickCols(2), bt, { ring: [ux, uy, uz, vx2, vy2, vz2] });
+          spawnBurst(x, y, z, 130, 2.6, 2.6, 0.5, null, pickCols(2), bt);
+        } else if (type < 0.82) {
+          // willow: 700 gold stars, tight speeds, long droop
+          spawnBurst(x, y, z, 700, 5.3, 5.4, 0.58, null, [[1, 0.8, 0.4], [1, 0.68, 0.3], [0.98, 0.85, 0.55]], bt, { grav: 2.7, tight: true });
+        } else {
+          // sphere + three delayed secondary micro-bursts
+          var cols4 = pickCols(4);
+          spawnBurst(x, y, z, 560, 6.4, 3.7, 0.62, null, cols4, bt);
+          for (var sb = 0; sb < 3; sb++) {
+            var sa = Math.random() * Math.PI * 2, sr2 = 3 + Math.random() * 2.5;
+            spawnBurst(x + Math.cos(sa) * sr2, y + (Math.random() - 0.5) * 3, z + Math.sin(sa) * sr2,
+              95, 2.3, 2.3, 0.5, cols4[sb % cols4.length], null, bt + 0.5 + Math.random() * 0.45);
+          }
+        }
+        fwFlush();
+        fwBursts.push({ x: x, y: y, z: z, t: perfNow + bt });
+        if (fwBursts.length > 6) fwBursts.shift();
+        lastFwT = perfNow + bt;
       }
       function launchSalvo(x, y, z) {
-        // (opt3-3) 2–3 shells, staggered by birth offset so they
-        // bloom in sequence over ~0.8 s instead of one lone pop
+        // (opt4-2) 3–4 shells per salvo (was 2–3), spread wider so
+        // the sky fills instead of one corner popping
         launchFirework(x, y, z, 0);
-        var extra = 1 + ((Math.random() * 2) | 0);
+        var extra = 2 + ((Math.random() * 2) | 0);
         for (var si = 0; si < extra; si++) {
           launchFirework(
-            x + (Math.random() - 0.5) * 8,
-            y + (Math.random() - 0.5) * 2.5,
-            z + (Math.random() - 0.5) * 8,
-            0.38 * (si + 1) + Math.random() * 0.15
+            x + (Math.random() - 0.5) * 13,
+            y + (Math.random() - 0.5) * 3,
+            z + (Math.random() - 0.5) * 13,
+            0.4 * (si + 1) + Math.random() * 0.2
           );
         }
       }
@@ -4745,6 +4957,9 @@
       var pinchDist = 0, spreadTarget = 0, spreadCur = 0;
       var downT = 0, downX = 0, downY = 0, movedPx = 0;
       var lastTapT = 0, lastTapX = 0, lastTapY = 0;   // (opt3-4) double-tap detection for the spread flourish
+      // (opt4-3) gesture state for the rebuilt touch rig
+      var pinchStartDist = 0, pinchStartRadius = 0, pinchLastMid = null, panMoved = false;
+      var singleOnly = true, suppressTapUntil = 0;
 
       var rippleStart = -10;
       var raycaster = new THREE.Raycaster();
@@ -4774,14 +4989,22 @@
         tourHoldUntil = performance.now() / 1000 + 20;   // (opt2-x) the lyric tour pauses while the hand explores; it resumes at a line boundary after ~20 s untouched
         cancelFlight();           // (opt2) hand takes over in place — no snap, no fight
         if (pointers.size === 1) {
-          dragging = true; pinching = false;
+          dragging = true; pinching = false; singleOnly = true;
           lastX = e.clientX; lastY = e.clientY;
           downT = performance.now(); downX = e.clientX; downY = e.clientY; movedPx = 0;
           rig.velTheta = 0; rig.velPhi = 0;
         } else if (pointers.size === 2) {
-          pinching = true; dragging = false;
+          // (opt4-3) entering a pinch anchors EVERYTHING from the
+          // current state — radius ratio and pan both start here,
+          // so nothing jumps when the second finger lands
+          pinching = true; dragging = false; singleOnly = false;
+          movedPx += 999;   // a pinch can never end as a tap
           var arr = Array.from(pointers.values());
           pinchDist = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+          pinchStartDist = Math.max(24, pinchDist);
+          pinchStartRadius = rig.tRadius;
+          pinchLastMid = { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 };
+          panMoved = false;
         }
       });
 
@@ -4792,22 +5015,41 @@
         if (pinching && pointers.size === 2) {
           var arr = Array.from(pointers.values());
           var nd = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
-          var delta = nd - pinchDist;
-          // (opt3-4) pinch is camera-only now: no spread bloom, no
-          // storm thickening — those live on the double-tap below
+          // (opt4-3) pinch zoom is a RATIO, like every native app:
+          // fingers twice as far apart = half the radius, anchored
+          // at the gesture's start so it tracks the hand exactly
           userZoomed = true;
-          rig.tRadius = Math.max(8.5, Math.min(26, rig.tRadius - delta * 0.03));
+          rig.tRadius = Math.max(8.5, Math.min(26, pinchStartRadius * pinchStartDist / Math.max(24, nd)));
           pinchDist = nd;
+          // two-finger drag = pan: the midpoint carries the scene
+          var mid = { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 };
+          if (pinchLastMid) {
+            var mdx = mid.x - pinchLastMid.x, mdy = mid.y - pinchLastMid.y;
+            if (mdx || mdy) {
+              panMoved = true;
+              var wpp = (2 * view.radius * Math.tan(camera.fov * Math.PI / 360)) / Math.max(1, window.innerHeight);
+              var me = camera.matrixWorld.elements;
+              camPan.x += (-me[0] * mdx + me[4] * mdy) * wpp;
+              camPan.y += (-me[1] * mdx + me[5] * mdy) * wpp;
+              camPan.z += (-me[2] * mdx + me[6] * mdy) * wpp;
+              camPan.y = Math.max(-1.5, Math.min(5, camPan.y));
+              var hl = Math.hypot(camPan.x, camPan.z);
+              if (hl > 13) { camPan.x *= 13 / hl; camPan.z *= 13 / hl; }
+            }
+          }
+          pinchLastMid = mid;
         } else if (dragging) {
           var dx = e.clientX - lastX, dy = e.clientY - lastY;
           movedPx += Math.abs(dx) + Math.abs(dy);
           var now = performance.now();
           var dt = Math.max(1, now - lastMoveT) / 1000;
           lastMoveT = now;
-          rig.tTheta -= dx * 0.0052;
-          rig.tPhi = Math.max(0.92, Math.min(1.58, rig.tPhi - dy * 0.0032));
-          rig.velTheta = -dx * 0.0052 / dt * 0.016;
-          rig.velPhi = -dy * 0.0032 / dt * 0.016;
+          rig.tTheta -= dx * 0.0060;
+          rig.tPhi = Math.max(0.92, Math.min(1.58, rig.tPhi - dy * 0.0040));
+          // (opt4-3) release velocity is smoothed, not the last
+          // raw frame's — a flick ends in a glide, not a jerk
+          rig.velTheta = rig.velTheta * 0.62 + (-dx * 0.0060 / dt * 0.016) * 0.38;
+          rig.velPhi = rig.velPhi * 0.62 + (-dy * 0.0040 / dt * 0.016) * 0.38;
           // the swipe also stirs the snow curtain — an extra
           // response layered over the orbit drag, snow layer only
           var spdPx = Math.hypot(dx, dy);
@@ -4831,10 +5073,24 @@
       });
 
       function endPointer(e) {
-        var wasTap = dragging && pointers.size === 1 &&
-          performance.now() - downT < 260 && movedPx < 8;
+        var nowMs = performance.now();
+        // (opt4-3) a tap only counts if ONE finger was ever down,
+        // briefly, barely moved, and not in the shadow of a pinch
+        var wasTap = singleOnly && dragging && pointers.size === 1 &&
+          nowMs - downT < 300 && movedPx < 10 && nowMs > suppressTapUntil;
         pointers.delete(e.pointerId);
-        if (pointers.size < 2) { pinching = false; spreadTarget = 0; pinchSnowTarget = 0; }
+        if (pointers.size < 2) { pinching = false; spreadTarget = 0; pinchSnowTarget = 0; pinchLastMid = null; }
+        if (pointers.size === 1) {
+          // one finger survives a pinch: re-anchor the orbit drag
+          // to ITS position so the view does not jump, and bar
+          // this contact from ending as a tap
+          var rp = Array.from(pointers.values())[0];
+          lastX = rp.x; lastY = rp.y;
+          dragging = true; singleOnly = false;
+          movedPx = 999; downT = nowMs;
+          suppressTapUntil = nowMs + 400;
+          rig.velTheta = 0; rig.velPhi = 0;
+        }
         if (pointers.size === 0) dragging = false;
         if (wasTap) {
           // (opt3-4) double-tap: the particle galaxy spread and
@@ -4993,6 +5249,7 @@
         // (opacity ~0.78 baseline) carries over to the solid star:
         // (opt3-5) its emissive breathes ±5% and its scale ±3%,
         // halo and point light exactly as before.
+        if (ribbonTick) ribbonTick(perfNow);   // (opt4-4) the silk ribbon breathes with the wind
         starMat.emissiveIntensity = 1.05 * (1 + 0.05 * Math.sin(perfNow * 0.8)) * (1 + starFlare * 0.9);
         var ss = (1 + 0.03 * Math.sin(perfNow * 0.8)) * (1 + starFlare * 0.18);
         starGroup.scale.set(ss, ss, ss);
@@ -5062,13 +5319,18 @@
         if (!STILL) {
           fwTimer -= dt;
           if (fwTimer <= 0) {
-            fwTimer = 6 + Math.random() * 7;
+            fwTimer = 5 + Math.random() * 5;
             var fa = Math.random() * Math.PI * 2, fr = 11 + Math.random() * 6;
             launchSalvo(Math.cos(fa) * fr, 12.5 + Math.random() * 4.5, Math.sin(fa) * fr - 4);
           }
         }
         pinchSnow += (pinchSnowTarget - pinchSnow) * (1 - Math.pow(0.02, dt));
         snow.material.uniforms.uGust.value = windState.gust * 0.85 + pinchSnow * 0.7;
+        // (opt4-2) while a burst is young the snow layers fade
+        // back (shader snow + crystal layer), then ease home
+        var fwDim = (perfNow - lastFwT < 3.4 && lastFwT > 0) ? 0.36 : 1.0;
+        snowFallMat.uniforms.uOpacity.value += ((0.96 * fwDim) - snowFallMat.uniforms.uOpacity.value) * (1 - Math.pow(0.01, dt));
+        snow.material.uniforms.uOpacity.value += ((0.92 * (fwDim < 1 ? 0.45 : 1.0)) - snow.material.uniforms.uOpacity.value) * (1 - Math.pow(0.01, dt));
         applyCamera(dt);
         updateLyrics(perfNow);
         tickBeat(perfNow, dt);
