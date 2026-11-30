@@ -5681,11 +5681,23 @@
           S2.recallPath = s2BuildRecallPath(new THREE.Vector3(x, 0, z), bp);
           return S2.recallPtsList;
         },
-        flyPathPts: function () {   // (santaflight) audit hook: sample the built flight path
-          if (!S2.flyP) return null;
+        flyPathPts: function () {   // (santaflight) audit hook: sample the active flight path (S2.path; S2.flyP is the parcel object)
+          if (!S2.path || !S2.path.getPointAt) return null;
           var pts = [], N = 240;
-          for (var i = 0; i <= N; i++) { var p = S2.flyP.getPointAt(i / N); pts.push([+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)]); }
-          return { pts: pts, spiralStartU: S2.spiralStartU, spiralEndU: S2.spiralEndU, len: +S2.flyP.getLength().toFixed(1) };
+          for (var i = 0; i <= N; i++) { var p = S2.path.getPointAt(i / N); pts.push([+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)]); }
+          return { pts: pts, spiralStartU: S2.spiralStartU, spiralEndU: S2.spiralEndU, len: +S2.path.getLength().toFixed(1) };
+        },
+        teamDir: function () {   // (santaflight) audit hook: model forward (+Z, deer end) vs path tangent — dot ~ +1 means deer lead
+          if (!S2.team) return null;
+          var q = new THREE.Quaternion(); S2.team.getWorldQuaternion(q);
+          var fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+          var out = { state: S2.state, pathU: +S2.pathU.toFixed(3), dot: null, fwd: [+fwd.x.toFixed(2), +fwd.y.toFixed(2), +fwd.z.toFixed(2)], tan: null };
+          if ((S2.state === 'fly' || S2.state === 'returnFly') && S2.path && S2.path.getTangentAt) {
+            var t = S2.path.getTangentAt(Math.min(1, Math.max(0, S2.pathU)));
+            out.tan = [+t.x.toFixed(2), +t.y.toFixed(2), +t.z.toFixed(2)];
+            out.dot = +(fwd.x * t.x + fwd.y * t.y + fwd.z * t.z).toFixed(3);
+          }
+          return out;
         },
         head: function () { return S2.headProbe || null; },
         headReset: function () { S2.headProbe = null; },
