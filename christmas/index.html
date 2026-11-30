@@ -1465,8 +1465,9 @@
         if (!stringPts.length) return;
         var pts = stringPts;
         var sys = buildPoints(pts.length, function (i, t) {
-          t.p = pts[i].p; t.d = [0, 1, 0]; t.c = pts[i].c;
-          t.s = 0.21; t.sp = 0;   // (2026-11-30 Miller: string lights STEADY, no twinkle — aSpeed 0 pins the shader shimmer to a per-bulb constant)
+          t.p = pts[i].p; t.d = [0, 1, 0];
+          t.c = [pts[i].c[0] * 0.85, pts[i].c[1] * 0.85, pts[i].c[2] * 0.85];
+          t.s = 0.12; t.sp = 0;   // (2026-11-30 Miller: string lights STEADY, no twinkle — aSpeed 0 pins the shader shimmer to a per-bulb constant. Size 0.21→0.12 + colour ×0.85 same day: at 0.21 the additive halos of neighbouring bulbs merged and crossed the bloom threshold, so rows flared/swelled with camera drift and read as FLASHING on his phone video; small dimmer bulbs stay distinct dots under the threshold.)
         }, { opacity: 0.92 });
         sys.renderOrder = 3;
         scene.add(sys);
