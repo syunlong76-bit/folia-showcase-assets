@@ -4777,7 +4777,8 @@
       var sleigh = new THREE.Group();
       var sleighState = { t0: -100, next: 16 };
       (function buildSleigh() {
-        var sil = new THREE.MeshBasicMaterial({ color: 0x0a1420, fog: false });
+        var sil = new THREE.MeshBasicMaterial({ color: 0x0a1420, fog: false, transparent: true });
+        sleigh.userData.silMat = sil;
         function part(geo, x, y, z, rx, ry, rz) {
           var m = new THREE.Mesh(geo, sil);
           m.position.set(x, y, z);
@@ -4843,8 +4844,9 @@
           sleigh.add(har);
         });
         // Rudolph's nose on the lead deer
-        var nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6),
-          new THREE.MeshBasicMaterial({ color: 0xff2a20, fog: false }));
+        var noseMat = new THREE.MeshBasicMaterial({ color: 0xff2a20, fog: false, transparent: true });
+        var nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), noseMat);
+        sleigh.userData.noseMat = noseMat;
         nose.position.set(2.38, 1.1, 0);
         sleigh.add(nose);
         sleigh.visible = false;
@@ -4897,11 +4899,29 @@
         var right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), toOrigin).normalize();
         var up = new THREE.Vector3().crossVectors(toOrigin, right).normalize();
         var base = moonPos.clone().add(toOrigin.clone().multiplyScalar(7));
-        var px = -13 + 26 * f;
-        var py = 2.2 - 3.4 * f + Math.sin(f * Math.PI) * 1.1;
+        /* (round3) the crossing is a TRANSIT (Miller item 6),
+           replacing every centre-fade version: it enters from
+           the dark on one side as the faintest outline,
+           ACCELERATES across the disc (easeInOutCubic puts
+           the speed mid-crossing, over the face, and the
+           slowness at the dark edges), reads as a crisp black
+           silhouette only while it is on the bright face, and
+           leaves into the dark on the other side — another
+           Santa on his way to another town. Span ±19 in the
+           moon plane (the disc spans ±4.2), so both ends are
+           well off the face in dark sky; opacity 0.32 in the
+           dark, ramping to 1 across the rim zone. */
+        var pe = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
+        var px = -19 + 38 * pe;
+        var py = 2.2 - 3.4 * pe + Math.sin(pe * Math.PI) * 1.1;
+        var axp = Math.abs(px);
+        var silOp = axp >= 9 ? 0.32 : (axp <= 4.5 ? 1 : 0.32 + 0.68 * (9 - axp) / 4.5);
+        if (sleigh.userData.silMat) sleigh.userData.silMat.opacity = silOp;
+        if (sleigh.userData.noseMat) sleigh.userData.noseMat.opacity = silOp;
+        sleighState.f = f; sleighState.op = silOp;
         var pos = base.clone().add(right.clone().multiplyScalar(px)).add(up.clone().multiplyScalar(py));
         sleigh.position.copy(pos);
-        var ahead = pos.clone().add(right.clone().multiplyScalar(2)).add(up.clone().multiplyScalar(-0.55 + Math.sin(f * 9) * 0.1));
+        var ahead = pos.clone().add(right.clone().multiplyScalar(2)).add(up.clone().multiplyScalar(-0.55 + Math.sin(pe * 9) * 0.1));
         sleigh.lookAt(ahead);
         sleigh.rotateY(-Math.PI / 2);   // the team is built facing +x; lookAt aims +z
         var bob = Math.sin(now * 7) * 0.05;
@@ -5903,7 +5923,7 @@
          Nobody in the new cast casts a real-time shadow (gate
          ruling): blob shadows only. States: route / deliver /
          recall / board / standby / dismount / charge / fly /
-         moonfade / away / returnMoon / returnFly / settle. */
+         away / returnMoon / returnFly / settle. */
       var SANTA2_POS = null;   // read by tickVinishPerson (ambient reactions)
       var S2 = {
         state: 'boot', t0: 0, loaded: false,
@@ -5916,7 +5936,7 @@
         awaySince: 0, recallQueued: false, glowPulse: -10,
         camKicked: false, lastTrail: 0, standbySince: 0
       };
-      var S2_PARK = { x: 0.5, z: -4.9, yaw: Math.PI / 2 };   // plaza north inner apron, team faces +x (east)
+      var S2_PARK = { x: 12.44, z: 10.77, yaw: 2.60 };   // (round3) MOVED off the plaza: the old apron spot (0.5,-4.9) blocked the way (Miller). Now under the ring-road corner lamp at (12.6, 7.6), pine (11.2, 9.0) alongside, nose to the north-east (yaw 2.60 — the boarding side then faces the open SE ground, and the takeoff sweeps NE without a hairpin). Audited fit: team box corners at r 14.9..18.5 — clear of the plaza stone path (outer edge 8.95), the walker rings (10.6 / 11.5) and the ring road (9.7..12.7), so pedestrians walk every ring unblocked; the lamp stands 1.50 m abeam the team's right flank at the centre (inside its own light pool), the pine trunk 0.68 m clear of the left flank; the board point (15.30, 8.93) is 2.9 m from the pine trunk and 3.4 m from the lamp pole — nobody boards through a tree or a lamp post.
       var S2_SEAT = new THREE.Vector3(0, 0.05, -0.15);       // Santa root spot inside the sleigh (team space)
       var S2_BOARD = new THREE.Vector3(-1.5, 0, 0.25);       // ground beside the sleigh (team space)
       window.__santa2 = {
@@ -5946,6 +5966,19 @@
           return out;
         },
         head: function () { return S2.headProbe || null; },
+        seatProbe: function () { return S2.seatProbe || null; },   // (round2) post-lock sampler: head yaw/pitch vs root + arm deviation from the locked seated quaternions
+        boardLog: function () { return S2.boardLog || null; },   // (round2) per-rendered-frame boarding record (root pos / crossfade weight / walk weight)
+        vanish: function () { return S2.vanishProbe || null; },   // (round3) screen-height fraction of the team at the moon-vanish moment
+        deliver: function () { return S2.deliverProbe || null; },   // (round3) per-frame delivery series: head WORLD yaw/pitch, spine deviation, root yaw
+        transit: function () { startSleigh(perfNow); return true; },   // (round3) fire the moon transit on demand (same entry as the moon tap / ambient timer)
+        transitState: function () { return { t0: sleighState.t0, f: sleighState.f != null ? +sleighState.f.toFixed(3) : -1, op: sleighState.op != null ? +sleighState.op.toFixed(2) : -1, vis: sleigh.visible, x: +sleigh.position.x.toFixed(1), y: +sleigh.position.y.toFixed(1), z: +sleigh.position.z.toFixed(1) }; },
+        seatReset: function () { S2.seatProbe = null; },
+        seat: function () {   // (round2) live seat-lock state for the harness: lock strength, walk weight, root world position
+          if (!S2.santa) return null;
+          var rp = new THREE.Vector3(); S2.santa.root.getWorldPosition(rp);
+          var wk = S2.santa.actions.walk;
+          return { lock: S2.seatLock == null ? 0 : +S2.seatLock.toFixed(3), seated: !!S2.seated, boardW: S2.boardW == null ? 0 : +S2.boardW.toFixed(3), walkW: wk ? +wk.getEffectiveWeight().toFixed(3) : null, pos: [+rp.x.toFixed(2), +rp.y.toFixed(2), +rp.z.toFixed(2)] };
+        },
         headReset: function () { S2.headProbe = null; },
         headNow: function () { var hp = S2.headProbe; return (hp && hp.lastPitch != null) ? { yaw: +hp.lastYawDev.toFixed(1), pitch: +hp.lastPitch.toFixed(1) } : null; },   // (santafix) read-only head-angle sampler
         recallWaypoints: function () { return S2.recallPtsList || null; },   // (santaflight) the recall path's waypoint list
@@ -5970,57 +6003,6 @@
       };
       function s2SetState(st) { S2.state = st; S2.t0 = perfNow; S2.camKicked = false; }
       function s2Gold(x, y, z, n, sp, life, size) { spawnBurst(x, y, z, n, sp, life, size, [1, 0.85, 0.5]); }
-      /* ---- the moon silhouette: the flyby's primitive language,
-         rebuilt with fadeable materials, parked in the moon's own
-         plane (same base point tickSleigh flies through) ---- */
-      var s2MoonSil = null, s2MoonSilMats = [];
-      (function buildS2MoonSil() {
-        var g = new THREE.Group();
-        var mat = new THREE.MeshBasicMaterial({ color: 0x0a1420, fog: false, transparent: true, opacity: 0 });
-        s2MoonSilMats.push(mat);
-        function part(geo, x, y, z, rx, ry, rz) {
-          var m = new THREE.Mesh(geo, mat);
-          m.position.set(x, y, z);
-          if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
-          m.renderOrder = 3;
-          g.add(m); return m;
-        }
-        part(new THREE.BoxGeometry(1.15, 0.34, 0.52), -1.15, 0.42, 0);
-        part(new THREE.BoxGeometry(0.5, 0.3, 0.52), -0.5, 0.5, 0, 0, 0, 0.5);
-        part(new THREE.SphereGeometry(0.13, 8, 6), -0.28, 0.68, 0);
-        [-0.2, 0.2].forEach(function (zo) {
-          var run = part(new THREE.TorusGeometry(0.62, 0.035, 6, 14, Math.PI * 0.85), -0.95, 0.16, zo, 0, Math.PI / 2, 0);
-          run.rotation.x = Math.PI / 2; run.rotation.z = 2.6;
-        });
-        part(new THREE.SphereGeometry(0.21, 10, 8), -1.05, 0.82, 0);
-        part(new THREE.SphereGeometry(0.115, 10, 8), -0.98, 1.08, 0);
-        part(new THREE.ConeGeometry(0.11, 0.3, 8), -1.02, 1.28, 0, 0, 0, -0.5);
-        part(new THREE.SphereGeometry(0.19, 9, 7), -1.48, 0.72, 0);
-        [0.35, 1.55].forEach(function (ox) {
-          part(new THREE.CylinderGeometry(0.13, 0.16, 0.78, 8), ox, 0.70, 0, 0, 0, Math.PI / 2 - 0.12);
-          part(new THREE.CylinderGeometry(0.055, 0.075, 0.4, 7), ox + 0.48, 0.94, 0, 0, 0, 0.75);
-          part(new THREE.BoxGeometry(0.3, 0.13, 0.13), ox + 0.68, 1.10, 0);
-          [-1, 1].forEach(function (sgn) {
-            part(new THREE.CylinderGeometry(0.014, 0.02, 0.34, 5), ox + 0.6, 1.30, sgn * 0.06, sgn * 0.5, 0, -0.35);
-          });
-          part(new THREE.ConeGeometry(0.05, 0.22, 6), ox - 0.48, 0.83, 0, 0, 0, 2.2);
-        });
-        var toOrigin = moonPos.clone().multiplyScalar(-1).normalize();
-        var right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), toOrigin).normalize();
-        var up = new THREE.Vector3().crossVectors(toOrigin, right).normalize();
-        var base = moonPos.clone().add(toOrigin.clone().multiplyScalar(7)).add(right.clone().multiplyScalar(0.3)).add(up.clone().multiplyScalar(0.2));
-        g.position.copy(base);
-        g.lookAt(base.clone().add(right.clone().multiplyScalar(2)));
-        g.rotateY(-Math.PI / 2);
-        g.scale.setScalar(1.5);
-        g.visible = false;
-        scene.add(g);
-        s2MoonSil = g;
-      })();
-      function s2SilOpacity(o) {
-        s2MoonSilMats.forEach(function (m) { m.opacity = o; });
-        if (s2MoonSil) s2MoonSil.visible = o > 0.01;
-      }
       /* ---- the light stream (tree -> sleigh, CHARGE only): a
          dedicated gold flow emitted at the crown — the lyric pool
          itself is never drained (lyric sync outranks garnish) ---- */
@@ -6066,6 +6048,49 @@
          their own short clock. One Points, one draw call. ---- */
       var S2_TRAIL_N = 2400, s2TrailPts = null;
       var s2TrailPos = null, s2TrailCol = null, s2TrailBirth = null, s2TrailFade = null, s2TrailEnd = null, s2TrailTree = null, s2TrailHead = 0;
+      /* (round2 + star addendum) the trail gets its OWN
+         texture and its own shader — Miller round 2 found the
+         shared softTex made the ribbon read as a string of the
+         tree's own lamps AND as a hard line; the addendum
+         (17:36) asks for STARS: a four-point sparkle whose
+         edges fade radially (no hard silhouette), warm
+         gold-white, per-mote size jitter and the faintest
+         twinkle, so the ribbon reads as a string of little
+         stars / light-dust. Texture (canvas 256): a soft warm
+         disc underlay, then a 4-point sparkle outline
+         (r(θ) = R·(0.16 + 0.84·|cos 2θ|³), tips at 124 px)
+         FILLED with a radial gradient (0.95 alpha at the
+         heart -> 0 at the rim), so the spikes themselves
+         dissolve into the dark — the shape is recognisable,
+         never刺眼. Per-point size 1.0–1.6 world units and a
+         random rotation come from the aSize/aRot attributes;
+         the tree pool's motes stay small, sharp and coloured
+         by contrast. */
+      var s2TrailTex = (function () {
+        var c = document.createElement('canvas'); c.width = c.height = 256;
+        var x = c.getContext('2d');
+        var g0 = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+        g0.addColorStop(0, 'rgba(255,244,214,0.50)');
+        g0.addColorStop(0.4, 'rgba(255,238,200,0.18)');
+        g0.addColorStop(1, 'rgba(255,238,200,0)');
+        x.fillStyle = g0; x.fillRect(0, 0, 256, 256);
+        x.beginPath();
+        for (var i = 0; i <= 128; i++) {
+          var th = i / 128 * Math.PI * 2;
+          var rr = 124 * (0.16 + 0.84 * Math.pow(Math.abs(Math.cos(2 * th)), 3));
+          var px = 128 + Math.cos(th) * rr, py = 128 + Math.sin(th) * rr;
+          if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+        }
+        x.closePath();
+        var g1 = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+        g1.addColorStop(0, 'rgba(255,255,255,0.95)');
+        g1.addColorStop(0.3, 'rgba(255,242,208,0.55)');
+        g1.addColorStop(0.65, 'rgba(255,228,175,0.20)');
+        g1.addColorStop(1, 'rgba(255,220,160,0)');
+        x.fillStyle = g1; x.fill();
+        return new THREE.CanvasTexture(c);
+      })();
+      var s2TrailSize = null, s2TrailRot = null, s2TrailMat = null;
       (function buildS2Trail() {
         var geo = new THREE.BufferGeometry();
         s2TrailPos = new Float32Array(S2_TRAIL_N * 3);
@@ -6076,15 +6101,59 @@
         s2TrailTree = new Uint8Array(S2_TRAIL_N);
         geo.setAttribute('position', new THREE.BufferAttribute(s2TrailPos, 3));
         geo.setAttribute('color', new THREE.BufferAttribute(s2TrailCol, 3));
-        var m = new THREE.PointsMaterial({ map: softTex, size: 0.6, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-        s2TrailPts = new THREE.Points(geo, m);
+        s2TrailSize = new Float32Array(S2_TRAIL_N).fill(1.25);
+        s2TrailRot = new Float32Array(S2_TRAIL_N);
+        geo.setAttribute('aSize', new THREE.BufferAttribute(s2TrailSize, 1));
+        geo.setAttribute('aRot', new THREE.BufferAttribute(s2TrailRot, 1));
+        s2TrailMat = new THREE.ShaderMaterial({
+          uniforms: { map: { value: s2TrailTex }, uScale: { value: 600 } },
+          vertexShader: [
+            'attribute float aSize;',
+            'attribute float aRot;',
+            'uniform float uScale;',
+            'varying vec3 vColor;',
+            'varying float vRot;',
+            'void main() {',
+            '  vColor = color;',
+            '  vRot = aRot;',
+            '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+            '  gl_PointSize = aSize * uScale / max(0.1, -mv.z);',
+            '  gl_Position = projectionMatrix * mv;',
+            '}'
+          ].join('\n'),
+          fragmentShader: [
+            'uniform sampler2D map;',
+            'varying vec3 vColor;',
+            'varying float vRot;',
+            'void main() {',
+            '  vec2 uv = gl_PointCoord - 0.5;',
+            '  float cs = cos(vRot), sn = sin(vRot);',
+            '  uv = mat2(cs, -sn, sn, cs) * uv + 0.5;',
+            '  vec4 tx = texture2D(map, uv);',
+            '  gl_FragColor = vec4(vColor * tx.rgb, tx.a);',
+            '}'
+          ].join('\n'),
+          vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        s2TrailPts = new THREE.Points(geo, s2TrailMat);
         s2TrailPts.frustumCulled = false;
         s2TrailPts.visible = false;
         scene.add(s2TrailPts);
       })();
       function s2TrailEmit(p, now, tree) {
         var i = s2TrailHead; s2TrailHead = (s2TrailHead + 1) % S2_TRAIL_N;
-        s2TrailPos[i * 3] = p.x; s2TrailPos[i * 3 + 1] = p.y; s2TrailPos[i * 3 + 2] = p.z;
+        // (round2) soft-dust scatter: each mote is born offset
+        // from the path by a small random vector (gaussian-ish,
+        // σ≈0.15 m horizontal / 0.10 m vertical, max 0.45 m)
+        // — the ribbon's edge dissolves instead of ruling a line
+        var sx = ((Math.random() + Math.random() + Math.random()) / 1.5 - 1) * 0.45;
+        var sy = ((Math.random() + Math.random() + Math.random()) / 1.5 - 1) * 0.30;
+        var sz = ((Math.random() + Math.random() + Math.random()) / 1.5 - 1) * 0.45;
+        s2TrailPos[i * 3] = p.x + sx; s2TrailPos[i * 3 + 1] = p.y + sy; s2TrailPos[i * 3 + 2] = p.z + sz;
+        s2TrailSize[i] = 1.0 + Math.random() * 0.6;   // (star addendum) per-mote size jitter 1.0–1.6
+        s2TrailRot[i] = Math.random() * Math.PI * 0.5;   // 4-fold star: a quarter turn covers every distinct tilt
+        s2TrailPts.geometry.attributes.aSize.needsUpdate = true;
+        s2TrailPts.geometry.attributes.aRot.needsUpdate = true;
         s2TrailBirth[i] = now;
         s2TrailTree[i] = tree ? 1 : 0;
         if (tree) {
@@ -6101,7 +6170,7 @@
         for (var i = 0; i < S2_TRAIL_N; i++) {
           if (s2TrailBirth[i] < 0 || !s2TrailTree[i]) continue;
           var frac = Math.max(0, Math.min(1, (s2TrailBirth[i] - t0) / span));
-          s2TrailFade[i] = now + 1.0 + frac * 1.0;   // a breath of stillness, dissolving top-first
+          s2TrailFade[i] = now + 1.0 + frac * 1.0;   // a breath of stillness, dissolving bottom-first (round2: the drawing now climbs, so the first-born points are the tree's base)
           s2TrailEnd[i] = s2TrailFade[i] + 6.0;     // gone by ~8 s after the drawing completes
         }
       }
@@ -6115,12 +6184,16 @@
           else if (now >= s2TrailEnd[i]) { s2TrailBirth[i] = -1; s2TrailCol[i * 3] = s2TrailCol[i * 3 + 1] = s2TrailCol[i * 3 + 2] = 0; continue; }
           else b = 1 - (now - s2TrailFade[i]) / (s2TrailEnd[i] - s2TrailFade[i]);
           alive++;
-          var tw = 0.88 + 0.12 * Math.sin(now * 6 + i * 1.93);
-          s2TrailCol[i * 3] = 1.0 * b * tw; s2TrailCol[i * 3 + 1] = 0.84 * b * tw; s2TrailCol[i * 3 + 2] = 0.48 * b * tw;
+          var tw = 0.90 + 0.10 * Math.sin(now * 6 + i * 1.93);
+          // (round2) warm gold-WHITE and dimmer per mote (×0.55):
+          // soft dust, not lamp beads — brightness comes from
+          // the additive overlap along the ribbon
+          s2TrailCol[i * 3] = 1.0 * b * tw * 0.55; s2TrailCol[i * 3 + 1] = 0.88 * b * tw * 0.55; s2TrailCol[i * 3 + 2] = 0.62 * b * tw * 0.55;
         }
         S2.trailAlive = alive;
         s2TrailPts.visible = alive > 0;
         if (alive > 0) {
+          if (s2TrailMat) s2TrailMat.uniforms.uScale.value = renderer.domElement.height * 0.5;
           s2TrailPts.geometry.attributes.color.needsUpdate = true;
           s2TrailPts.geometry.attributes.position.needsUpdate = true;
         }
@@ -6152,6 +6225,48 @@
           var actions = {};
           gltf.animations.forEach(function (clip) { actions[clip.name] = mixer.clipAction(clip); });
           S2.santa = { root: nz.root, mixer: mixer, actions: actions, bones: bones };
+          /* (round2) the seated LOCK pose, captured NOW while
+             every bone still sits at its bind quaternion (the
+             mixer has never updated): locked = bind x the
+             s2SeatedPose offset for that bone. From the moment
+             he is seated until he dismounts, a post-tick pass
+             forces head/neck/arms/hands onto these quaternions
+             — no clip and no frozen mid-stride frame can turn
+             his head or wave his arms again (Miller round 2:
+             上车后又转头和摇手）. Hands/neck take no offset —
+             locked to bind, exactly what the seated pose
+             already produced for them. */
+          S2.santa.lock = {};
+          (function () {
+            var offs = { Head: [-0.06, 0, 0], LeftArm: [-0.85, 0, 0.15], RightArm: [-0.85, 0, -0.15], LeftForeArm: [-0.35, 0, 0], RightForeArm: [-0.35, 0, 0] };
+            ['Head', 'Neck', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand'].forEach(function (nm) {
+              var b = bones[nm]; if (!b) return;
+              var o = offs[nm] || [0, 0, 0];
+              var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o[0], o[1], o[2]));
+              S2.santa.lock[nm] = b.quaternion.clone().multiply(q);
+            });
+          })();
+          /* (round3) the DELIVERY lock pose, same capture
+             trick: a simple, still offering stance — head and
+             neck dead ahead (no offset), a slight held bow in
+             the spine, the right arm raised ONCE into the
+             offering position and held, the left arm resting.
+             During 'deliver' a post-tick pass forces these
+             bones onto these quaternions, so the delivery is
+             a held pose, not an animated envelope: round 2
+             only zeroed the head channel while the root kept
+             turning under him and the spine/arm envelope kept
+             breathing — the phone read it as 摇头晃脑. */
+          S2.santa.deliverLock = {};
+          (function () {
+            var offs = { Spine: [0.10, 0, 0], Spine01: [0.05, 0, 0], RightArm: [-1.5, 0, -0.15], RightForeArm: [-0.25, 0, 0], LeftArm: [-0.12, 0, 0.06], LeftForeArm: [-0.18, 0, 0] };
+            ['Head', 'Neck', 'Spine', 'Spine01', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand'].forEach(function (nm) {
+              var b = bones[nm]; if (!b) return;
+              var o = offs[nm] || [0, 0, 0];
+              var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o[0], o[1], o[2]));
+              S2.santa.deliverLock[nm] = b.quaternion.clone().multiply(q);
+            });
+          })();
           /* the gift sack rides along (built in-register, as P1) */
           if (bones.Spine01) {
             var sack = new THREE.Group();
@@ -6228,7 +6343,7 @@
                        localGlow(S2.deer[1], 0, 1.55, 0.45, 1.5, 1.25, 0.92, 0.45, 0.15)];
         scene.add(team);
         S2.team = team;
-        S2.teamBlob = contactShadow(S2_PARK.x, S2_PARK.z, 6.6, 2.6, 0.32);
+        S2.teamBlob = contactShadow(S2_PARK.x, S2_PARK.z, 5.6, 7.0, 0.32);   // (round3) the rotated footprint's bounding ellipse at the new yaw (was 6.6 x 2.6 axis-aligned for the old east-facing spot)
         // the parking imprint: a faint gold ring that stays when
         // the team is away — and is itself the way back (tappable)
         var ringGeo = new THREE.RingGeometry(1.95, 2.35, 40).rotateX(-Math.PI / 2);
@@ -6236,6 +6351,83 @@
         S2.markRing.position.set(S2_PARK.x, 0.03, S2_PARK.z);
         scene.add(S2.markRing);
         S2.markGlow = glowSpr(S2_PARK.x, 0.5, S2_PARK.z, 4.6, 1.25, 0.9, 0.45, 0);
+        /* (round3) the parking spot's own firefly ring —
+           Miller: like the fireworks station's ring, so the
+           parked team reads as an interactive spot. Same
+           shader family as the fwlamp ring (warm gold
+           (1.0, 0.78, 0.38), 0.22 rad/s drift, seed bob and
+           twinkle, same point-size law), stretched to an
+           ellipse that hugs the team (longitudinal 3.9 x
+           lateral 1.85 — the whole team stands inside it;
+           at the new spot its nearest approach to the plaza
+           path edge is over 5 m, so it never reads as path
+           furniture). 64 motes, one draw call, no real
+           light. On whenever the team is on the ground
+           here; off while it flies (the flat mark ring
+           takes over then). */
+        (function buildSpotRing() {
+          var N = 64;
+          var pos = new Float32Array(N * 3);
+          var seed = new Float32Array(N);
+          for (var i = 0; i < N; i++) seed[i] = Math.random();
+          var geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+          geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+          var mat = new THREE.ShaderMaterial({
+            uniforms: { uTime: { value: 0 }, uPR: { value: DPR } },
+            vertexShader: [
+              'attribute float aSeed;',
+              'uniform float uTime;',
+              'uniform float uPR;',
+              'varying float vA;',
+              'void main(){',
+              '  float ang = aSeed * 6.28318 + uTime * 0.22;',
+              '  float rr = 1.0 + 0.03 * sin(uTime * 0.5 + aSeed * 40.0);',
+              '  vec3 p = vec3(cos(ang) * 1.85 * rr, 0.10 + 0.05 * sin(uTime * 0.9 + aSeed * 61.0), sin(ang) * 3.9 * rr);',
+              '  float tw = 0.88 + 0.30 * sin(uTime * (4.0 + aSeed * 7.0) + aSeed * 43.7);',
+              '  vA = tw;',
+              '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+              '  gl_PointSize = 0.44 * tw * uPR * (150.0 / max(1.0, -mv.z));',
+              '  gl_Position = projectionMatrix * mv;',
+              '}'
+            ].join('\n'),
+            fragmentShader: [
+              'varying float vA;',
+              'void main(){',
+              '  vec2 uv = gl_PointCoord - 0.5;',
+              '  float d = length(uv);',
+              '  float core = smoothstep(0.2, 0.03, d);',
+              '  float halo = pow(smoothstep(0.5, 0.0, d), 2.6);',
+              '  float a = clamp(core + halo * 0.55, 0.0, 1.0);',
+              '  gl_FragColor = vec4(vec3(1.0, 0.78, 0.38) * (1.2 + 3.0 * core) * vA, a * 0.95 * vA);',
+              '}'
+            ].join('\n'),
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true
+          });
+          animatedMats.push(mat);
+          var pts = new THREE.Points(geo, mat);
+          pts.position.set(S2_PARK.x, 0, S2_PARK.z);
+          pts.rotation.y = S2_PARK.yaw;
+          pts.frustumCulled = false;
+          pts.renderOrder = 6;
+          scene.add(pts);
+          S2.spotRing = pts;
+        })();
+        /* (round3) the lead deer's nose glow — dark until the
+           deer egg flashes it (item 7). A team-child sprite at
+           the lead deer's nose (team-local (0, 1.25, 4.17):
+           the lead deer stands at z 3.62, its nose ~0.55
+           ahead and 1.25 up); opacity is driven by the egg
+           envelope only, so in flight it simply stays dark. */
+        S2.noseGlow = (function () {
+          var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xff3524, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+          s.position.set(0, 1.25, 4.17);
+          s.scale.setScalar(0.55);
+          team.add(s);
+          return s;
+        })();
         var proxy = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 1.6, 10), new THREE.MeshBasicMaterial({ visible: false }));
         proxy.position.set(S2_PARK.x, -5, S2_PARK.z);
         scene.add(proxy);
@@ -6286,25 +6478,40 @@
          fence (Miller's phone: the old straight Bezier walked
          him through it). The fence is a ring at r 4.05 around
          the tree with one gap — angles (3.53, 5.16) rad on the
-         north side, facing the parked team. Every recall routes
-         through that gap:
-           · already inside the ring  -> straight to the inner
-             approach point (a chord of a circle stays inside);
-           · in the mouth sector proper (a0 in (4.50, 5.10),
-             the team's front yard) -> dip outside to PRE, then
-             in through the gap's east edge at MOUTH;
-           · just west of the gap outside -> in through the
-             gap centre (GATE_OUT -> GATE_IN);
-           · anywhere else -> an exterior skirt at r 5.15
-             (clear of the fence at 4.05 and of the benches'
-             inner edge at ~5.42), walked the SHORT way round
-             (either direction) to the gate angle, then in
-             through the gap centre.
-         The path is a polyline (CurvePath of straight legs), so
-         what is audited is exactly what he walks. */
+         north side. Every recall exits or skirts OUTSIDE the
+         ring (the destination is outside now — see the round3
+         routing note inside the builder): through the gap if
+         he starts inside, otherwise along the r 5.15 skirt,
+         then east across open ground to the parked team. */
+      /* (round3) the way back NEVER crosses the picket fence
+         — and the destination moved: the board point is no
+         longer in the fence's north mouth but far outside at
+         the new parking spot (SE ring-road corner). Routing:
+           · inside the fence line -> out through the gap
+             centre (GATE_IN -> GATE_OUT), then as outside;
+           · outside -> an exterior skirt at r 5.15 (clear of
+             the fence at 4.05 and of the benches' inner edge
+             at ~5.35), walked the SHORT way round to angle
+             0.95, then a straight run south-east to the final
+             approach point APP2 (13.4, 12.9), and in to the
+             board point (the last leg clears the lamp by
+             3.0 m and the pine by 3.7 m);
+           · far-outside starts whose straight leg to APP2
+             never dips inside r 4.6 skip the skirt entirely.
+         The path is a polyline (CurvePath of straight legs),
+         so what is audited is exactly what he walks. */
       function s2BuildRecallPath(from, bp) {
-        var GATE_OUT = [-1.86, -4.97], GATE_IN = [-1.42, -3.79], APPR = [0.10, -2.55];
-        var PRE = [1.90, -4.35], MOUTH = [1.30, -2.95], GATE_A = 4.35;
+        var GATE_OUT = [-1.86, -4.97], GATE_IN = [-1.42, -3.79];
+        var SKIRT_R = 5.15, SKIRT_END_A = 0.95, APP2 = [13.4, 12.9];   // APP2: the final approach point SE of the board point — the last leg in clears the lamp (12.6, 7.6) by 3.0 m and the pine (11.2, 9.0) by 3.7 m
+        /* (round3) obstacle discs for the straight-run test
+           below: lamp poles, the pine, the mailbox, the
+           snowman, and the benches (centre + half-length,
+           deliberately conservative). The first steps out of
+           `from` are exempt — a delivery stop itself may
+           neighbour a lamp. The skirt legs need no test: the
+           5.15 ring passes the benches with 0.30 m of edge
+           clearance by construction. */
+        var OBS = [[8.39, -3.16, 0.55], [9.2, -2.6, 0.55], [8.40, 3.07, 0.55], [3.16, 8.39, 0.55], [-3.07, 8.40, 0.55], [-8.39, 3.16, 0.55], [-8.40, -3.07, 0.55], [-3.16, -8.39, 0.55], [3.07, -8.40, 0.55], [12.6, 7.6, 0.55], [-6.2, 2.2, 0.55], [-13.8, -9.4, 0.55], [15.5, -11.5, 0.55], [11.2, 9.0, 0.6], [4.6, 8.9, 0.65], [-7.5, 5.5, 0.7], [4.17, -3.88, 0.95, 0.80], [5.13, 2.48, 0.95, 0.80], [-0.45, 5.68, 0.95, 0.80]];   // 4th field (benches only): the tighter disc used for arc tests — an arc's bench clearance is purely radial, so half-length does not apply
         var pts = [[from.x, from.z]];
         var r0 = Math.hypot(from.x, from.z);
         var a0 = Math.atan2(from.z, from.x); if (a0 < 0) a0 += Math.PI * 2;
@@ -6312,10 +6519,8 @@
         // (r 4.05): its line sits at 4.05/cos(delta) along a ray,
         // so a start can be INSIDE a panel's line while its r is
         // still >= 3.95 — route waypoint (2.2,-3.4) sits in panel
-        // k=9's notch exactly like that, and any outward first
-        // step from there crosses the board. Inside-the-line
-        // starts are already inside the fence for routing
-        // purposes: straight to the inner approach point.
+        // k=9's notch exactly like that. Inside-the-line starts
+        // are already inside the fence for routing purposes.
         var insideLine = false, camA2 = Math.atan2(Math.cos(0.55), Math.sin(0.55));
         for (var pk = 0; pk < 11; pk++) {
           var pa = 0.35 + pk * Math.PI * 2 / 11;
@@ -6324,46 +6529,103 @@
           var pd = ((a0 - pa + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
           if (Math.abs(pd) < 0.311 && r0 < 4.05 / Math.cos(pd)) { insideLine = true; break; }
         }
-        if (r0 < 3.95 || insideLine) {
-          pts.push(APPR);
-        } else if (a0 > 4.50 && a0 < 5.10) {
-          // funnel through the mouth — only trusted up to 5.10:
-          // the sector audit caught a start at a0 = 5.29 (route
-          // waypoint (2.2,-3.4), hugging the ring just past the
-          // opening's east edge) crossing fence segment k=9's west
-          // tip on this branch's first leg. Beyond 5.10 the mouth
-          // corridor no longer exists; the skirt below takes those
-          // starts DOWN (decreasing angle, the short way) instead.
-          pts.push(PRE); pts.push(MOUTH);
-        } else if (a0 > GATE_A && a0 <= 4.50) {
-          pts.push(GATE_OUT); pts.push(GATE_IN); pts.push(APPR);
-        } else {
-          // outside skirt at r 5.15 (fence ends at r ~4.25, bench
-          // inner edge ~5.42): walk the ring the SHORT way round
-          // to the gate angle, either direction, <=0.5 rad steps.
-          // First step radially OUT to the skirt circle when he
-          // starts inside it — the audit's tightest passes (7-13
-          // cm) were all first legs cutting past a fence tip.
-          if (r0 < 5.4) pts.push([Math.cos(a0) * 5.15, Math.sin(a0) * 5.15]);
-          var dUp = ((GATE_A - a0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-          var dDn = ((a0 - GATE_A) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        function skirtFrom(aFrom, R) {
+          R = R || SKIRT_R;
+          var dUp = ((SKIRT_END_A - aFrom) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          var dDn = ((aFrom - SKIRT_END_A) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
           if (dDn < dUp) {
             var nD = Math.max(1, Math.ceil(dDn / 0.5));
             for (var j2 = 1; j2 <= nD; j2++) {
-              var aD = a0 - dDn * (j2 / nD);
-              pts.push([Math.cos(aD) * 5.15, Math.sin(aD) * 5.15]);
+              var aD = aFrom - dDn * (j2 / nD);
+              pts.push([Math.cos(aD) * R, Math.sin(aD) * R]);
             }
           } else {
-            var aEnd = a0 + dUp;
             var nU = Math.max(1, Math.ceil(dUp / 0.5));
             for (var i2 = 1; i2 <= nU; i2++) {
-              var aU = a0 + (aEnd - a0) * (i2 / nU);
-              pts.push([Math.cos(aU) * 5.15, Math.sin(aU) * 5.15]);
+              var aU = aFrom + dUp * (i2 / nU);
+              pts.push([Math.cos(aU) * R, Math.sin(aU) * R]);
             }
           }
-          pts.push(GATE_OUT); pts.push(GATE_IN); pts.push(APPR);
         }
-        pts.push([bp.x, bp.z]);
+        /* (round3) straight-leg clearance against the OBS
+           discs, sampled every ~0.4 m (the fence-only test
+           this replaces sampled 16 points over the whole leg
+           — a lamp pole at 0.27 m sat between two samples) */
+        function lineClear(ax, az, bx, bz) {
+          var n = Math.max(16, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4));
+          for (var li = 1; li < n; li++) {
+            var lx = ax + (bx - ax) * li / n, lz = az + (bz - az) * li / n;
+            if (Math.hypot(lx - ax, lz - az) < 0.6) continue;
+            for (var oi = 0; oi < OBS.length; oi++) { if (Math.hypot(lx - OBS[oi][0], lz - OBS[oi][1]) < OBS[oi][2]) return false; }
+          }
+          return true;
+        }
+        /* (round3) the same test walked along an arc (the
+           short way from aFrom to SKIRT_END_A at radius R) —
+           needed because the west lamp (-6.2, 2.2) stands at
+           r 6.58, exactly ON the first-choice arc radius */
+        function arcClear(aFrom, R) {
+          var dU = ((SKIRT_END_A - aFrom) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          var dD = ((aFrom - SKIRT_END_A) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          var dir = dD < dU ? -1 : 1, span = Math.min(dU, dD);
+          var n = Math.max(2, Math.ceil(span / 0.25));
+          for (var ai = 0; ai <= n; ai++) {
+            var aa = aFrom + dir * span * (ai / n);
+            var ax2 = Math.cos(aa) * R, az2 = Math.sin(aa) * R;
+            for (var oi = 0; oi < OBS.length; oi++) { var rr = OBS[oi][3] != null ? OBS[oi][3] : OBS[oi][2]; if (Math.hypot(ax2 - OBS[oi][0], az2 - OBS[oi][1]) < rr) return false; }
+          }
+          return true;
+        }
+        if (r0 < 3.95 || insideLine) {
+          pts.push(GATE_IN); pts.push(GATE_OUT);
+          skirtFrom(4.35);
+        } else if (a0 > 4.50 && a0 < 5.10 && r0 < 5.6) {
+          // the mouth sector: at the gap's east lip, already
+          // outside — skirt from here (first step out to the
+          // skirt circle if he starts inside it)
+          if (r0 < 5.4) pts.push([Math.cos(a0) * SKIRT_R, Math.sin(a0) * SKIRT_R]);
+          skirtFrom(a0);
+        } else {
+          var clear = false;
+          if (r0 >= 5.6) {
+            clear = true;
+            for (var ci = 1; ci < 16; ci++) {
+              var cx = from.x + (APP2[0] - from.x) * ci / 16, cz = from.z + (APP2[1] - from.z) * ci / 16;
+              if (Math.hypot(cx, cz) < 4.6) { clear = false; break; }
+            }
+            if (clear) clear = lineClear(from.x, from.z, APP2[0], APP2[1]);
+          }
+          if (!clear) {
+            if (r0 > 8) {
+              /* (round3) far-out start: step in to an outer
+                 arc (first choice r 6.6 — clears the benches
+                 radially by 0.9 m; if the arc or the step-in
+                 leg is blocked, r 7.4, and the step-in angle
+                 may swing ±0.55 rad — the west lamp stands at
+                 r 6.58 on the 6.6 arc, the pine exactly on
+                 the SE radial), arc the short way to the end
+                 angle, then the usual run in. */
+              var placed = false;
+              var radii = [6.6, 7.4], tries = [0, 0.55, -0.55];
+              for (var ri = 0; ri < radii.length && !placed; ri++) {
+                for (var ti = 0; ti < tries.length && !placed; ti++) {
+                  var ca = a0 + tries[ti];
+                  var cp = [Math.cos(ca) * radii[ri], Math.sin(ca) * radii[ri]];
+                  if (lineClear(from.x, from.z, cp[0], cp[1]) && arcClear(ca, radii[ri])) {
+                    pts.push(cp);
+                    skirtFrom(ca, radii[ri]);
+                    placed = true;
+                  }
+                }
+              }
+              if (!placed) { pts.push([Math.cos(a0) * SKIRT_R, Math.sin(a0) * SKIRT_R]); skirtFrom(a0); }
+            } else {
+              if (r0 < 5.4) pts.push([Math.cos(a0) * SKIRT_R, Math.sin(a0) * SKIRT_R]);
+              skirtFrom(a0);
+            }
+          }
+        }
+        pts.push(APP2); pts.push([bp.x, bp.z]);
         var path = new THREE.CurvePath();
         for (var j = 0; j + 1 < pts.length; j++) {
           if (Math.hypot(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]) < 1e-6) continue;   // no zero-length legs
@@ -6377,6 +6639,13 @@
       /* ---- taps (called from tickInteractives) ---- */
       function santa2TapDeer() {
         if (!S2.loaded) return;
+        // (round3) the deer egg (item 7): EVERY deer tap also
+        // gets the deer's own answer (head up + bell shake,
+        // nose flash, hoof stamps — ticked in tickSanta2).
+        // It changes nothing about the recall below; when
+        // Santa cannot come (away at the moon) the tap never
+        // reaches here anyway — the mark is the way home.
+        if (S2.team && S2.team.visible && (S2.state === 'route' || S2.state === 'deliver' || S2.state === 'standby' || S2.state === 'board' || S2.state === 'recall')) S2.deerEggT0 = perfNow;
         if (S2.state === 'route' || S2.state === 'deliver') {
           S2.glowPulse = perfNow;
           var bp = S2.team.localToWorld(S2_BOARD.clone());
@@ -6404,10 +6673,10 @@
       function santa2OnMoonTap(now) {
         if (!S2.loaded) return false;
         if (S2.state === 'away') { s2BeginReturn(true, true); return true; }
-        if (S2.state === 'moonfade') { S2.recallQueued = true; return true; }
+        if (S2.state === 'fly') { S2.recallQueued = true; return true; }   // (round3) moonfade is gone — a tap while he is still flying home-bound queues the recall for the moment he arrives
         return false;
       }
-      function santa2Away() { return S2.state === 'away' || S2.state === 'moonfade'; }
+      function santa2Away() { return S2.state === 'away'; }
       function s2BeginCharge() {
         starFlare = Math.max(starFlare, 0.55);
         if (!dragging) flyTo({ theta: view.theta, phi: 1.13, radius: Math.max(view.radius, 16.5), target: new THREE.Vector3(0, 5.0, 0) }, 2.4, 'user');
@@ -6416,7 +6685,16 @@
       function s2BeginReturn(viaMoon, kickCam) {
         if (S2.state !== 'away') return;
         S2.returnKick = !!kickCam;
-        if (viaMoon) { s2SetState('returnMoon'); }
+        if (viaMoon) {
+          // (round3) reappear AT the moon: the team is placed
+          // on the return path's first point (the disc's
+          // front) and shown — a speck again, as it vanished —
+          // for the returnMoon held breath
+          var rp0 = s2BuildReturnPath();
+          S2.team.position.copy(rp0.getPointAt(0));
+          S2.team.visible = true;
+          s2SetState('returnMoon');
+        }
         else { s2StartReturnFlight(); }
       }
       function s2StartReturnFlight() {
@@ -6441,31 +6719,40 @@
         return out;
       }
       function s2BuildFlightPath() {
-        /* (santaflight) rebuilt to Miller's spec: climb east of
-           the tree, then a conical helix around it — in at the
-           top (r 2, h 16), spiralling down and outward to r 9.5
-           at h 6 over 2.25 turns — so the light-trail pouring
-           from under the sleigh draws a Christmas tree bigger
-           than the plaza tree itself; then away north-west to
-           the moon (the silhouette crossfade takes over there).
-           The helix start angle (1.83 rad, angle increasing) is
-           chosen so the helix's entry tangent runs −x, matching
-           the climb's arrival heading — no kink at the join. */
+        /* (round2) rebuilt AGAIN to Miller's correction: the
+           drawing was upside-down. Now the team enters the
+           helix at its BASE (r 9.5, h 6) and spirals UP, the
+           circles shrinking as they rise (r -> 1.75, h ->
+           16.5) over 2.25 turns — a Christmas tree drawn from
+           its wide bottom to its tip — then breaks away from
+           the tip north-west. (round3) the climb now starts
+           from the NEW parking spot at the SE corner: out
+           along the team's facing (north-east), a climbing
+           sweep up the east side and across the north, then
+           south-west to fall into the helix base with its
+           tangent. And the moon leg
+           no longer stops at (-46, 19.9, -50): it flies all
+           the way to the moon disc (front point 1.6 m town-
+           side of moonPos) — see the fly-end note in
+           tickSanta2 for why there is no crossfade any more. */
         var pts = [new THREE.Vector3(S2_PARK.x, 0, S2_PARK.z),
-          new THREE.Vector3(3.2, 0.05, -4.85), new THREE.Vector3(6.2, 1.5, -3.0),
-          new THREE.Vector3(8.0, 5.5, 0.5), new THREE.Vector3(6.8, 11.0, 2.6),
-          new THREE.Vector3(3.4, 15.0, 2.4)];
-        var A0 = 1.83, TURNS = 2.25, NSTEPS = 45, helixEndIdx = -1;
+          new THREE.Vector3(15.6, 0.9, 6.6), new THREE.Vector3(15.8, 2.2, 1.6),
+          new THREE.Vector3(12.6, 3.6, -1.4), new THREE.Vector3(9.0, 5.0, 3.4)];
+        var helixBaseIdx = pts.length;
+        var A0 = 0.90, TURNS = 2.25, NSTEPS = 45, helixEndIdx = -1;
         for (var hi = 0; hi <= NSTEPS; hi++) {
           var ht = hi / NSTEPS;
           var ha = A0 + Math.PI * 2 * TURNS * ht;
-          var hr = 2 + 7.5 * ht, hy = 16 - 10 * ht;
+          var hr = 9.5 - 7.75 * ht, hy = 6 + 10.5 * ht;
           pts.push(new THREE.Vector3(Math.cos(ha) * hr, hy, Math.sin(ha) * hr));
           if (hi === NSTEPS) helixEndIdx = pts.length - 1;
         }
-        pts.push(new THREE.Vector3(-10.5, 8.0, -12), new THREE.Vector3(-13, 11.5, -21),
-          new THREE.Vector3(-20, 16.5, -28), new THREE.Vector3(-33, 18.5, -39),
-          new THREE.Vector3(-46, 19.9, -50));
+        var moonDir = moonPos.clone().normalize();
+        var moonFront = moonPos.clone().add(moonDir.clone().multiplyScalar(-1.6));
+        pts.push(new THREE.Vector3(-6, 17.5, -8), new THREE.Vector3(-14, 18.5, -18),
+          new THREE.Vector3(-24, 19.5, -30), new THREE.Vector3(-36, 20, -41),
+          new THREE.Vector3(-46, 19.9, -50), new THREE.Vector3(-54, 20, -54.5),
+          moonFront);
         var curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
         // where the drawing starts and ends, as path parameters
         // — located by sampling, not assumed
@@ -6478,18 +6765,27 @@
           }
           return bu2;
         }
-        S2.spiralStartU = uNearPt(pts[6]);            // first helix point (top of the tree)
-        S2.spiralEndU = uNearPt(pts[helixEndIdx]);    // last helix point (bottom of the tree)
+        S2.spiralStartU = uNearPt(pts[helixBaseIdx]);   // first helix point (base of the tree)
+        S2.spiralEndU = uNearPt(pts[helixEndIdx]);    // last helix point (tip of the tree)
         return curve;
       }
       function s2BuildReturnPath() {
-        var pts = [new THREE.Vector3(-40, 19.5, -40), new THREE.Vector3(-26, 16.5, -27),
+        /* (round3) the return now starts where the outbound
+           ended — at the moon disc's front point, where the
+           team reappears as the same speck it vanished as —
+           and its tail is re-aimed at the NEW parking spot:
+           a descent east of the plaza, levelling onto the
+           parked yaw (nose north-east) on a south-west
+           approach over the ring road's SE corner. */
+        var moonDir = moonPos.clone().normalize();
+        var moonFront = moonPos.clone().add(moonDir.clone().multiplyScalar(-1.6));
+        var pts = [moonFront, new THREE.Vector3(-54, 19.5, -52),
+          new THREE.Vector3(-40, 19.5, -40), new THREE.Vector3(-26, 16.5, -27),
           new THREE.Vector3(-14, 13, -15), new THREE.Vector3(-8.5, 11.5, -6.5),
           new THREE.Vector3(-3, 11.2, -10.6), new THREE.Vector3(3.5, 11, -10.8),
-          new THREE.Vector3(9.6, 10.2, -5.5), new THREE.Vector3(10.2, 6.5, 0.5),
-          new THREE.Vector3(8.2, 3.2, 3.2), new THREE.Vector3(4.2, 1.6, 2.6),
-          new THREE.Vector3(0.5, 0.9, 1.8), new THREE.Vector3(-3.1, 0.4, -1.6),
-          new THREE.Vector3(-3.2, 0.15, -4.4), new THREE.Vector3(S2_PARK.x, 0, S2_PARK.z)];
+          new THREE.Vector3(9.6, 10.2, -5.5), new THREE.Vector3(13.0, 6.8, 3.4),
+          new THREE.Vector3(11.8, 3.0, 12.6), new THREE.Vector3(12.2, 1.4, 11.6),
+          new THREE.Vector3(S2_PARK.x, 0, S2_PARK.z)];
         return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
       }
       /* ---- the parcel flight + landing (ground states) ---- */
@@ -6556,15 +6852,18 @@
         var cy = Math.max(-S2_HEAD_YAW, Math.min(S2_HEAD_YAW, y || 0));
         vOff(S2.santa.bones.Head, cx, cy, 0);
       }
-      /* ---- seated pose (post-mixer offsets, P1 pattern) ---- */
-      function s2SeatedPose() {
-        var B = S2.santa.bones;
-        vOff(B.Spine, 0.16, 0, 0);
-        vOff(B.LeftArm, -0.85, 0, 0.15);
-        vOff(B.RightArm, -0.85, 0, -0.15);
-        vOff(B.LeftForeArm, -0.35, 0, 0);
-        vOff(B.RightForeArm, -0.35, 0, 0);
-        s2HeadOff(-0.06, 0);
+      /* ---- seated pose (post-mixer offsets, P1 pattern).
+         (round2) optional scale: during the boarding/dismount
+         crossfades the offsets grow/shrink WITH the blend so
+         the pose itself crossfades — no first-frame snap. ---- */
+      function s2SeatedPose(sc) {
+        var k = sc == null ? 1 : sc, B = S2.santa.bones;
+        vOff(B.Spine, 0.16 * k, 0, 0);
+        vOff(B.LeftArm, -0.85 * k, 0, 0.15 * k);
+        vOff(B.RightArm, -0.85 * k, 0, -0.15 * k);
+        vOff(B.LeftForeArm, -0.35 * k, 0, 0);
+        vOff(B.RightForeArm, -0.35 * k, 0, 0);
+        s2HeadOff(-0.06 * k, 0);
       }
       function s2SetDeerClip(name, fade) {
         if (!S2.deerClipName) S2.deerClipName = {};
@@ -6626,7 +6925,7 @@
         }
         // parked glow breathing + tap pulse
         var pulse = Math.max(0, 1 - (now - S.glowPulse) / 1.6);
-        var glowBase = (st === 'away' || st === 'moonfade' || st === 'returnMoon') ? 0 : (0.12 + 0.03 * Math.sin(now * 1.3) + pulse * 0.25 + (st === 'charge' ? 0.13 * Math.min(1, e / 2) : 0));
+        var glowBase = (st === 'away' || st === 'returnMoon') ? 0 : (0.12 + 0.03 * Math.sin(now * 1.3) + pulse * 0.25 + (st === 'charge' ? 0.13 * Math.min(1, e / 2) : 0));
         if (S.teamGlow) S.teamGlow.material.opacity = glowBase;
         if (S.deerGlow) S.deerGlow.forEach(function (gl) { gl.material.opacity = glowBase * 1.3; });
         if (S.teamBlob) S.teamBlob.visible = S.team.visible && S.team.position.y < 3;
@@ -6639,6 +6938,9 @@
           if (S.markGlow) S.markGlow.material.opacity = S.markRing.material.opacity * 0.5;
           if (S.markProxy) S.markProxy.position.y = awayF ? 0.8 : -5;
         }
+        // (round3) the firefly ring marks the PARKED team:
+        // on while the team stands here, off while it flies
+        if (S.spotRing) S.spotRing.visible = !(st === 'fly' || st === 'away' || st === 'returnMoon' || st === 'returnFly');
         // parcel in flight (any ground state)
         if (S.flyP) {
           var fp = S.flyP; fp.t += dt;
@@ -6670,6 +6972,16 @@
             var stop = S.stops[si];
             var du = (stop.u - S.u + 1) % 1;
             if (du > 0.5) du -= 1;   // just passed
+            // (round3) the pre-turn: while he is still walking
+            // the last ~1.8 m toward a stop that is about to
+            // fire, ease his yaw from the route tangent onto
+            // the recipient — ONE smooth turn, finished before
+            // he stops. During 'deliver' the root is never
+            // written again (item 9: no turning after arrival).
+            if (du > 0 && du < 0.045 && now > stop.cool) {
+              S.yaw = vDampYaw(S.yaw, Math.atan2(stop.face[0] - R.position.x, stop.face[1] - R.position.z), 2.5, dt);
+              R.rotation.y = S.yaw;
+            }
             if (du < 0 && du > -0.01 && now > stop.cool) {
               stop.cool = now + 26;
               S.deliverStop = stop;
@@ -6681,20 +6993,18 @@
           }
         } else if (st === 'deliver') {
           var dsp = S.deliverStop;
-          // (santafix) the turn toward the recipient is a slow
-          // settle now (k 6 -> 2.5): at k=6 the whole body — head
-          // rigid on top, walk frozen mid-stride — whipped ~130°
-          // in half a second, which is what read as the spinning
-          // head/neck on the phone.
-          S.yaw = vDampYaw(S.yaw, Math.atan2(dsp.face[0] - R.position.x, dsp.face[1] - R.position.z), 2.5, dt);
-          R.rotation.y = S.yaw;
-          var env = envSin(Math.min(1, e / 3.4), 1);
-          vOff(B.Spine, 0.22 * env, 0, 0);
-          vOff(B.RightArm, -1.85 * env, 0, -0.2 * env);
-          vOff(B.RightForeArm, -0.3 * env, 0, 0);
-          // (santafix) no head channel during delivery — the
-          // offering is spine lean + raised arm only, head stays
-          // at the clip's natural forward pose.
+          // (round3) NOTHING moves here any more. The turn
+          // toward the recipient now happens on the approach,
+          // while he is still walking (see the route branch's
+          // pre-turn); from the moment he stops, the root is
+          // never written again and the delivery lock (post-
+          // tick pass below) holds head/neck/spine/arms in
+          // one still offering pose for the whole delivery.
+          // Round 2's version damped the root yaw at k=2.5
+          // for the full 3.4 s (a slow whole-body swivel
+          // under a frozen stride) and breathed the spine /
+          // right arm through an envSin envelope — together
+          // exactly the 摇头晃脑 Miller filmed.
           if (!S.deliverFired && e >= 0.95) { S.deliverFired = true; s2LaunchParcel(dsp); }
           if (e >= 3.4) { S.deliverFired = false; dsp.cool = now + 26; s2WalkPause(false); s2SetState('route'); }
         } else if (st === 'recall') {
@@ -6711,23 +7021,42 @@
             s2SetState('board');
           }
         } else if (st === 'board') {
-          // (santaflight) boarding, simplified per Miller's phone
-          // verdict (the old version turned his head, swung his
-          // arms and bent his spine): a plain step-up arc from the
-          // ground point to the seat — no head/neck/arm/spine
-          // offsets at all in this state, the walk clip (still
-          // playing) supplies the legs, and it freezes on its
-          // current frame the moment he is seated.
-          var bk = Math.min(1, e / 1.2);
+          // (round2) boarding as ONE continuous motion (Miller:
+          // 上车不连贯 — the old version lerped a straight line
+          // with a hop bump, walk legs running at full speed
+          // under a zero-velocity ease, then froze the walk on
+          // whatever frame it happened to be on and snapped
+          // the seated offsets on in a single frame). Now:
+          // the root rides a short quadratic-bezier ARC (ground
+          // point -> raised mid -> seat) on a smoothstep, the
+          // walk keeps striding into the step, and over the
+          // last ~0.55 s the walk clip CROSSFADES OUT (weight
+          // 1->0, so the legs settle from mid-stride to the
+          // bind stance instead of freezing) while the seated
+          // offsets and the seat lock fade IN by the same
+          // weight. No frozen frame, no snap, no teleport.
+          var bk = Math.min(1, e / 1.7);
+          var bw = smootherstep(Math.max(0, Math.min(1, (e - 1.15) / 0.55)));   // crossfade weight
+          S.boardW = bw;
           var bFrom = S.team.localToWorld(S2_BOARD.clone());
           var bToW = S.team.localToWorld(S2_SEAT.clone());
-          R.position.lerpVectors(bFrom, bToW, smootherstep(bk));
-          R.position.y += Math.sin(bk * Math.PI) * 0.22;
+          var bMid = bFrom.clone().add(bToW).multiplyScalar(0.5); bMid.y += 0.55;
+          var bpk = smootherstep(bk), bq0 = bFrom.clone().lerp(bMid, bpk), bq1 = bMid.clone().lerp(bToW, bpk);
+          R.position.lerpVectors(bq0, bq1, bpk);
           S.yaw = vDampYaw(S.yaw, S2_PARK.yaw, 5, dt);
           R.rotation.y = S.yaw;
+          var bwk = S.santa.actions.walk;
+          if (bwk) bwk.setEffectiveWeight(1 - bw);
+          if (bw > 0) s2SeatedPose(bw);
+          // (round2) per-RENDERED-frame boarding log — the
+          // harness polls too slowly to prove continuity, so
+          // the page records its own frames for the audit
+          if (!S.boardLog || S.boardLog.done) S.boardLog = { frames: [], done: false };
+          S.boardLog.frames.push({ e: +e.toFixed(3), x: +R.position.x.toFixed(3), y: +R.position.y.toFixed(3), z: +R.position.z.toFixed(3), bw: +bw.toFixed(3), walkW: bwk ? +bwk.getEffectiveWeight().toFixed(3) : null });
+          if (bk >= 1) S.boardLog.done = true;
           if (bk >= 1) {
             S.team.attach(R);
-            if (S.santa.actions.walk) { S.santa.actions.walk.paused = true; S.santa.actions.walk.timeScale = 1; }
+            if (bwk) { bwk.setEffectiveWeight(0); bwk.timeScale = 1; }
             S.seated = true;
             S.standbySince = now;
             s2SetState('standby');
@@ -6741,8 +7070,19 @@
             scene.attach(R);
             S.dismountFrom = R.position.clone();
             S.seated = false;
-            s2WalkPause(false);
+            // (round2) the lock releases as a crossfade too:
+            // walk weight fades 0->1 over the first 0.5 s (clip
+            // time was never reset, so the stride resumes from
+            // the phase it silently kept — s2WalkPause's jump
+            // to the 25% frame is NOT used here) while the
+            // seated offsets + lock strength fade 1->0 below.
+            var dwk0 = S.santa.actions.walk;
+            if (dwk0) { dwk0.paused = false; dwk0.setEffectiveWeight(0); dwk0.play(); }
           }
+          var dwk = S.santa.actions.walk;
+          if (dwk) dwk.setEffectiveWeight(Math.min(1, e / 0.5));
+          var dlk = Math.max(0, 1 - e / 0.5);
+          if (dlk > 0) s2SeatedPose(dlk);
           var dk = Math.min(1, e / 1.3);
           var dTo = S.team.localToWorld(S2_BOARD.clone().add(new THREE.Vector3(0, 0, 0.6)));
           R.position.lerpVectors(S.dismountFrom, new THREE.Vector3(dTo.x, 0, dTo.z), smootherstep(dk));
@@ -6826,7 +7166,7 @@
           if (!S.trailLast) { S.trailLast = emitP.clone(); s2TrailEmit(emitP, now, inSpiral); }
           else {
             var segLen = emitP.distanceTo(S.trailLast);
-            var nEmit = Math.min(10, Math.floor(segLen / 0.13));
+            var nEmit = Math.min(10, Math.floor(segLen / 0.15));
             for (var ei = 1; ei <= nEmit; ei++) {
               _s2a.lerpVectors(S.trailLast, emitP, ei / nEmit);
               s2TrailEmit(_s2a, now, inSpiral);
@@ -6839,9 +7179,20 @@
           if (fu >= 1) {
             S.lastTanYaw = null; S.rollCur = 0;
             if (st === 'fly') {
-              s2Gold(fpos.x, fpos.y, fpos.z, 30, 2.2, 1.2, 0.9);   // the flash that swallows the team
+              /* (round3) NO flash, NO silhouette swap (Miller
+                 item 5): the path now ends AT the moon, so the
+                 team arrives as a speck on the disc — record
+                 its screen height for the audit, then simply
+                 unload. The disappearance happens at the
+                 moon, at speck size, never mid-sky. */
+              _s2v.copy(fpos); _s2v.y += 1.1; _s2v.project(camera);
+              var vTop = _s2v.y;
+              _s2v.copy(fpos); _s2v.y -= 1.1; _s2v.project(camera);
+              S2.vanishProbe = { frac: +(Math.abs(vTop - _s2v.y) / 2).toFixed(4), camDist: +camera.position.distanceTo(fpos).toFixed(1), state: st };
               S.team.visible = false;
-              s2SetState('moonfade');
+              S.awaySince = now;
+              s2SetState('away');
+              if (S.recallQueued) { S.recallQueued = false; s2BeginReturn(true, true); }
             } else {
               S.team.position.set(S2_PARK.x, 0, S2_PARK.z);
               S.settleFrom = S.team.quaternion.clone();
@@ -6857,33 +7208,123 @@
           var sk = smootherstep(Math.min(1, e / 1.4));
           S.team.quaternion.slerpQuaternions(S.settleFrom, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, S2_PARK.yaw, 0)), sk);
           if (e >= 1.4) s2SetState('dismount');
-        } else if (st === 'moonfade') {
-          var mf = e < 2.5 ? (e / 2.5) : (e < 6 ? 1 : Math.max(0, 1 - (e - 6) / 2.5));
-          s2SilOpacity(mf * 0.92);
-          if (e >= 8.5) {
-            s2SilOpacity(0);
-            S.awaySince = now;
-            s2SetState('away');
-            if (S.recallQueued) { S.recallQueued = false; s2BeginReturn(true, true); }
-          }
         } else if (st === 'away') {
           if (now - S.awaySince > 180) s2BeginReturn(false, false);   // idle three minutes: they come home on their own (no camera yank)
         } else if (st === 'returnMoon') {
-          var rm = e < 1.6 ? (e / 1.6) : 1;
-          s2SilOpacity(rm * 0.92);
-          if (e >= 2.2 && !S.returnTrailFired) {
-            S.returnTrailFired = true;
-            // a thread of light from the moon toward town
-            for (var ti = 0; ti <= 6; ti++) {
-              var tp = moonPos.clone().lerp(new THREE.Vector3(-6, 11, -6), ti / 6);
-              s2Gold(tp.x, tp.y, tp.z, 7, 0.9, 1.4, 0.8);
-            }
+          /* (round3) a held breath at the moon, nothing more:
+             the team is already visible again at the return
+             path's first point (set up in s2BeginReturn) — a
+             speck on the disc, exactly as it vanished. No
+             silhouette, no light thread. Then it flies home. */
+          if (e >= 1.2) s2StartReturnFlight();
+        }
+        /* (round3) the deer egg (item 7): a tapped deer
+           answers for itself — heads up with a little shake
+           (the harness bells ride the head bone, antlers
+           swaying with it), the lead nose flashing red, the
+           front hooves stamping twice. Pure post-mixer
+           offsets on the deer's own nodes over ~2.2 s; it
+           writes nothing the boarding flow reads. */
+        if (S.deerEggT0 != null && S.deerEggT0 > 0) {
+          var de2 = now - S.deerEggT0;
+          if (de2 > 2.2) { S.deerEggT0 = -100; if (S.noseGlow) S.noseGlow.material.opacity = 0; }
+          else {
+            var dEnv = Math.min(1, de2 / 0.3) * Math.min(1, Math.max(0, (2.2 - de2) / 0.5));
+            S.deerNodes.forEach(function (nd, di) {
+              if (!nd) return;
+              var ph2 = di * 1.3;
+              if (nd.Head) vOff(nd.Head, -0.38 * dEnv, Math.sin(de2 * 7 + ph2) * 0.05 * dEnv, Math.sin(de2 * 9 + ph2) * 0.07 * dEnv);
+              var stp = Math.sin(Math.PI * Math.min(1, Math.max(0, (de2 - 0.5) / 0.4))) + Math.sin(Math.PI * Math.min(1, Math.max(0, (de2 - 1.25) / 0.4)));
+              if (nd.Leg_FL) vOff(nd.Leg_FL, -0.38 * stp * dEnv, 0, 0);
+              if (nd.Shin_FL) vOff(nd.Shin_FL, 0.30 * stp * dEnv, 0, 0);
+            });
+            if (S.noseGlow) S.noseGlow.material.opacity = 0.85 * dEnv * (0.55 + 0.45 * Math.sin(de2 * 10));
           }
-          if (e >= 3.2) {
-            S.returnTrailFired = false;
-            s2SilOpacity(0);
-            s2StartReturnFlight();
+        }
+        /* (round2) THE SEAT LOCK — from boarding's crossfade
+           until dismount's release, head/neck/arms/hands are
+           forced onto the captured seated quaternions AFTER
+           everything else has written bones this frame (mixer,
+           offsets, all of it). Strength ramps with the board/
+           dismount crossfades (S.boardW / e), and is a flat 1
+           through standby, charge, fly, returnFly and settle:
+           in those states NO clip or offset can turn his head
+           or move his arms, whatever the underlying pose does.
+           The probe below samples the RESULT (post-lock):
+           face yaw/pitch against the root, and each arm bone's
+           angular distance from its locked quaternion. */
+        var seatLk = 0;
+        if (st === 'board') seatLk = S.boardW || 0;
+        else if (st === 'dismount') seatLk = Math.max(0, 1 - e / 0.5);
+        else if (S.seated) seatLk = 1;
+        S.seatLock = seatLk;
+        if (seatLk > 0 && S.santa.lock) {
+          for (var lnm in S.santa.lock) { var lb2 = B[lnm]; if (lb2) lb2.quaternion.slerp(S.santa.lock[lnm], seatLk); }
+        }
+        if ((S.seated || seatLk > 0) && B.Head && S.headProbe) {
+          if (!S.seatProbe) S.seatProbe = { maxYaw: 0, minPitch: 0, maxPitch: 0, maxArmDev: 0, frames: 0, lockMin: 1, yawGround: 0, yawFlight: 0, yawRamp: 0, exceed: 0, worst: null };
+          var spp = S.seatProbe;
+          R.getWorldQuaternion(_s2q1); B.Head.getWorldQuaternion(_s2q2);
+          _s2q1.invert(); _s2q2.premultiply(_s2q1);
+          _s2v.set(S.headProbe.axis[0], S.headProbe.axis[1], S.headProbe.axis[2]).applyQuaternion(_s2q2).normalize();
+          var sYaw = Math.atan2(_s2v.x, _s2v.z) * 57.2958;
+          var sPitch = Math.asin(Math.max(-1, Math.min(1, _s2v.y))) * 57.2958;
+          if (Math.abs(sYaw) > spp.maxYaw) spp.maxYaw = Math.abs(sYaw);
+          if (sPitch < spp.minPitch) spp.minPitch = sPitch;
+          if (sPitch > spp.maxPitch) spp.maxPitch = sPitch;
+          // (round2) per-phase buckets: the pass metrics are
+          // the FULLY-LOCKED phases (standby/charge on the
+          // ground; fly/returnFly/settle in the air). Board and
+          // dismount ramps — and the known one-frame matrix
+          // transient at the team.attach / scene.attach
+          // instants (cf. round 1's -172 deg single sample) —
+          // are recorded separately, never hidden, never
+          // counted into the pass buckets.
+          var bucket = null;
+          if (seatLk >= 0.99 && (st === 'standby' || st === 'charge')) bucket = 'yawGround';
+          else if (seatLk >= 0.99 && (st === 'fly' || st === 'returnFly' || st === 'settle')) bucket = 'yawFlight';
+          else bucket = 'yawRamp';
+          if (Math.abs(sYaw) > spp[bucket]) spp[bucket] = Math.abs(sYaw);
+          if (bucket !== 'yawRamp') {
+            if (seatLk < spp.lockMin) spp.lockMin = seatLk;
+            if (Math.abs(sYaw) > 5) { spp.exceed++; }
+            if (!spp.worst || Math.abs(sYaw) > Math.abs(spp.worst.yaw)) spp.worst = { yaw: +sYaw.toFixed(1), state: st };
           }
+          ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm'].forEach(function (anm) {
+            var ab = B[anm], al = S.santa.lock && S.santa.lock[anm];
+            if (ab && al) { var adev = ab.quaternion.angleTo(al) * 57.2958; if (adev > spp.maxArmDev) spp.maxArmDev = adev; }
+          });
+          spp.frames++;
+        }
+        /* (round3) THE DELIVERY LOCK + PROBE (item 9). For
+           the whole delivery the head/neck/spine/arms are
+           forced onto the captured still offering pose —
+           crossfaded in over the first 0.35 s (from the
+           paused walk frame) and back out over the last
+           0.4 s, so there is no snap at either end and no
+           motion at all in between. The probe records the
+           head's WORLD yaw/pitch every rendered frame (the
+           round-2 probe measured head-vs-root and so never
+           saw the root swivel or the spine envelope — the
+           two motions Miller actually filmed), plus the
+           spine's deviation from its locked quaternion and
+           the root yaw itself. */
+        var dLk = 0;
+        if (st === 'deliver' && S.santa.deliverLock) {
+          var dIn = smootherstep(Math.min(1, e / 0.35));
+          var dOut = Math.min(1, Math.max(0, (3.4 - e) / 0.4));
+          dLk = Math.min(dIn, dOut);
+          if (dLk > 0) { for (var dnm in S.santa.deliverLock) { var db2 = B[dnm]; if (db2) db2.quaternion.slerp(S.santa.deliverLock[dnm], dLk); } }
+        }
+        S.deliverLockW = dLk;
+        if (st === 'deliver' && B.Head && S.headProbe) {
+          if (!S.deliverProbe || !S.deliverProbe.active) S.deliverProbe = { active: true, frames: [] };
+          B.Head.getWorldQuaternion(_s2q2);
+          _s2v.set(S.headProbe.axis[0], S.headProbe.axis[1], S.headProbe.axis[2]).applyQuaternion(_s2q2).normalize();
+          var dSpine = (B.Spine && S.santa.deliverLock && S.santa.deliverLock.Spine) ? B.Spine.quaternion.angleTo(S.santa.deliverLock.Spine) * 57.2958 : null;
+          S.deliverProbe.frames.push({ e: +e.toFixed(3), yaw: +(Math.atan2(_s2v.x, _s2v.z) * 57.2958).toFixed(2), pitch: +(Math.asin(Math.max(-1, Math.min(1, _s2v.y))) * 57.2958).toFixed(2), spineDev: dSpine == null ? null : +dSpine.toFixed(3), lk: +dLk.toFixed(2), rootYaw: +(S.yaw * 57.2958).toFixed(2), x: +R.position.x.toFixed(2), z: +R.position.z.toFixed(2) });
+        } else if (S.deliverProbe && S.deliverProbe.active) {
+          S.deliverProbe.active = false;
         }
         SANTA2_POS = (R.parent === scene) ? R.position : S.team.position;
       }
