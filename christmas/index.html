@@ -1298,6 +1298,7 @@
         capT.rotation.y = Math.PI / 4;
         grp.add(capT);
         snowCap(grp, 0, 0.19, 0.20, 0.10, 0.03, 0.10);
+        if (SNOW_V4_ACTIVE) snowV4RegisterWarm(grp, 0, 0, 0.20, 0.55, 0.55);   // (snowV4) the lamp's own cap warms from its core
         parent.add(grp);
         localGlow(parent, x, y - 0.04, z + 0.24, 0.8, 1.25, 0.88, 0.45, 0.30);
         return grp;
@@ -1635,9 +1636,18 @@
       }
       var snowBatches = new Map();   // parent -> { cap: [geo], slab: [geo], cap2: [geo] }
       var snowFinalized = false;
+      /* (snowV4) sample-area flag: while a building flagged
+         snowV4 is under construction, every snow entry point
+         (snowCap / snowSlab / slopeSnow, incl. the ones wallLamp
+         and slopeSnow call internally) routes to the V4 batch
+         kinds, so the sample building's ENTIRE snow set — roof,
+         awning, balcony, chimney, lamp caps — lands on the V4
+         material while the rest of town stays V3. Builds are
+         synchronous, so a scoped flag cannot leak. */
+      var SNOW_V4_ACTIVE = false;
       function snowBatchFor(parent, kind) {
         var b = snowBatches.get(parent);
-        if (!b) { b = { cap: [], slab: [], cap2: [] }; snowBatches.set(parent, b); }
+        if (!b) { b = { cap: [], slab: [], cap2: [], capV4: [], slabV4: [] }; snowBatches.set(parent, b); }
         if (!b[kind]) b[kind] = [];
         return b[kind];
       }
@@ -1651,6 +1661,7 @@
         return g2;
       }
       function snowCap(parent, x, y, z, sx, sy, sz, rx, opts) {
+        if (SNOW_V4_ACTIVE) return snowCapV4(parent, x, y, z, sx, sy, sz, rx, opts);
         var dome = SNOW_DOMES[(Math.random() * SNOW_DOMES.length) | 0];
         var ry = (opts && opts.ry) || 0, rz = (opts && opts.rz) || 0;
         if ((opts && opts.live) || snowFinalized) {
@@ -1669,6 +1680,7 @@
          lifted along the slope normal so the layer hugs the roof
          instead of hovering as a straight-edged board. */
       function slopeSnow(parent, cx, cy, cz, len, wid, thick, rx, rz) {
+        if (SNOW_V4_ACTIVE) return slopeSnowV4(parent, cx, cy, cz, len, wid, thick, rx, rz);
         var dirx = 0, diry = 0, dirz = 0, nx = 0, ny = 1, nz = 0;
         if (rz) { var a = rz; dirx = Math.cos(a); diry = Math.sin(a); nx = -Math.sin(a); ny = Math.cos(a); }
         else { var b = rx || 0; dirz = Math.cos(b); diry = -Math.sin(b); ny = Math.cos(b); nz = Math.sin(b); }
@@ -1766,6 +1778,7 @@
       var SNOW_MAT_V3 = new THREE.MeshStandardMaterial({ color: 0xc9d6e8, roughness: 1, vertexColors: true });
       var snowSlabSeed = 3.7;
       function snowSlab(parent, w, h, d, x, y, z, rx, ry, rz) {
+        if (SNOW_V4_ACTIVE) return snowSlabV4(parent, w, h, d, x, y, z, rx, ry, rz);
         snowSlabSeed += 1.31;
         var g2 = snowXform(makeSnowSlabGeo(w, h, d, snowSlabSeed), x, y, z, 1, 1, 1, rx, ry, rz);
         if (snowFinalized) {
@@ -1778,9 +1791,13 @@
       }
       function finalizeSnow() {
         snowBatches.forEach(function (b, parent) {
-          [['cap', SNOW_CAP_MAT], ['slab', SNOW_MAT_V3], ['cap2', SNOW_CAP_MAT_V2]].forEach(function (pair) {
+          [['cap', SNOW_CAP_MAT], ['slab', SNOW_MAT_V3], ['cap2', SNOW_CAP_MAT_V2],
+           ['capV4', SNOW_CAP_MAT_V4], ['slabV4', SNOW_SLAB_MAT_V4]].forEach(function (pair) {
             var geos = b[pair[0]];
             if (!geos.length) return;
+            if (pair[0] === 'capV4' || pair[0] === 'slabV4') {
+              geos.forEach(function (gg) { snowV4Bake(gg, parent); });
+            }
             var mesh;
             if (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeGeometries) {
               mesh = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(geos, false), pair[1]);
@@ -1793,6 +1810,213 @@
           });
         });
         snowBatches.clear();
+      }
+      /* ================= (snowV4) snow material V4 — SAMPLE
+         AREA ONLY (DS-reviewed round 3). One shared material
+         pair (caps + slabs) carrying the whole physical
+         response the V3 set lacks:
+         1. base colour micro-blue, not white (200,214,230);
+            wrap diffuse (patched into RE_Direct_Physical at
+            shader-compile time, wrap 0.45) softens the light/
+            shadow terminator; the ambient fill — all a shaded
+            face ever sees — is leaned blue after lighting.
+         2. dual-scale STATIC normal detail from ONE shared
+            256px multi-channel noise texture (R = low-freq
+            wind undulation, G = mid-freq grain, B = spare
+            fine grain, unused), injected via onBeforeCompile
+            and sampled in world space (dominant-axis planar
+            projection, so merged-geometry UVs don't matter).
+            Amplitude is distance-faded: readable at 1–3 m,
+            gone before it can moire. NO sparkle/glints —
+            Miller vetoed them twice on the real phone.
+         3. thin-edge translucency: a fresnel rim term,
+            weighted up inside the caps' alpha-eroded rim
+            band, gated by the moon-facing side.
+         4. warm-window bake: vertex colours near registered
+            warm panes are tinted (distance falloff, low
+            saturation) at finalize time — the snow reads as
+            lit BY the town, not as a white object in it.
+         No new lights, no new draw calls: the sample
+         building's batches simply swap kind cap->capV4,
+         slab->slabV4 (same merged-mesh count per parent). */
+      var SNOW_NOISE_TEX = (function () {
+        var c = document.createElement('canvas'); c.width = c.height = 256;
+        var cx2 = c.getContext('2d');
+        var img = cx2.createImageData(256, 256);
+        for (var py = 0; py < 256; py++) {
+          for (var px = 0; px < 256; px++) {
+            var u = px / 256, v = py / 256, idx = (py * 256 + px) * 4;
+            img.data[idx]     = 255 * (snowNoise3(u * 3, v * 3, 11.3, 2.9) * 0.62 + snowNoise3(u * 6, v * 6, 4.1, 6.3) * 0.38);
+            img.data[idx + 1] = 255 * (snowNoise3(u * 11, v * 11, 7.7, 4.7) * 0.60 + snowNoise3(u * 23, v * 23, 5.3, 8.1) * 0.40);
+            img.data[idx + 2] = 255 * snowNoise3(u * 41, v * 41, 9.9, 3.3);
+            img.data[idx + 3] = 255;
+          }
+        }
+        cx2.putImageData(img, 0, 0);
+        var t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+        return t;
+      })();
+      var SNOW_V4_FRAG_HEAD = [
+        'uniform sampler2D uSnowNoiseTex;',
+        'varying vec3 vSnowWP;',
+        'varying vec3 vSnowWN;',
+        'float snowV4Height(vec2 p) {',
+        '  float lo = texture2D(uSnowNoiseTex, p / 6.0).r;',
+        '  float mid = texture2D(uSnowNoiseTex, p / 1.15).g;',
+        '  return lo * 0.62 + mid * 0.38;',
+        '}',
+        'vec3 snowV4Perturb(vec3 wN, vec3 wP, float dist) {',
+        '  vec3 an = abs(wN);',
+        '  vec2 puv; vec3 tU; vec3 tV;',
+        '  if (an.y >= an.x && an.y >= an.z) { puv = wP.xz; tU = vec3(1.0, 0.0, 0.0); tV = vec3(0.0, 0.0, 1.0); }',
+        '  else if (an.x >= an.z) { puv = wP.zy; tU = vec3(0.0, 0.0, 1.0); tV = vec3(0.0, 1.0, 0.0); }',
+        '  else { puv = wP.xy; tU = vec3(1.0, 0.0, 0.0); tV = vec3(0.0, 1.0, 0.0); }',
+        '  float e = 0.05;',
+        '  float hC = snowV4Height(puv);',
+        '  vec2 grad = vec2(snowV4Height(puv + vec2(e, 0.0)) - hC, snowV4Height(puv + vec2(0.0, e)) - hC) / e;',
+        '  grad = clamp(grad, vec2(-2.4), vec2(2.4));',
+        '  vec3 gW = tU * grad.x + tV * grad.y;',
+        '  gW -= wN * dot(gW, wN);',
+        '  float amp = mix(0.34, 0.10, smoothstep(3.0, 9.0, dist));',
+        '  return normalize(wN - gW * amp);',
+        '}'
+      ].join('\n');
+      var SNOW_V4_PERTURB = [
+        '{',
+        '  vec3 sNW = snowV4Perturb(normalize(vSnowWN), vSnowWP, length(vSnowWP - cameraPosition));',
+        '  normal = normalize((viewMatrix * vec4(sNW, 0.0)).xyz);',
+        '}'
+      ].join('\n');
+      var SNOW_V4_POST = [
+        '{',
+        '  reflectedLight.indirectDiffuse *= vec3(0.90, 0.99, 1.14);',
+        '  vec3 sV = normalize(cameraPosition - vSnowWP);',
+        '  vec3 sN = normalize(vSnowWN);',
+        '  float sFres = pow(1.0 - abs(dot(sV, sN)), 3.0);',
+        '  float sBand = smoothstep(0.92, 0.45, diffuseColor.a);',
+        '  float sMoon = clamp(dot(sN, vec3(-0.564, 0.776, -0.282)) * 0.5 + 0.5, 0.0, 1.0);',
+        '  reflectedLight.directDiffuse += vec3(1.0, 0.90, 0.74) * (sFres * (0.30 + 0.70 * sBand) * (0.25 + 0.75 * sMoon) * 0.16);',
+        '}'
+      ].join('\n');
+      function snowV4Inject(shader) {
+        shader.uniforms.uSnowNoiseTex = { value: SNOW_NOISE_TEX };
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWP;\nvarying vec3 vSnowWN;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\n\tvSnowWP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvSnowWN = normalize( mat3( modelMatrix ) * objectNormal );');
+        var pars = THREE.ShaderChunk.lights_physical_pars_fragment;
+        var wrapLine = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
+        if (pars && pars.indexOf(wrapLine) >= 0) {
+          var wrapped = pars.replace(wrapLine,
+            'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + 0.45 ) / 1.45 );');
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <lights_physical_pars_fragment>', function () { return wrapped; });
+          window.__snowV4Wrap = true;
+        }
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\n' + SNOW_V4_FRAG_HEAD)
+          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SNOW_V4_PERTURB)
+          .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + SNOW_V4_POST);
+      }
+      var SNOW_CAP_MAT_V4 = new THREE.MeshStandardMaterial({
+        color: 0xc8d6e6, roughness: 0.95,
+        alphaMap: SNOW_ALPHA_TEX, alphaTest: 0.38,
+        vertexColors: true
+      });
+      SNOW_CAP_MAT_V4.onBeforeCompile = snowV4Inject;
+      var SNOW_SLAB_MAT_V4 = new THREE.MeshStandardMaterial({
+        color: 0xc8d6e6, roughness: 1, vertexColors: true
+      });
+      SNOW_SLAB_MAT_V4.onBeforeCompile = snowV4Inject;
+      /* warm sources per batch parent, in that parent's local
+         space: { x, y, z, r (falloff radius), s (strength) } */
+      var SNOW_V4_WARM = new Map();
+      function snowV4RegisterWarm(parent, x, y, z, r, s) {
+        var arr = SNOW_V4_WARM.get(parent);
+        if (!arr) { arr = []; SNOW_V4_WARM.set(parent, arr); }
+        arr.push({ x: x, y: y, z: z, r: r, s: s });
+      }
+      function snowV4Bake(geo, parent) {
+        var srcs = SNOW_V4_WARM.get(parent);
+        if (!srcs || !srcs.length) return;
+        var pos = geo.attributes.position, col = geo.attributes.color;
+        if (!pos || !col) return;
+        for (var i = 0; i < pos.count; i++) {
+          var vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i), f = 0;
+          for (var j = 0; j < srcs.length; j++) {
+            var sr = srcs[j];
+            var dx = vx - sr.x, dy = vy - sr.y, dz = vz - sr.z;
+            var g = 1 - Math.sqrt(dx * dx + dy * dy + dz * dz) / sr.r;
+            if (g > 0) f += sr.s * g * g;
+          }
+          if (f <= 0) continue;
+          if (f > 1) f = 1;
+          col.setXYZ(i,
+            col.getX(i) * (1 + 0.30 * f),
+            col.getY(i) * (1 + 0.08 * f),
+            col.getZ(i) * (1 - 0.30 * f));
+        }
+        col.needsUpdate = true;
+      }
+      function snowCapV4(parent, x, y, z, sx, sy, sz, rx, opts) {
+        var dome = SNOW_DOMES[(Math.random() * SNOW_DOMES.length) | 0];
+        var ry = (opts && opts.ry) || 0, rz = (opts && opts.rz) || 0;
+        if ((opts && opts.live) || snowFinalized) {
+          var m = new THREE.Mesh(dome, SNOW_CAP_MAT_V4);
+          m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+          m.rotation.set(rx || 0, ry, rz);
+          m.receiveShadow = true;
+          parent.add(m); return m;
+        }
+        snowBatchFor(parent, 'capV4').push(snowXform(dome, x, y, z, sx, sy, sz, rx, ry, rz));
+        return null;
+      }
+      function snowSlabV4(parent, w, h, d, x, y, z, rx, ry, rz) {
+        snowSlabSeed += 1.31;
+        var g2 = snowXform(makeSnowSlabGeo(w, h, d, snowSlabSeed), x, y, z, 1, 1, 1, rx, ry, rz);
+        if (snowFinalized) {
+          var m = new THREE.Mesh(g2, SNOW_SLAB_MAT_V4);
+          m.receiveShadow = true;
+          parent.add(m); return m;
+        }
+        snowBatchFor(parent, 'slabV4').push(g2);
+        return null;
+      }
+      /* (snowV4) sample-roof slope treatment: ridge and eave
+         segments keep their full load; the MID segment thins
+         to 0.55x and splits across the width into two drifts
+         with a bare slide channel between them, plus one thin
+         residual patch low in the channel — the light version
+         of the slope law, sample building only. */
+      function slopeSnowV4(parent, cx, cy, cz, len, wid, thick, rx, rz) {
+        var dirx = 0, diry = 0, dirz = 0, nx = 0, ny = 1, nz = 0;
+        if (rz) { var a = rz; dirx = Math.cos(a); diry = Math.sin(a); nx = -Math.sin(a); ny = Math.cos(a); }
+        else { var b = rx || 0; dirz = Math.cos(b); diry = -Math.sin(b); ny = Math.cos(b); nz = Math.sin(b); }
+        var ax = rz ? 0 : 1, az = rz ? 1 : 0;   // width axis: z for rz slopes, x for rx slopes
+        for (var k = -1; k <= 1; k++) {
+          var off = k * len * 0.27;
+          var bx = cx + dirx * off + nx * thick * 0.35;
+          var by = cy + diry * off + ny * thick * 0.35;
+          var bz = cz + dirz * off + nz * thick * 0.35;
+          if (k === 0) {
+            [-0.27, 0.27].forEach(function (wf) {
+              snowCapV4(parent,
+                bx + ax * wid * wf, by, bz + az * wid * wf,
+                rz ? len * 0.30 : wid * 0.30, thick * 0.55, rz ? wid * 0.30 : len * 0.30,
+                rx || 0, { rz: rz || 0 });
+            });
+            snowCapV4(parent,
+              bx + dirx * len * 0.11 + nx * thick * 0.10,
+              by + diry * len * 0.11 + ny * thick * 0.10,
+              bz + dirz * len * 0.11 + nz * thick * 0.10,
+              rz ? len * 0.20 : wid * 0.15, thick * 0.30, rz ? wid * 0.15 : len * 0.20,
+              rx || 0, { rz: rz || 0 });
+          } else {
+            snowCapV4(parent, bx, by, bz,
+              rz ? len * 0.30 : wid * 0.5, thick * (k === 1 ? 1.10 : 1.05), rz ? wid * 0.5 : len * 0.30,
+              rx || 0, { rz: rz || 0 });
+          }
+        }
       }
       function addSmoke(x, y, z) {
         for (var i = 0; i < 5; i++) {
@@ -3488,6 +3712,7 @@
            steep snow-loaded roof, string lights on every edge the
            real town lights: eaves, gables, balcony rail, storefront. ---- */
         function buildBavarian(cfg) {
+          SNOW_V4_ACTIVE = !!cfg.snowV4;   // (snowV4) scoped: reset before the single return below
           var g = new THREE.Group();
           var groundH = 1.95, floorH = 1.52;
           var wallTop = groundH + (cfg.floors - 1) * floorH;
@@ -3555,6 +3780,7 @@
           var glass = new THREE.Mesh(new THREE.PlaneGeometry(sfW, 1.42), glassMat);
           glass.position.set(-w * 0.1, 0.92, d / 2 - 0.1);
           g.add(glass);
+          if (cfg.snowV4) snowV4RegisterWarm(g, -w * 0.1, 0.92, d / 2 - 0.1, 2.6, 0.85);   // (snowV4) storefront spill
           var goodsB = new GeoBatch(stdMat(0x201409, 0.9));
           var goodsKind = cfg.kind;
           if (goodsKind === 'shop') {
@@ -3606,6 +3832,7 @@
           doorKnob.position.set(w * 0.36 - 0.3, 0.88, d / 2 + 0.11);
           g.add(doorKnob);
           var doorGlow = localGlow(g, w * 0.36, 1.85, d / 2 + 0.35, 1.5, 1.4, 0.95, 0.45, 0.3);
+          if (cfg.snowV4) snowV4RegisterWarm(g, w * 0.36, 1.2, d / 2 + 0.1, 1.3, 0.5);   // (snowV4) doorway spill
           // (walllamp) twin iron lanterns flanking the door —
           // wide storefronts take a pair, under the awning line
           wallLamp(g, w * 0.36 - 0.62, 1.80, d / 2 - 0.02);
@@ -3714,6 +3941,15 @@
                 berryB.sph(0.035, 6, 5, wx, wy - 0.44, d / 2 + 0.14);
                 berryB.build(g);
               }
+              if (cfg.snowV4) {
+                // (snowV4) sill snow on every upper window of the
+                // sample building — on the flower box where one is
+                // fitted, on the frame sill where not — and every
+                // lit pane registers as a warm source for the bake
+                if ((wi + ufl + cfg.seed) % 2 === 0) snowCap(g, wx, wy - 0.485, d / 2 + 0.10, 0.30, 0.04, 0.11);
+                else snowCap(g, wx, wy - 0.465, d / 2 + 0.05, 0.28, 0.035, 0.08);
+                if (lit) snowV4RegisterWarm(g, wx, wy, d / 2 + 0.09, 1.9, 0.65);
+              }
             }
           }
           /* balcony with garland (restaurant & hotel) */
@@ -3792,10 +4028,20 @@
           }
           if (cfg.kind === 'bar') { ixData.signMat = emblem.material; ixData.doorLight = doorLight; }
           registerInteractive(g, cfg.kind, ixData);
+          SNOW_V4_ACTIVE = false;   // (snowV4) scope ends with the build
           return g;
         }
         buildBavarian({ kind: 'shop', name: '商店·主街', x: -12.8, z: 25.2, ry: Math.PI, w: 5.6, d: 4.6, floors: 2, roofH: 2.2, gableFront: true, wall: 0xe8dcc4, roof: 0x5a3a2c, awning: ['#9e2436', '#f0e6d2'], chimney: true, seed: 1 });
-        buildBavarian({ kind: 'restaurant', name: '餐厅·主街', x: -6.0, z: 25.5, ry: Math.PI, w: 6.2, d: 4.8, floors: 3, roofH: 2.0, gableFront: false, wall: 0xdcc7a2, roof: 0x4c3423, awning: ['#2f6e4f', '#f0e6d2'], hangSign: true, balcony: true, chimney: true, seed: 2, glass: 0xffc98a });
+        var sampleBldg = buildBavarian({ kind: 'restaurant', name: '餐厅·主街', x: -6.0, z: 25.5, ry: Math.PI, w: 6.2, d: 4.8, floors: 3, roofH: 2.0, gableFront: false, wall: 0xdcc7a2, roof: 0x4c3423, awning: ['#2f6e4f', '#f0e6d2'], hangSign: true, balcony: true, chimney: true, seed: 2, glass: 0xffc98a, snowV4: true });
+        /* (snowV4) sample dressing: wall-base drifts along the
+           restaurant's street face + one door-front ground
+           patch, parented to the building group so they merge
+           into its capV4 batch (no new draw calls). Local +z is
+           the street face; the door sits at local x = w*0.36. */
+        snowCapV4(sampleBldg, -2.2, 0.02, 2.72, 1.15, 0.20, 0.55, 0, { ry: 0.7 });
+        snowCapV4(sampleBldg, 0.2, 0.02, 2.82, 1.35, 0.24, 0.62, 0, { ry: 2.4 });
+        snowCapV4(sampleBldg, 2.5, 0.02, 2.72, 1.0, 0.18, 0.5, 0, { ry: 1.5 });
+        snowCapV4(sampleBldg, 1.5, 0.06, 3.30, 2.6, 0.11, 1.15, 0, { ry: 0.4 });
         buildBavarian({ kind: 'hotel', name: '酒店·主街', x: 0.2, z: 25.7, ry: Math.PI, w: 7.0, d: 5.0, floors: 3, roofH: 2.3, gableFront: false, wall: 0xead9b8, roof: 0x63422c, balcony: true, chimney: true, seed: 3 });
         buildBavarian({ kind: 'bar', name: '酒吧·主街', x: 14.6, z: 25.3, ry: Math.PI, w: 5.4, d: 4.6, floors: 2, roofH: 2.1, gableFront: true, wall: 0xd8b98f, roof: 0x503627, hangSign: true, chimney: true, seed: 4, glass: 0xff9e50, door: 0x3f5a34 });
         /* ---- the chapel: an Alpine village church closing the
