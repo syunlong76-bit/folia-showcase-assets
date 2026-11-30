@@ -58,7 +58,7 @@
     <div id="vignette" aria-hidden="true"></div>
     <div id="bar">
       <div class="stats" id="stats">实时 3D 渲染 · 加载中</div>
-      <div class="credits">模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；背景音乐：Last Christmas — cover by J.Fla</div>
+      <div class="credits">模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
     </div>
 
     <script src="assets/three.min.js"></script>
@@ -2726,7 +2726,22 @@
           if (gE >= GREET_LEN) P.greetT = null;
           else { greeting = true; gEnv = Math.sin(Math.min(1, gE / GREET_LEN) * Math.PI); }
         }
+        /* (santa2) ambient reactions to Santa passing: the same
+           greeting machinery, but the face target is Santa rather
+           than the camera; the runners answer on their own wave
+           channel (they slow down and wave — their tap answer is
+           the boost lap, which stays untouched) */
+        var sE = (P.santaT != null) ? now - P.santaT : -1;
+        if (sE >= GREET_LEN) { P.santaT = null; sE = -1; }
+        var wE = (P.santaWaveT != null) ? now - P.santaWaveT : -1;
+        if (wE >= 2.2) { P.santaWaveT = null; wE = -1; }
+        var santaLed = false;
+        if (!greeting && sE >= 0 && P.mode !== 'run') {
+          greeting = true; santaLed = true;
+          gE = sE; gEnv = Math.sin(Math.min(1, sE / GREET_LEN) * Math.PI);
+        }
         var camYaw = Math.atan2(camera.position.x - g.position.x, camera.position.z - g.position.z);
+        var faceYaw = (santaLed && SANTA2_POS) ? Math.atan2(SANTA2_POS.x - g.position.x, SANTA2_POS.z - g.position.z) : camYaw;
         var wantClip = 'Idle', wantYaw = V.homeYaw;
         if (P.mode === 'walk') {
           var mv = greeting ? Math.max(0, 1 - gE / 0.45) : 1;
@@ -2734,21 +2749,22 @@
           g.position.set(Math.cos(P.ang) * P.r, 0, Math.sin(P.ang) * P.r);
           wantClip = (greeting && gE > 0.45) ? 'Idle' : 'Walk';
           if (V.actions.Walk) V.actions.Walk.timeScale = greeting ? Math.max(0.12, mv) : 1;
-          wantYaw = (greeting && gE > 0.3) ? camYaw
+          wantYaw = (greeting && gE > 0.3) ? faceYaw
             : Math.atan2(-Math.sin(P.ang) * Math.sign(P.speed), Math.cos(P.ang) * Math.sign(P.speed));
           V.yaw = vDampYaw(V.yaw, wantYaw, (greeting && gE > 0.3) ? 5 : 8, dt);
           g.rotation.set(0, V.yaw, 0);
         } else if (P.mode === 'run') {
           var bf = V.boost ? 2.3 : 1;
-          P.ang += P.speed * dt * bf;
+          var wf = wE >= 0 ? (1 - 0.62 * Math.sin(Math.min(1, wE / 2.2) * Math.PI)) : 1;   // (santa2) ease off, wave, carry on
+          P.ang += P.speed * dt * bf * wf;
           g.position.set(Math.cos(P.ang) * P.r, 0, Math.sin(P.ang) * P.r);
           wantClip = 'Run';
-          if (V.actions.Run) V.actions.Run.timeScale = bf;
+          if (V.actions.Run) V.actions.Run.timeScale = bf * wf;
           wantYaw = Math.atan2(-Math.sin(P.ang) * Math.sign(P.speed), Math.cos(P.ang) * Math.sign(P.speed));
           V.yaw = vDampYaw(V.yaw, wantYaw, 10, dt);
           g.rotation.set(0, V.yaw, 0);
         } else {
-          if (P.mode === 'talk' && P.talker && greeting) wantYaw = camYaw;
+          if (P.mode === 'talk' && P.talker && greeting) wantYaw = faceYaw;
           V.yaw = vDampYaw(V.yaw, wantYaw, 5, dt);
           g.rotation.set(P.mode === 'pray' ? 0.045 : 0, V.yaw, 0);
         }
@@ -2798,6 +2814,10 @@
           vOff(B.UpperArm_R, -1.55 * gEnv, 0, 0.55 * gEnv);
           vOff(B.LowerArm_R, -0.35 * gEnv + Math.sin(now * 9) * 0.38 * gEnv, 0, 0);
           if (gE > 1.95) vOff(B.Head, 0.26 * Math.sin(Math.PI * (gE - 1.95) / 0.65), 0, 0);   // a nod to finish
+        } else if (P.mode === 'run' && wE >= 0) {   // (santa2) the wave that goes with the slowdown
+          var wEnv = Math.sin(Math.min(1, wE / 2.2) * Math.PI);
+          vOff(B.UpperArm_R, -1.5 * wEnv, 0, 0.5 * wEnv);
+          vOff(B.LowerArm_R, -0.3 * wEnv + Math.sin(now * 9) * 0.35 * wEnv, 0, 0);
         }
         // breath vapour for the still trades
         if (V.breath) {
@@ -4572,7 +4592,7 @@
           if (ga > 5.4) glanceState = null;
         }
         if (sleighState.t0 < 0) {
-          if (now > sleighState.next) startSleigh(now);
+          if (now > sleighState.next && !santa2Away()) startSleigh(now);
           return;
         }
         var DUR = 9.5;
@@ -5260,60 +5280,171 @@
          registered base pose when its timer expires. ---- */
       function springPulse(e, freq, decay) { return Math.exp(-decay * e) * Math.sin(freq * e); }
       function envSin(e, dur) { return Math.sin(Math.min(1, Math.max(0, e / dur)) * Math.PI); }
-      /* ================= (santa P1) the Santa performance =================
-         One global singleton show, anchored to whichever
-         registered chimney was tapped: THROW (a parcel arcs
-         out of the stack) -> CLIMB (B-route: he rises inside
-         the stack, the mouth and roof hide his lower body,
-         arms gripping) -> STEP-OUT (walk clip, half a metre
-         onto the slope) -> STAND (a wave) -> FADE (gold burst,
-         opacity dissolve). Summon / board / fly-to-moon are
-         P2 and slot between STAND and FADE. The model
-         (Grab3D, CC0) loads lazily in the background and is
-         visible only while a show runs. */
-      var SANTA = { loaded: false, phase: 'idle', t0: 0, ch: null, root: null, inner: null, mixer: null, actions: {}, bones: {}, mat: null, parcel: null, parcelFly: null, yaw: 0 };
-      window.__santa = {
-        state: function () { return { loaded: SANTA.loaded, phase: SANTA.phase, at: SANTA.ch ? SANTA.ch.name : null }; },
-        start: function (i) { var c = CHIMNEYS[i || 0]; if (c) santaRequest({ chName: c.name, chX: c.x, chTopY: c.y, chZ: c.z }); }
+      /* ================= (santa2) Santa in town — the chimney act
+         is RETIRED (Miller, real-phone verdict: the B-route climb
+         read fake, and the reindeer/sleigh never showed). The DS
+         reconciliation (ds-review-2026-11-30-santa2.md) governs:
+         no posed-contact tricks, no hand-to-hand delivery — Santa
+         walks a fixed short loop, parcels fly a short light-arc
+         to a townsfolk's feet, the moon ending is a silhouette
+         crossfade, and the orbit camera only leans ±20–35°.
+         Cast: the Grab3D Santa (CC0) from P1, now a resident;
+         Vinish reindeer ×2 + sleigh (CC-BY 4.0, credits line).
+         Nobody in the new cast casts a real-time shadow (gate
+         ruling): blob shadows only. States: route / deliver /
+         recall / board / standby / dismount / charge / fly /
+         moonfade / away / returnMoon / returnFly / settle. */
+      var SANTA2_POS = null;   // read by tickVinishPerson (ambient reactions)
+      var S2 = {
+        state: 'boot', t0: 0, loaded: false,
+        santa: null, team: null, sleighG: null,
+        deer: [], deerMix: [], deerAct: [], deerNodes: [],
+        route: null, routeLen: 1, u: 0, yaw: 0,
+        stops: [], parcels: [], flyP: null,
+        path: null, pathU: 0, settleYaw: 0,
+        recallPath: null, seated: false,
+        awaySince: 0, recallQueued: false, glowPulse: -10,
+        camKicked: false, lastTrail: 0, standbySince: 0
       };
-      (function loadSanta() {
-        new THREE.GLTFLoader().load('assets/santa.glb', function (gltf) {
-          var root = new THREE.Group(), inner = new THREE.Group();
-          root.add(inner); inner.add(gltf.scene);
+      var S2_PARK = { x: 0.5, z: -4.9, yaw: Math.PI / 2 };   // plaza north inner apron, team faces +x (east)
+      var S2_SEAT = new THREE.Vector3(0, 0.05, -0.15);       // Santa root spot inside the sleigh (team space)
+      var S2_BOARD = new THREE.Vector3(-1.5, 0, 0.25);       // ground beside the sleigh (team space)
+      window.__santa2 = {
+        state: function () { return { state: S2.state, loaded: S2.loaded, parcels: S2.parcels.length, u: +S2.u.toFixed(3), flyP: !!S2.flyP, fired: !!S2.deliverFired, err: window.__santa2Err || null }; },
+        stats: function () { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps: window.__fps }; },
+        deliver: function () {   // test helper: jump the loop to just before the next stop
+          if (S2.state !== 'route') return;
+          var best = null, bd = 1e9;
+          S2.stops.forEach(function (st) { var d = (st.u - S2.u + 1) % 1; if (d > 0.004 && d < bd) { bd = d; best = st; } });
+          if (best) S2.u = (best.u - 0.004 + 1) % 1;
+        },
+        view: function (theta, phi, radius, tx, ty, tz) { flyTo({ theta: theta, phi: phi, radius: radius, target: new THREE.Vector3(tx || 0, ty == null ? 3.4 : ty, tz || 0) }, 0.7, 'user'); },
+        deer: function () { santa2TapDeer(); },
+        sleigh: function () { santa2TapSleigh(); },
+        moon: function () { return santa2OnMoonTap(perfNow); },
+        mark: function () { santa2TapMark(); }
+      };
+      function s2SetState(st) { S2.state = st; S2.t0 = perfNow; S2.camKicked = false; }
+      function s2Gold(x, y, z, n, sp, life, size) { spawnBurst(x, y, z, n, sp, life, size, [1, 0.85, 0.5]); }
+      /* ---- the moon silhouette: the flyby's primitive language,
+         rebuilt with fadeable materials, parked in the moon's own
+         plane (same base point tickSleigh flies through) ---- */
+      var s2MoonSil = null, s2MoonSilMats = [];
+      (function buildS2MoonSil() {
+        var g = new THREE.Group();
+        var mat = new THREE.MeshBasicMaterial({ color: 0x0a1420, fog: false, transparent: true, opacity: 0 });
+        s2MoonSilMats.push(mat);
+        function part(geo, x, y, z, rx, ry, rz) {
+          var m = new THREE.Mesh(geo, mat);
+          m.position.set(x, y, z);
+          if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
+          m.renderOrder = 3;
+          g.add(m); return m;
+        }
+        part(new THREE.BoxGeometry(1.15, 0.34, 0.52), -1.15, 0.42, 0);
+        part(new THREE.BoxGeometry(0.5, 0.3, 0.52), -0.5, 0.5, 0, 0, 0, 0.5);
+        part(new THREE.SphereGeometry(0.13, 8, 6), -0.28, 0.68, 0);
+        [-0.2, 0.2].forEach(function (zo) {
+          var run = part(new THREE.TorusGeometry(0.62, 0.035, 6, 14, Math.PI * 0.85), -0.95, 0.16, zo, 0, Math.PI / 2, 0);
+          run.rotation.x = Math.PI / 2; run.rotation.z = 2.6;
+        });
+        part(new THREE.SphereGeometry(0.21, 10, 8), -1.05, 0.82, 0);
+        part(new THREE.SphereGeometry(0.115, 10, 8), -0.98, 1.08, 0);
+        part(new THREE.ConeGeometry(0.11, 0.3, 8), -1.02, 1.28, 0, 0, 0, -0.5);
+        part(new THREE.SphereGeometry(0.19, 9, 7), -1.48, 0.72, 0);
+        [0.35, 1.55].forEach(function (ox) {
+          part(new THREE.CylinderGeometry(0.13, 0.16, 0.78, 8), ox, 0.70, 0, 0, 0, Math.PI / 2 - 0.12);
+          part(new THREE.CylinderGeometry(0.055, 0.075, 0.4, 7), ox + 0.48, 0.94, 0, 0, 0, 0.75);
+          part(new THREE.BoxGeometry(0.3, 0.13, 0.13), ox + 0.68, 1.10, 0);
+          [-1, 1].forEach(function (sgn) {
+            part(new THREE.CylinderGeometry(0.014, 0.02, 0.34, 5), ox + 0.6, 1.30, sgn * 0.06, sgn * 0.5, 0, -0.35);
+          });
+          part(new THREE.ConeGeometry(0.05, 0.22, 6), ox - 0.48, 0.83, 0, 0, 0, 2.2);
+        });
+        var toOrigin = moonPos.clone().multiplyScalar(-1).normalize();
+        var right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), toOrigin).normalize();
+        var up = new THREE.Vector3().crossVectors(toOrigin, right).normalize();
+        var base = moonPos.clone().add(toOrigin.clone().multiplyScalar(7)).add(right.clone().multiplyScalar(0.3)).add(up.clone().multiplyScalar(0.2));
+        g.position.copy(base);
+        g.lookAt(base.clone().add(right.clone().multiplyScalar(2)));
+        g.rotateY(-Math.PI / 2);
+        g.scale.setScalar(1.5);
+        g.visible = false;
+        scene.add(g);
+        s2MoonSil = g;
+      })();
+      function s2SilOpacity(o) {
+        s2MoonSilMats.forEach(function (m) { m.opacity = o; });
+        if (s2MoonSil) s2MoonSil.visible = o > 0.01;
+      }
+      /* ---- the light stream (tree -> sleigh, CHARGE only): a
+         dedicated gold flow emitted at the crown — the lyric pool
+         itself is never drained (lyric sync outranks garnish) ---- */
+      var S2_STREAM_N = 130, s2Stream = null, s2StreamPos = null;
+      (function buildS2Stream() {
+        var geo = new THREE.BufferGeometry();
+        s2StreamPos = new Float32Array(S2_STREAM_N * 3);
+        geo.setAttribute('position', new THREE.BufferAttribute(s2StreamPos, 3));
+        var m = new THREE.PointsMaterial({ map: softTex, color: 0xffd9a0, size: 0.55, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+        s2Stream = new THREE.Points(geo, m);
+        s2Stream.frustumCulled = false;
+        s2Stream.visible = false;
+        scene.add(s2Stream);
+      })();
+      var _s2a = new THREE.Vector3(), _s2b = new THREE.Vector3(), _s2c = new THREE.Vector3();
+      function s2StreamTick(now, env) {
+        if (!s2Stream) return;
+        s2Stream.visible = env > 0.02;
+        s2Stream.material.opacity = 0.9 * env;
+        if (!s2Stream.visible) return;
+        _s2a.set(0.8, 8.9, 0.4);   // the crown, beside the star
+        S2.team.localToWorld(_s2b.set(0, 1.7, 3.5));   // the lead deer's head
+        _s2c.lerpVectors(_s2a, _s2b, 0.5); _s2c.y += 1.7;
+        for (var i = 0; i < S2_STREAM_N; i++) {
+          var s = (i / S2_STREAM_N + now * 0.45) % 1;
+          var q0 = _s2a.clone().lerp(_s2c, s), q1 = _s2c.clone().lerp(_s2b, s);
+          var p = q0.lerp(q1, s);
+          var j = 0.16 * Math.sin(s * 9 + i * 1.7);
+          s2StreamPos[i * 3] = p.x + j * Math.cos(i * 2.3);
+          s2StreamPos[i * 3 + 1] = p.y + 0.10 * Math.sin(now * 3 + i);
+          s2StreamPos[i * 3 + 2] = p.z + j * Math.sin(i * 2.3);
+        }
+        s2Stream.geometry.attributes.position.needsUpdate = true;
+      }
+      /* ---- loaders: Santa (reprise of the P1 rig, minus the
+         fade clone's purpose — he is a resident now), deer, sleigh */
+      function s2Normalize(gltf, targetH) {
+        var root = new THREE.Group(), inner = new THREE.Group();
+        root.add(inner); inner.add(gltf.scene);
+        var box = new THREE.Box3().setFromObject(gltf.scene);
+        var size = new THREE.Vector3(); box.getSize(size);
+        if (targetH) root.scale.setScalar(targetH / size.y);
+        inner.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+        return { root: root, inner: inner, size: size };
+      }
+      (function loadSanta2() {
+        var loader = new THREE.GLTFLoader();
+        loader.load('assets/santa.glb', function (gltf) {
           var stray = null;
           gltf.scene.traverse(function (o) { if (o.name === 'Icosphere') stray = o; });
-          if (stray && stray.parent) stray.parent.remove(stray);   // stray unit sphere in the source file — not a prop
-          var box = new THREE.Box3().setFromObject(gltf.scene);
-          var size = new THREE.Vector3(); box.getSize(size);
-          root.scale.setScalar(1.82 / size.y);
-          inner.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+          if (stray && stray.parent) stray.parent.remove(stray);
+          var nz = s2Normalize(gltf, 1.82);
           var bones = {};
           gltf.scene.traverse(function (o) {
             if (o.isBone) bones[o.name] = o;
-            if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+            if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; }   // gate ruling: no real-time shadow, blob only
           });
           var mixer = new THREE.AnimationMixer(gltf.scene);
           var actions = {};
           gltf.animations.forEach(function (clip) { actions[clip.name] = mixer.clipAction(clip); });
-          var mat = null;
-          gltf.scene.traverse(function (o) { if (o.isMesh && !mat) mat = o.material; });
-          if (mat) { mat = mat.clone(); mat.transparent = true; gltf.scene.traverse(function (o) { if (o.isMesh) o.material = mat; }); }
-          SANTA.root = root; SANTA.inner = inner; SANTA.mixer = mixer;
-          SANTA.actions = actions; SANTA.bones = bones; SANTA.mat = mat;
-          /* the gift sack: the GLB ships WITHOUT one (checked
-             mesh by mesh — only the body and a stray sphere),
-             and no CC0/CC-BY sack of matching quality turned
-             up, so the sack is built in his own register:
-             a lathe-turned cloth body cinched with a rope
-             torus, gift-box corners pressing through the
-             fabric. Hung on Spine01 so it rides every move. */
+          S2.santa = { root: nz.root, mixer: mixer, actions: actions, bones: bones };
+          /* the gift sack rides along (built in-register, as P1) */
           if (bones.Spine01) {
             var sack = new THREE.Group();
             var clothM = stdMat(0x6e4a2f, 1);
             var pts = [];
             [[0.02, 0], [0.20, 0.02], [0.27, 0.18], [0.29, 0.34], [0.24, 0.48], [0.13, 0.56], [0.10, 0.60]].forEach(function (pp) { pts.push(new THREE.Vector2(pp[0], pp[1])); });
             var body = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), clothM);
-            body.castShadow = true;
             sack.add(body);
             var rope = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.022, 8, 18), stdMat(0x4a3421, 0.9));
             rope.rotation.x = Math.PI / 2; rope.position.y = 0.565;
@@ -5330,105 +5461,508 @@
             sack.rotation.x = 0.14;
             bones.Spine01.add(sack);
           }
-          /* the thrown parcel: the town's own present livery */
-          var parcel = new THREE.Group();
-          var pBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.30, 0.36), stdMat(0x9e2436, 0.6));
-          pBox.castShadow = true;
-          parcel.add(pBox);
-          var ribM = stdMat(0xd9a441, 0.35, { metalness: 0.6, emissive: 0xd9a441, emissiveIntensity: 0.3 });
-          var r1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.09), ribM); parcel.add(r1);
-          var r2 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.32, 0.38), ribM); parcel.add(r2);
-          parcel.visible = false;
-          scene.add(parcel);
-          SANTA.parcel = parcel;
-          root.visible = false;
-          scene.add(root);
-          SANTA.loaded = true;
+          nz.root.visible = false;
+          scene.add(nz.root);
+          s2SantaReady();
+        });
+        loader.load('assets/sleigh.glb', function (gltf) {
+          var nz = s2Normalize(gltf, 0);
+          nz.root.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+          S2.sleighG = nz.root;
+          s2TeamReady();
+        });
+        ['assets/reindeer.glb', 'assets/reindeer.glb'].forEach(function (f, di) {
+          loader.load(f, function (gltf) {
+            var nz = s2Normalize(gltf, 0);
+            nz.root.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+            var mixer = new THREE.AnimationMixer(gltf.scene);
+            var acts = {};
+            gltf.animations.forEach(function (clip) { acts[clip.name] = mixer.clipAction(clip); });
+            var nodes = {};
+            gltf.scene.traverse(function (o) { if (o.name) nodes[o.name] = o; });
+            S2.deer[di] = nz.root; S2.deerMix[di] = mixer; S2.deerAct[di] = acts; S2.deerNodes[di] = nodes;
+            if (acts.Idle) { acts.Idle.reset(); acts.Idle.setEffectiveWeight(1); acts.Idle.play(); }
+            s2TeamReady();
+          });
         });
       })();
-      function santaRequest(d) {
-        if (!SANTA.loaded || SANTA.phase !== 'idle') return;   // busy or loading: the starlight cue alone answers (DS ruling)
-        SANTA.ch = { name: d.chName, x: d.chX, topY: d.chTopY, z: d.chZ };
-        SANTA.phase = 'throw'; SANTA.t0 = perfNow;
-        var ch = SANTA.ch;
-        var fx = -ch.x, fz = -ch.z, fl = Math.hypot(fx, fz) || 1;
-        SANTA.fx = fx / fl; SANTA.fz = fz / fl;
-        SANTA.yaw = Math.atan2(SANTA.fx, SANTA.fz);
-        SANTA.root.rotation.y = SANTA.yaw;
-        SANTA.root.position.set(ch.x, ch.topY - 2.35, ch.z);
-        SANTA.root.visible = true;
-        if (SANTA.mat) SANTA.mat.opacity = 1;
-        SANTA.parcelFly = null;
-        if (SANTA.actions.walk) { SANTA.actions.walk.reset(); SANTA.actions.walk.setEffectiveWeight(1); SANTA.actions.walk.play(); SANTA.actions.walk.timeScale = 0.5; }
-        flyTo({ theta: Math.atan2(ch.x, ch.z), phi: 1.12, radius: 8.5, target: new THREE.Vector3(ch.x, ch.topY - 0.7, ch.z) }, 1.6, 'user');
+      var s2TeamParts = 0;
+      function s2TeamReady() {
+        s2TeamParts++;
+        if (s2TeamParts < 3 || S2.team) return;
+        var team = new THREE.Group();
+        team.position.set(S2_PARK.x, 0, S2_PARK.z);
+        team.rotation.y = S2_PARK.yaw;
+        team.add(S2.sleighG);
+        S2.deer[0].position.set(0, 0, 3.62);   // lead
+        S2.deer[1].position.set(0, 0, 2.30);   // rear
+        team.add(S2.deer[0]); team.add(S2.deer[1]);
+        // harness traces, sleigh prow to rear deer
+        var harM = stdMat(0x4a3421, 0.9);
+        [-0.26, 0.26].forEach(function (xo) {
+          var a = new THREE.Vector3(xo, 0.78, 1.10), b = new THREE.Vector3(xo * 0.6, 0.92, 2.02);
+          var dir = b.clone().sub(a), len = dir.length();
+          var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len, 5), harM);
+          bar.position.copy(a).add(b).multiplyScalar(0.5);
+          bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+          team.add(bar);
+        });
+        // the parked glow: one warm pool under the team, a breath
+        // at each deer's head — sprites only, no real lights
+        S2.teamGlow = localGlow(team, 0, 0.55, 1.55, 8.2, 1.25, 0.88, 0.42, 0.12);
+        S2.deerGlow = [localGlow(S2.deer[0], 0, 1.55, 0.45, 1.5, 1.25, 0.92, 0.45, 0.15),
+                       localGlow(S2.deer[1], 0, 1.55, 0.45, 1.5, 1.25, 0.92, 0.45, 0.15)];
+        scene.add(team);
+        S2.team = team;
+        S2.teamBlob = contactShadow(S2_PARK.x, S2_PARK.z, 6.6, 2.6, 0.32);
+        // the parking imprint: a faint gold ring that stays when
+        // the team is away — and is itself the way back (tappable)
+        var ringGeo = new THREE.RingGeometry(1.95, 2.35, 40).rotateX(-Math.PI / 2);
+        S2.markRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffc978, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        S2.markRing.position.set(S2_PARK.x, 0.03, S2_PARK.z);
+        scene.add(S2.markRing);
+        S2.markGlow = glowSpr(S2_PARK.x, 0.5, S2_PARK.z, 4.6, 1.25, 0.9, 0.45, 0);
+        var proxy = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 1.6, 10), new THREE.MeshBasicMaterial({ visible: false }));
+        proxy.position.set(S2_PARK.x, -5, S2_PARK.z);
+        scene.add(proxy);
+        S2.markProxy = proxy;
+        registerInteractive(proxy, 'santaMark', {});
+        registerInteractive(S2.sleighG, 'santaSleigh', {});
+        registerInteractive(S2.deer[0], 'santaDeer', {});
+        registerInteractive(S2.deer[1], 'santaDeer', {});
+        // registerInteractive stamps castShadow=true on everything
+        // it touches — the gate ruling says this cast stays
+        // blob-only, so stamp it back off
+        [S2.sleighG, S2.deer[0], S2.deer[1]].forEach(function (rt) {
+          rt.traverse(function (o) { if (o.isMesh) o.castShadow = false; });
+        });
+        s2SantaReady();
       }
-      function tickSanta(now, dt) {
-        if (!SANTA.loaded || SANTA.phase === 'idle') return;
-        var S = SANTA, B = S.bones, ch = S.ch, e = now - S.t0;
-        S.mixer.update(dt);
-        var rootY = S.root.position.y;
-        if (S.phase === 'throw') {
-          var k = Math.min(1, e / 1.5);
-          S.root.position.y = ch.topY - 2.35 + 0.5 * smootherstep(k);
-          // right arm: wind up, then the throwing swing
-          var sw = e < 0.55 ? (e / 0.55) : Math.max(0, 1 - (e - 0.55) / 0.45);
-          vOff(B.RightArm, -2.3 * sw + (e >= 0.55 ? 1.1 * (1 - sw) : 0), 0, -0.35 * sw);
-          vOff(B.RightForeArm, -0.5 * sw, 0, 0);
-          vOff(B.LeftArm, 0.25, 0, 0.3);
-          if (!S.parcelFly && e >= 0.55) {
-            S.parcelFly = { t: 0 };
-            S.parcel.visible = true;
-            spawnBurst(ch.x, ch.topY + 0.25, ch.z, 14, 1.1, 0.9, 0.9, [0.92, 0.93, 0.97]);
+      function s2SantaReady() {
+        if (S2.loaded || !S2.santa || !S2.team) return;
+        S2.loaded = true;
+        // the loop: a closed Catmull-Rom through the plaza's open
+        // ground, calling at the talkers, grandma and the doctor
+        var wp = [[2.2, -3.4], [6.5, -1.8], [9.3, -2.4], [8.6, 2.8], [6.4, 5.6], [4.6, 6.9], [0.5, 5.2], [-2.6, 3.4], [-4.2, 1.2], [-4.6, -2.2], [-1.5, -3.6]];
+        S2.route = new THREE.CatmullRomCurve3(wp.map(function (p) { return new THREE.Vector3(p[0], 0, p[1]); }), true, 'centripetal');
+        S2.routeLen = S2.route.getLength();
+        function uNear(x, z) {
+          var bu = 0, bd = 1e9;
+          for (var i = 0; i < 600; i++) {
+            var p = S2.route.getPointAt(i / 600);
+            var d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+            if (d < bd) { bd = d; bu = i / 600; }
           }
-          if (e >= 1.5) { S.phase = 'climb'; S.t0 = now; }
-        } else if (S.phase === 'climb') {
-          var ck = Math.min(1, e / 2.6);
-          S.root.position.y = (ch.topY - 1.85) + (0.72) * smootherstep(ck);
-          var grip = Math.sin(e * 5.2);
-          vOff(B.LeftArm, -2.55 + grip * 0.35, 0, 0.45);
-          vOff(B.RightArm, -2.55 - grip * 0.35, 0, -0.45);
-          vOff(B.LeftForeArm, -0.55 + grip * 0.2, 0, 0);
-          vOff(B.RightForeArm, -0.55 - grip * 0.2, 0, 0);
-          vOff(B.Spine, 0.22 * Math.sin(Math.min(1, ck) * Math.PI), 0, 0);
-          if (e >= 2.6) { S.phase = 'step'; S.t0 = now; if (S.actions.walk) S.actions.walk.timeScale = 1; }
-        } else if (S.phase === 'step') {
-          var sk = Math.min(1, e / 0.8);
-          S.root.position.x = ch.x + S.fx * 0.62 * smootherstep(sk);
-          S.root.position.z = ch.z + S.fz * 0.62 * smootherstep(sk);
-          S.root.position.y = (ch.topY - 1.13) + Math.sin(sk * Math.PI) * 0.05;
-          vOff(B.LeftArm, 0.3, 0, 0.25); vOff(B.RightArm, 0.3, 0, -0.25);
-          if (e >= 0.8) {
-            S.phase = 'stand'; S.t0 = now;
-            if (S.actions.walk) { S.actions.walk.paused = true; S.actions.walk.time = (S.actions.walk.getClip().duration || 1) * 0.25; }
+          return bu;
+        }
+        S2.stops = [
+          { u: uNear(-4.2, 1.2), face: [-5.15, 2.85], land: [-4.35, 2.15], who: [2, 3], cool: 0 },   // the talk pair
+          { u: uNear(4.6, 6.9), face: [5.7, 8.3], land: [5.3, 7.8], who: [4], cool: 0 },              // grandma
+          { u: uNear(9.3, -2.4), face: [10.9, -3.4], land: [10.4, -3.1], who: [5], cool: 0 }          // the praying doctor
+        ];
+        S2.santaBlob = contactShadow(0, 0, 1.6, 1.6, 0.38);
+        var p0 = S2.route.getPointAt(0);
+        S2.santa.root.position.copy(p0);
+        S2.santa.root.visible = true;
+        SANTA2_POS = S2.santa.root.position;
+        if (S2.santa.actions.walk) { S2.santa.actions.walk.reset(); S2.santa.actions.walk.setEffectiveWeight(1); S2.santa.actions.walk.play(); }
+        s2SetState('route');
+      }
+      /* ---- taps (called from tickInteractives) ---- */
+      function santa2TapDeer() {
+        if (!S2.loaded) return;
+        if (S2.state === 'route' || S2.state === 'deliver') {
+          S2.glowPulse = perfNow;
+          var bp = S2.team.localToWorld(S2_BOARD.clone());
+          var from = S2.santa.root.position.clone();
+          var mid = from.clone().add(bp).multiplyScalar(0.5); mid.y = 0;
+          S2.recallPath = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(from.x, 0, from.z),
+            mid, new THREE.Vector3(bp.x, 0, bp.z));
+          S2.pathU = 0;
+          s2WalkPause(false);   // in case a delivery had him standing still
+          if (S2.santa.actions.walk) S2.santa.actions.walk.timeScale = 1.35;
+          s2SetState('recall');
+        } else if (S2.state === 'standby' || S2.state === 'board') {
+          S2.glowPulse = perfNow;   // already home: the deer answer with light
+        }
+      }
+      function santa2TapSleigh() {
+        if (!S2.loaded) return;
+        if (S2.state === 'standby') { s2BeginCharge(); }
+        else if (S2.state === 'route' || S2.state === 'deliver') { santa2TapDeer(); S2.wantFly = true; }
+        else if (S2.state === 'recall' || S2.state === 'board') { S2.wantFly = true; }
+      }
+      function santa2TapMark() {
+        if (!S2.loaded) return;
+        if (S2.state === 'away') s2BeginReturn(false, true);
+        else if (S2.state === 'returnFly' || S2.state === 'returnMoon') s2Gold(S2_PARK.x, 1.2, S2_PARK.z, 10, 1.0, 0.8, 0.7);
+      }
+      function santa2OnMoonTap(now) {
+        if (!S2.loaded) return false;
+        if (S2.state === 'away') { s2BeginReturn(true, true); return true; }
+        if (S2.state === 'moonfade') { S2.recallQueued = true; return true; }
+        return false;
+      }
+      function santa2Away() { return S2.state === 'away' || S2.state === 'moonfade'; }
+      function s2BeginCharge() {
+        starFlare = Math.max(starFlare, 0.55);
+        if (!dragging) flyTo({ theta: view.theta, phi: 1.13, radius: Math.max(view.radius, 16.5), target: new THREE.Vector3(0, 5.0, 0) }, 2.4, 'user');
+        s2SetState('charge');
+      }
+      function s2BeginReturn(viaMoon, kickCam) {
+        if (S2.state !== 'away') return;
+        S2.returnKick = !!kickCam;
+        if (viaMoon) { s2SetState('returnMoon'); }
+        else { s2StartReturnFlight(); }
+      }
+      function s2StartReturnFlight() {
+        S2.team.visible = true;
+        S2.path = s2BuildReturnPath();
+        S2.pathLen = S2.path.getLength();
+        S2.pathU = 0;
+        s2SetDeerClip('Run', 0.3);
+        s2SetState('returnFly');
+        if (S2.returnKick && !dragging) flyTo({ theta: view.theta, phi: 1.13, radius: Math.max(view.radius, 16.5), target: new THREE.Vector3(0, 5.0, 0) }, 2.4, 'user');
+      }
+      /* ---- flight paths (Catmull-Rom; orbit points generated on
+         the r=8.4 circle at h=11, swept DOWNWARD in angle — entry
+         heading and exit tangent both fall out of the spline) ---- */
+      function s2OrbitPts(aFrom, aTo, h, out) {
+        var steps = Math.max(2, Math.round(Math.abs(aTo - aFrom) / (Math.PI / 4)));
+        for (var i = 1; i <= steps; i++) {
+          var a = aFrom + (aTo - aFrom) * (i / steps);
+          out.push(new THREE.Vector3(Math.cos(a) * 8.4, h, Math.sin(a) * 8.4));
+        }
+        return out;
+      }
+      function s2BuildFlightPath() {
+        var pts = [new THREE.Vector3(S2_PARK.x, 0, S2_PARK.z),
+          new THREE.Vector3(3.2, 0.05, -4.85), new THREE.Vector3(6.4, 0.6, -4.2),
+          new THREE.Vector3(9.2, 2.8, -2.2), new THREE.Vector3(10.6, 6.0, 0.8),
+          new THREE.Vector3(Math.cos(0.07) * 8.4, 11, Math.sin(0.07) * 8.4)];
+        s2OrbitPts(0.07, -Math.PI * 2 + 0.07, 11, pts);            // one full circle
+        s2OrbitPts(-Math.PI * 2 + 0.07, -Math.PI * 2 - 0.79, 11.6, pts);   // out the north-east gate, heading NW
+        pts.push(new THREE.Vector3(-0.5, 13.5, -11), new THREE.Vector3(-8, 15.5, -17),
+          new THREE.Vector3(-16, 17, -25), new THREE.Vector3(-26, 18.5, -34),
+          new THREE.Vector3(-38, 19.5, -43), new THREE.Vector3(-46, 19.9, -50));
+        return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      }
+      function s2BuildReturnPath() {
+        var pts = [new THREE.Vector3(-40, 19.5, -40), new THREE.Vector3(-26, 16.5, -27),
+          new THREE.Vector3(-14, 13, -15), new THREE.Vector3(-8.5, 11.5, -6.5),
+          new THREE.Vector3(-3, 11.2, -10.6), new THREE.Vector3(3.5, 11, -10.8),
+          new THREE.Vector3(9.6, 10.2, -5.5), new THREE.Vector3(10.2, 6.5, 0.5),
+          new THREE.Vector3(8.2, 3.2, 3.2), new THREE.Vector3(4.2, 1.6, 2.6),
+          new THREE.Vector3(0.5, 0.9, 1.8), new THREE.Vector3(-3.1, 0.4, -1.6),
+          new THREE.Vector3(-3.2, 0.15, -4.4), new THREE.Vector3(S2_PARK.x, 0, S2_PARK.z)];
+        return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      }
+      /* ---- the parcel flight + landing (ground states) ---- */
+      var s2FlyGroup = null;
+      function s2LaunchParcel(stop) {
+        if (!s2FlyGroup) {
+          s2FlyGroup = new THREE.Group();
+          var b = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.30, 0.36), stdMat(0x9e2436, 0.6));
+          s2FlyGroup.add(b);
+          var ribM = stdMat(0xd9a441, 0.35, { metalness: 0.6, emissive: 0xd9a441, emissiveIntensity: 0.3 });
+          s2FlyGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.09), ribM));
+          s2FlyGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.32, 0.38), ribM));
+          var gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xffc978, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+          gl.scale.setScalar(1.5);
+          s2FlyGroup.add(gl);
+          s2FlyGroup.visible = false;
+          scene.add(s2FlyGroup);
+        }
+        var sp = S2.santa.root.position;
+        S2.flyP = {
+          t: 0, dur: 1.15,
+          from: new THREE.Vector3(sp.x, 1.35, sp.z),
+          to: new THREE.Vector3(stop.land[0], 0.2, stop.land[1]),
+          stop: stop
+        };
+        s2FlyGroup.visible = true;
+        s2Gold(sp.x, 1.5, sp.z, 8, 0.8, 0.7, 0.7);
+      }
+      var S2_PARCEL_COLS = [[0x9e2436, 0xd9a441], [0x274b73, 0xf0e6d2], [0x2f6e4f, 0xd9a441]];
+      function s2LandParcel(stop) {
+        var ci = S2.parcels.length % 3;
+        var g = makePresent(0.42, 0.36, 0.42, S2_PARCEL_COLS[ci][0], S2_PARCEL_COLS[ci][1]);
+        g.position.set(stop.land[0], 0, stop.land[1]);
+        g.rotation.y = Math.random() * 1.2 - 0.6;
+        g.userData.ixEntry.data.baseRy = g.rotation.y;
+        scene.add(g);
+        S2.parcels.push(g);
+        s2Gold(stop.land[0], 0.8, stop.land[1], 10, 0.9, 0.8, 0.7);
+        stop.who.forEach(function (wi) { var P = people[wi]; if (P) { P.santaT = perfNow; } });
+        while (S2.parcels.length > 3) {
+          var old = null;
+          for (var i = 0; i < S2.parcels.length; i++) {
+            if (S2.parcels[i].userData.ixEntry.t0 < 0) { old = S2.parcels.splice(i, 1)[0]; break; }
           }
-        } else if (S.phase === 'stand') {
-          S.root.position.y = (ch.topY - 1.13) + Math.sin(now * 1.6) * 0.012;
-          var wv = Math.sin(now * 6.5);
-          vOff(B.RightArm, -2.85, 0, -0.30);
-          vOff(B.RightForeArm, -0.25, 0, wv * 0.45);
-          vOff(B.LeftArm, 0.22, 0, 0.30);
-          vOff(B.Head, 0, Math.sin(now * 0.7) * 0.08, 0);
-          if (e >= 4.0) { S.phase = 'fade'; S.t0 = now; spawnBurst(S.root.position.x, ch.topY + 0.6, S.root.position.z, 22, 1.4, 1.0, 0.85, [1, 0.85, 0.5]); }
-        } else if (S.phase === 'fade') {
-          var fk = Math.min(1, e / 1.6);
-          if (S.mat) S.mat.opacity = 1 - fk;
-          S.root.position.y = (ch.topY - 1.13) + fk * 0.35;
-          vOff(B.RightArm, -2.85, 0, -0.30);
-          if (e >= 1.6) {
-            S.phase = 'idle'; S.root.visible = false;
-            if (S.actions.walk) { S.actions.walk.paused = false; S.actions.walk.stop(); }
+          if (!old) break;
+          var ei = interactives.indexOf(old.userData.ixEntry);
+          if (ei >= 0) interactives.splice(ei, 1);
+          s2Gold(old.position.x, 0.7, old.position.z, 12, 1.0, 0.8, 0.7);
+          scene.remove(old);
+        }
+      }
+      /* ---- seated pose (post-mixer offsets, P1 pattern) ---- */
+      function s2SeatedPose() {
+        var B = S2.santa.bones;
+        vOff(B.Spine, 0.16, 0, 0);
+        vOff(B.LeftArm, -0.85, 0, 0.15);
+        vOff(B.RightArm, -0.85, 0, -0.15);
+        vOff(B.LeftForeArm, -0.35, 0, 0);
+        vOff(B.RightForeArm, -0.35, 0, 0);
+        vOff(B.Head, -0.06, 0, 0);
+      }
+      function s2SetDeerClip(name, fade) {
+        if (!S2.deerClipName) S2.deerClipName = {};
+        S2.deerAct.forEach(function (acts, di) {
+          if (S2.deerClipName[di] === name) return;
+          S2.deerClipName[di] = name;
+          Object.keys(acts).forEach(function (k) { if (k !== name) acts[k].fadeOut(fade); });
+          var a = acts[name];
+          if (a) { a.reset(); a.setEffectiveWeight(1); a.fadeIn(fade); a.play(); }
+        });
+      }
+      function s2WalkPause(on) {
+        var w = S2.santa.actions.walk;
+        if (!w) return;
+        if (on) { w.paused = true; w.time = (w.getClip().duration || 1) * 0.25; }
+        else { w.paused = false; w.timeScale = 1; w.play(); }
+      }
+      /* ================= the tick ================= */
+      function tickSanta2(now, dt) {
+        if (!S2.loaded || STILL) return;
+        var S = S2, R = S.santa.root, B = S.santa.bones;
+        var st = S.state, e = now - S.t0;
+        S.santa.mixer.update(dt);
+        S.deerMix.forEach(function (mx) { mx.update(dt); });
+        // blob shadows follow their owners
+        if (S.santaBlob) {
+          if (R.parent === scene) { S.santaBlob.visible = true; S.santaBlob.position.set(R.position.x, 0.015, R.position.z); }
+          else S.santaBlob.visible = false;
+        }
+        // parked glow breathing + tap pulse
+        var pulse = Math.max(0, 1 - (now - S.glowPulse) / 1.6);
+        var glowBase = (st === 'away' || st === 'moonfade' || st === 'returnMoon') ? 0 : (0.12 + 0.03 * Math.sin(now * 1.3) + pulse * 0.25 + (st === 'charge' ? 0.13 * Math.min(1, e / 2) : 0));
+        if (S.teamGlow) S.teamGlow.material.opacity = glowBase;
+        if (S.deerGlow) S.deerGlow.forEach(function (gl) { gl.material.opacity = glowBase * 1.3; });
+        if (S.teamBlob) S.teamBlob.visible = S.team.visible && S.team.position.y < 3;
+        // the parking imprint shows only while the team is away
+        var awayF = (st === 'away') ? 1 : 0;
+        if (S.markRing) {
+          var cur = S.markRing.material.opacity;
+          var tgt = awayF ? 0.30 + 0.08 * Math.sin(now * 1.6) : 0;
+          S.markRing.material.opacity = cur + (tgt - cur) * Math.min(1, dt * 3);
+          if (S.markGlow) S.markGlow.material.opacity = S.markRing.material.opacity * 0.5;
+          if (S.markProxy) S.markProxy.position.y = awayF ? 0.8 : -5;
+        }
+        // parcel in flight (any ground state)
+        if (S.flyP) {
+          var fp = S.flyP; fp.t += dt;
+          var fk = Math.min(1, fp.t / fp.dur);
+          s2FlyGroup.position.lerpVectors(fp.from, fp.to, fk);
+          s2FlyGroup.position.y += Math.sin(fk * Math.PI) * 0.95;
+          s2FlyGroup.rotation.y += dt * 6;
+          if (fk >= 1) { s2FlyGroup.visible = false; var stp = fp.stop; S.flyP = null; s2LandParcel(stp); }
+        }
+        if (st === 'route' || st === 'deliver') {
+          // ambient reactions: townsfolk notice Santa passing
+          for (var pi = 0; pi < people.length; pi++) {
+            var P = people[pi];
+            if (P.fwop || P.santaCool > now) continue;
+            var dx = P.p.g.position.x - R.position.x, dz = P.p.g.position.z - R.position.z;
+            var d2 = dx * dx + dz * dz;
+            if (P.mode === 'run') {
+              if (d2 < 9) { P.santaWaveT = now; P.santaCool = now + 10; }
+            } else if (d2 < 11.5) { P.santaT = now; P.santaCool = now + 9 + (pi % 4); }
           }
         }
-        // the parcel's parabola (throw -> rest beside the stack)
-        if (S.parcelFly) {
-          var pf = S.parcelFly; pf.t += dt;
-          var pk = Math.min(1, pf.t / 0.95);
-          var sx = ch.x, sy = ch.topY + 0.15, sz = ch.z;
-          var lx = ch.x + S.fx * 1.15, ly = ch.topY - 0.88, lz = ch.z + S.fz * 1.15;
-          S.parcel.position.set(sx + (lx - sx) * pk, sy + (ly - sy) * pk + Math.sin(pk * Math.PI) * 1.05, sz + (lz - sz) * pk);
-          if (pk < 1) { S.parcel.rotation.y += dt * 9; S.parcel.rotation.x += dt * 5; }
-          else { S.parcel.rotation.set(0.12, S.yaw + 0.4, 0.06); S.parcelFly = null; }
+        if (st === 'route') {
+          S.u = (S.u + dt * 1.05 / S.routeLen) % 1;
+          var pos = S.route.getPointAt(S.u), tan = S.route.getTangentAt(S.u);
+          R.position.set(pos.x, 0, pos.z);
+          S.yaw = vDampYaw(S.yaw, Math.atan2(tan.x, tan.z), 6, dt);
+          R.rotation.y = S.yaw;
+          for (var si = 0; si < S.stops.length; si++) {
+            var stop = S.stops[si];
+            var du = (stop.u - S.u + 1) % 1;
+            if (du > 0.5) du -= 1;   // just passed
+            if (du < 0 && du > -0.01 && now > stop.cool) {
+              stop.cool = now + 26;
+              S.deliverStop = stop;
+              S.deliverFired = false;
+              s2WalkPause(true);   // he stands to make the offering — no marching legs
+              s2SetState('deliver');
+              break;
+            }
+          }
+        } else if (st === 'deliver') {
+          var dsp = S.deliverStop;
+          S.yaw = vDampYaw(S.yaw, Math.atan2(dsp.face[0] - R.position.x, dsp.face[1] - R.position.z), 6, dt);
+          R.rotation.y = S.yaw;
+          var env = envSin(Math.min(1, e / 3.4), 1);
+          vOff(B.Spine, 0.22 * env, 0, 0);
+          vOff(B.RightArm, -1.85 * env, 0, -0.2 * env);
+          vOff(B.RightForeArm, -0.3 * env, 0, 0);
+          vOff(B.Head, 0.10 * env, 0, 0);
+          if (!S.deliverFired && e >= 0.95) { S.deliverFired = true; s2LaunchParcel(dsp); }
+          if (e >= 3.4) { S.deliverFired = false; dsp.cool = now + 26; s2WalkPause(false); s2SetState('route'); }
+        } else if (st === 'recall') {
+          var rp = S.recallPath, rl = rp.getLength();
+          S.pathU += dt * 1.55 / rl;
+          var rk = Math.min(1, S.pathU);
+          var rpos = rp.getPointAt(rk), rtan = rp.getTangentAt(rk);
+          R.position.set(rpos.x, 0, rpos.z);
+          S.yaw = vDampYaw(S.yaw, Math.atan2(rtan.x, rtan.z), 7, dt);
+          R.rotation.y = S.yaw;
+          if (rk >= 1) {
+            s2WalkPause(true);   // legs still for the climb aboard
+            s2SetState('board');
+          }
+        } else if (st === 'board') {
+          var bk = Math.min(1, e / 1.5);
+          var bFrom = S.team.localToWorld(S2_BOARD.clone());
+          var bToW = S.team.localToWorld(S2_SEAT.clone());
+          R.position.lerpVectors(bFrom, bToW, smootherstep(bk));
+          R.position.y += Math.sin(bk * Math.PI) * 0.35;
+          vOff(B.Spine, 0.18 * bk, 0, 0);
+          S.yaw = vDampYaw(S.yaw, S2_PARK.yaw, 5, dt);
+          R.rotation.y = S.yaw;
+          if (bk >= 1) {
+            S.team.attach(R);
+            S.seated = true;
+            S.standbySince = now;
+            s2SetState('standby');
+            if (S.wantFly) { S.wantFly = false; s2BeginCharge(); }
+          }
+        } else if (st === 'standby') {
+          s2SeatedPose();
+          if (now - S.standbySince > 60) s2SetState('dismount');   // never a dead tableau: he goes back to work
+        } else if (st === 'dismount') {
+          if (!S.dismountFrom) {
+            scene.attach(R);
+            S.dismountFrom = R.position.clone();
+            S.seated = false;
+            s2WalkPause(false);
+          }
+          var dk = Math.min(1, e / 1.3);
+          var dTo = S.team.localToWorld(S2_BOARD.clone().add(new THREE.Vector3(0, 0, 0.6)));
+          R.position.lerpVectors(S.dismountFrom, new THREE.Vector3(dTo.x, 0, dTo.z), smootherstep(dk));
+          R.position.y = Math.sin(dk * Math.PI) * 0.3;
+          S.yaw = vDampYaw(S.yaw, S2_PARK.yaw + 2.2, 5, dt);
+          R.rotation.y = S.yaw;
+          if (dk >= 1) {
+            S.dismountFrom = null;
+            // rejoin the loop at its nearest point
+            var bu = 0, bd = 1e9;
+            for (var qi = 0; qi < 300; qi++) {
+              var qp = S.route.getPointAt(qi / 300);
+              var qd = (qp.x - R.position.x) * (qp.x - R.position.x) + (qp.z - R.position.z) * (qp.z - R.position.z);
+              if (qd < bd) { bd = qd; bu = qi / 300; }
+            }
+            S.u = bu;
+            s2SetState('route');
+          }
+        } else if (st === 'charge') {
+          s2SeatedPose();
+          s2StreamTick(now, envSin(Math.min(1, e / 2.6), 1));
+          if (e > 1.15) {   // the deer stir: heads up, a paw at the snow
+            var pe = envSin(Math.min(1, (e - 1.15) / 1.3), 1);
+            S.deerNodes.forEach(function (nd) {
+              if (nd && nd.Head) vOff(nd.Head, -0.32 * pe, 0, 0);
+              if (nd && nd.Leg_FL) vOff(nd.Leg_FL, Math.sin(e * 9) * 0.30 * pe, 0, 0);
+              if (nd && nd.Shin_FL) vOff(nd.Shin_FL, Math.max(0, Math.sin(e * 9 + 1)) * 0.4 * pe, 0, 0);
+            });
+          }
+          if (e >= 2.6) {
+            s2StreamTick(now, 0);
+            S.path = s2BuildFlightPath();
+            S.pathLen = S.path.getLength();
+            S.pathU = 0;
+            s2SetDeerClip('Run', 0.3);
+            s2SetState('fly');
+          }
+        } else if (st === 'fly' || st === 'returnFly') {
+          tourHoldUntil = Math.max(tourHoldUntil, performance.now() / 1000 + 2);   // the tour camera yields (priority 0 < show 10 < hand 100)
+          if (S.seated) s2SeatedPose();
+          var spd = st === 'fly'
+            ? (3.2 + 10.5 * smootherstep(Math.min(1, S.pathU / 0.16)))
+            : (8.5 + 3.5 * Math.sin(Math.min(1, S.pathU) * Math.PI));
+          S.pathU += dt * spd / S.pathLen;
+          var fu = Math.min(1, S.pathU);
+          var fpos = S.path.getPointAt(fu), ftan = S.path.getTangentAt(fu);
+          var m = new THREE.Matrix4().lookAt(fpos, fpos.clone().add(ftan), new THREE.Vector3(0, 1, 0));
+          var q = new THREE.Quaternion().setFromRotationMatrix(m);
+          // banking from the path's own yaw rate
+          var tanYaw = Math.atan2(ftan.x, ftan.z);
+          if (S.lastTanYaw == null) S.lastTanYaw = tanYaw;
+          var dyaw = tanYaw - S.lastTanYaw;
+          while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+          while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+          S.lastTanYaw = tanYaw;
+          var roll = Math.max(-0.42, Math.min(0.42, (dt > 0 ? dyaw / dt : 0) * spd * 0.045));
+          S.rollCur = (S.rollCur || 0) + (roll - (S.rollCur || 0)) * Math.min(1, dt * 3);
+          q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), S.rollCur));
+          S.team.quaternion.slerp(q, Math.min(1, dt * 5));
+          S.team.position.copy(fpos);
+          if (now - S.lastTrail > 0.35) {
+            S.lastTrail = now;
+            s2Gold(fpos.x, fpos.y - 0.2, fpos.z, 5, 0.7, 1.1, 0.8);
+          }
+          if (fu >= 1) {
+            S.lastTanYaw = null; S.rollCur = 0;
+            if (st === 'fly') {
+              s2Gold(fpos.x, fpos.y, fpos.z, 30, 2.2, 1.2, 0.9);   // the flash that swallows the team
+              S.team.visible = false;
+              s2SetState('moonfade');
+            } else {
+              S.team.position.set(S2_PARK.x, 0, S2_PARK.z);
+              S.settleFrom = S.team.quaternion.clone();
+              s2SetDeerClip('Idle', 0.4);
+              s2Gold(S2_PARK.x, 1.0, S2_PARK.z, 18, 1.4, 1.0, 0.8);
+              s2SetState('settle');
+            }
+          }
+        } else if (st === 'settle') {
+          if (S.seated) s2SeatedPose();
+          // the last of the skid: a damped swing round to the
+          // parked yaw while the snow settles, never a snap
+          var sk = smootherstep(Math.min(1, e / 1.4));
+          S.team.quaternion.slerpQuaternions(S.settleFrom, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, S2_PARK.yaw, 0)), sk);
+          if (e >= 1.4) s2SetState('dismount');
+        } else if (st === 'moonfade') {
+          var mf = e < 2.5 ? (e / 2.5) : (e < 6 ? 1 : Math.max(0, 1 - (e - 6) / 2.5));
+          s2SilOpacity(mf * 0.92);
+          if (e >= 8.5) {
+            s2SilOpacity(0);
+            S.awaySince = now;
+            s2SetState('away');
+            if (S.recallQueued) { S.recallQueued = false; s2BeginReturn(true, true); }
+          }
+        } else if (st === 'away') {
+          if (now - S.awaySince > 180) s2BeginReturn(false, false);   // idle three minutes: they come home on their own (no camera yank)
+        } else if (st === 'returnMoon') {
+          var rm = e < 1.6 ? (e / 1.6) : 1;
+          s2SilOpacity(rm * 0.92);
+          if (e >= 2.2 && !S.returnTrailFired) {
+            S.returnTrailFired = true;
+            // a thread of light from the moon toward town
+            for (var ti = 0; ti <= 6; ti++) {
+              var tp = moonPos.clone().lerp(new THREE.Vector3(-6, 11, -6), ti / 6);
+              s2Gold(tp.x, tp.y, tp.z, 7, 0.9, 1.4, 0.8);
+            }
+          }
+          if (e >= 3.2) {
+            S.returnTrailFired = false;
+            s2SilOpacity(0);
+            s2StartReturnFlight();
+          }
         }
+        SANTA2_POS = (R.parent === scene) ? R.position : S.team.position;
       }
 
       function tickInteractives(now) {
@@ -5487,7 +6021,8 @@
             // is free he performs at THIS chimney; if he is
             // busy or still loading, the starlight alone
             // answers (no queueing, no UI text — DS ruling)
-            if (!d.santaCalled) { d.santaCalled = true; santaRequest(d); }
+            /* (santa2) the chimney Santa act is retired — a tapped
+               chimney answers with starlight only, as before P1 */
             if (e > 1.4) { if (d.glow) d.glow.material.opacity = 0; d.santaCalled = false; it.t0 = -100; continue; }
             if (d.glow) d.glow.material.opacity = 0.55 * envSin(e, 1.4);
           } else if (it.kind === 'snowman') {
@@ -5802,7 +6337,16 @@
           } else if (it.kind === 'moon') {
             if (e > 2.6) { moonFlare = 0; it.t0 = -100; continue; }
             moonFlare = envSin(e, 2.6);
-            if (!d.fired) { d.fired = true; startSleigh(now); }
+            if (!d.fired) { d.fired = true; if (!santa2OnMoonTap(now)) startSleigh(now); }
+          } else if (it.kind === 'santaDeer') {
+            it.t0 = -100;
+            santa2TapDeer();
+          } else if (it.kind === 'santaSleigh') {
+            it.t0 = -100;
+            santa2TapSleigh();
+          } else if (it.kind === 'santaMark') {
+            it.t0 = -100;
+            santa2TapMark();
           }
         }
       }
@@ -6656,7 +7200,7 @@
         if (townReady && !snowFinalized) { snowFinalized = true; finalizeSnow(); }
         tickInteractives(perfNow);
         tickPeople(perfNow, dt);
-        try { tickSanta(perfNow, dt); } catch (e) {}
+        try { tickSanta2(perfNow, dt); } catch (e) { window.__santa2Err = String(e && e.message || e); }
         tickSleigh(perfNow);
         moonHalo.material.opacity = 0.17 + moonFlare * 0.22;
         moonHaloFar.material.opacity = 0.08 + moonFlare * 0.06;
