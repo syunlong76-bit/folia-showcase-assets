@@ -1211,7 +1211,7 @@
         t.s = 0.15 + Math.random() * 0.22;
         t.sp = 1.5 + Math.random() * 3.0;
       }, { opacity: 0.95 });
-      scene.add(sparkle);
+      // (2026-11-30 steady-light pass) ground glitter REMOVED from the scene — a fast-twinkling sparkle layer is exactly the "flashing points" Miller ordered gone. Restore: scene.add(sparkle);
 
       /* ---------------- falling snow ---------------- */
       var snow = buildPoints(1500, function (i, t) {
@@ -1220,7 +1220,7 @@
         var b = 0.8 + Math.random() * 0.2;
         t.c = [b * 0.92, b * 0.96, b];
         t.s = 0.24 + Math.random() * 0.5;   // (snowfix) depth layer one notch up (was 0.19–0.57) to match the near-layer restore; still small, still just depth
-        t.sp = 0.45 + Math.random() * 0.95;
+        t.sp = 0;   // (2026-11-30 steady-light pass) flakes no longer glint while falling — constant per-flake brightness
       }, { snow: true, opacity: 0.92 });
       scene.add(snow);
 
@@ -3571,9 +3571,9 @@
             t.p = pts[i].p;
             t.d = [0, 1, 0];
             t.c = pts[i].c;
-            t.s = 0.3 + (i % 5) * 0.035;
-            t.sp = 0.7 + (i % 7) * 0.31;
-          }, { opacity: 0.95 });
+            t.s = 0.17 + (i % 5) * 0.02;   // (2026-11-30 steady-light pass) was 0.30-0.44 twinkling — projected onto roofs while orbiting it read as roof lights flashing; now small steady soft dots
+            t.sp = 0;
+          }, { opacity: 0.95, soft: true });
           scene.add(canopy);
         })();
 
@@ -8988,9 +8988,8 @@
         for (var dli = 0; dli < dynLights.length; dli++) {
           var dlo = dynLights[dli];
           dlo.light.intensity = dlo.base
-            * (1 + 0.02 * Math.sin(perfNow * 1.1 + dlo.ph) + 0.012 * Math.sin(perfNow * 0.43 + dlo.ph * 1.7))
             * (1 + 0.45 * (dlo.cue || 0) * (0.8 + 0.2 * Math.sin(perfNow * 2.2 + dlo.ph)))
-            * (dlo.pulseMul || 1);
+            * (dlo.pulseMul || 1);   // (2026-11-30 steady-light pass) ambient ±2%/±1.2% lamp flicker removed — lamps burn constant; only lyric-cue and tap-pulse may move them
         }
 
         updateFallingSnow(dt, perfNow);
