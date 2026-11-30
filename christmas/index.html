@@ -5674,7 +5674,29 @@
       var S2_SEAT = new THREE.Vector3(0, 0.05, -0.15);       // Santa root spot inside the sleigh (team space)
       var S2_BOARD = new THREE.Vector3(-1.5, 0, 0.25);       // ground beside the sleigh (team space)
       window.__santa2 = {
-        state: function () { return { state: S2.state, loaded: S2.loaded, parcels: S2.parcels.length, u: +S2.u.toFixed(3), flyP: !!S2.flyP, fired: !!S2.deliverFired, err: window.__santa2Err || null }; },
+        state: function () { return { state: S2.state, loaded: S2.loaded, parcels: S2.parcels.length, u: +S2.u.toFixed(3), pathU: +S2.pathU.toFixed(3), flyP: !!S2.flyP, fired: !!S2.deliverFired, spiralU: S2.spiralEndU == null ? null : +S2.spiralEndU.toFixed(3), err: window.__santa2Err || null }; },
+        testRecall: function (x, z) {   // (santaflight) audit hook: build (do not walk) the recall path from an arbitrary spot
+          if (!S2.team) return null;
+          var bp = S2.team.localToWorld(S2_BOARD.clone());
+          S2.recallPath = s2BuildRecallPath(new THREE.Vector3(x, 0, z), bp);
+          return S2.recallPtsList;
+        },
+        flyPathPts: function () {   // (santaflight) audit hook: sample the built flight path
+          if (!S2.flyP) return null;
+          var pts = [], N = 240;
+          for (var i = 0; i <= N; i++) { var p = S2.flyP.getPointAt(i / N); pts.push([+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)]); }
+          return { pts: pts, spiralStartU: S2.spiralStartU, spiralEndU: S2.spiralEndU, len: +S2.flyP.getLength().toFixed(1) };
+        },
+        head: function () { return S2.headProbe || null; },
+        headReset: function () { S2.headProbe = null; },
+        headNow: function () { var hp = S2.headProbe; return (hp && hp.lastPitch != null) ? { yaw: +hp.lastYawDev.toFixed(1), pitch: +hp.lastPitch.toFixed(1) } : null; },   // (santafix) read-only head-angle sampler
+        recallWaypoints: function () { return S2.recallPtsList || null; },   // (santaflight) the recall path's waypoint list
+        recallPts: function () {   // (santaflight) sampled XZ points of the live recall path, for the fence-crossing audit
+          if (!S2.recallPath) return null;
+          var out = [], N = 300;
+          for (var i = 0; i <= N; i++) { var p = S2.recallPath.getPointAt(i / N); out.push([+p.x.toFixed(3), +p.z.toFixed(3)]); }
+          return out;
+        },
         stats: function () { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps: window.__fps }; },
         deliver: function () {   // test helper: jump the loop to just before the next stop
           if (S2.state !== 'route') return;
@@ -5774,6 +5796,76 @@
           s2StreamPos[i * 3 + 2] = p.z + j * Math.sin(i * 2.3);
         }
         s2Stream.geometry.attributes.position.needsUpdate = true;
+      }
+      /* ---- (santaflight) the light-trail: a dedicated pool
+         (never the lyric pool) that pours from under the sleigh
+         for the whole flight. Points are born in world space and
+         STAY where they were laid — that is what lets the flight
+         path draw a picture in the air. 'tree' points (laid while
+         the sleigh spirals) persist until the drawing completes,
+         then the whole light-tree dissolves over ~8 s (commit);
+         'tail' points (departure + the flight home) fade on
+         their own short clock. One Points, one draw call. ---- */
+      var S2_TRAIL_N = 2400, s2TrailPts = null;
+      var s2TrailPos = null, s2TrailCol = null, s2TrailBirth = null, s2TrailFade = null, s2TrailEnd = null, s2TrailTree = null, s2TrailHead = 0;
+      (function buildS2Trail() {
+        var geo = new THREE.BufferGeometry();
+        s2TrailPos = new Float32Array(S2_TRAIL_N * 3);
+        s2TrailCol = new Float32Array(S2_TRAIL_N * 3);
+        s2TrailBirth = new Float32Array(S2_TRAIL_N).fill(-1);
+        s2TrailFade = new Float32Array(S2_TRAIL_N);
+        s2TrailEnd = new Float32Array(S2_TRAIL_N);
+        s2TrailTree = new Uint8Array(S2_TRAIL_N);
+        geo.setAttribute('position', new THREE.BufferAttribute(s2TrailPos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(s2TrailCol, 3));
+        var m = new THREE.PointsMaterial({ map: softTex, size: 0.6, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        s2TrailPts = new THREE.Points(geo, m);
+        s2TrailPts.frustumCulled = false;
+        s2TrailPts.visible = false;
+        scene.add(s2TrailPts);
+      })();
+      function s2TrailEmit(p, now, tree) {
+        var i = s2TrailHead; s2TrailHead = (s2TrailHead + 1) % S2_TRAIL_N;
+        s2TrailPos[i * 3] = p.x; s2TrailPos[i * 3 + 1] = p.y; s2TrailPos[i * 3 + 2] = p.z;
+        s2TrailBirth[i] = now;
+        s2TrailTree[i] = tree ? 1 : 0;
+        if (tree) {
+          s2TrailFade[i] = Infinity; s2TrailEnd[i] = Infinity;
+          if (S2.trailTreeT0 == null) S2.trailTreeT0 = now;
+          S2.trailTreeT1 = now;
+        } else {
+          s2TrailFade[i] = now + 2.0; s2TrailEnd[i] = now + 3.4;
+        }
+      }
+      function s2TrailCommitTree(now) {
+        var t0 = S2.trailTreeT0 == null ? now : S2.trailTreeT0;
+        var span = Math.max(1, (S2.trailTreeT1 == null ? now : S2.trailTreeT1) - t0);
+        for (var i = 0; i < S2_TRAIL_N; i++) {
+          if (s2TrailBirth[i] < 0 || !s2TrailTree[i]) continue;
+          var frac = Math.max(0, Math.min(1, (s2TrailBirth[i] - t0) / span));
+          s2TrailFade[i] = now + 1.0 + frac * 1.0;   // a breath of stillness, dissolving top-first
+          s2TrailEnd[i] = s2TrailFade[i] + 6.0;     // gone by ~8 s after the drawing completes
+        }
+      }
+      function s2TrailTick(now) {
+        if (!s2TrailPts) return;
+        var alive = 0;
+        for (var i = 0; i < S2_TRAIL_N; i++) {
+          if (s2TrailBirth[i] < 0) continue;
+          var b;
+          if (now < s2TrailFade[i]) b = 1;
+          else if (now >= s2TrailEnd[i]) { s2TrailBirth[i] = -1; s2TrailCol[i * 3] = s2TrailCol[i * 3 + 1] = s2TrailCol[i * 3 + 2] = 0; continue; }
+          else b = 1 - (now - s2TrailFade[i]) / (s2TrailEnd[i] - s2TrailFade[i]);
+          alive++;
+          var tw = 0.88 + 0.12 * Math.sin(now * 6 + i * 1.93);
+          s2TrailCol[i * 3] = 1.0 * b * tw; s2TrailCol[i * 3 + 1] = 0.84 * b * tw; s2TrailCol[i * 3 + 2] = 0.48 * b * tw;
+        }
+        S2.trailAlive = alive;
+        s2TrailPts.visible = alive > 0;
+        if (alive > 0) {
+          s2TrailPts.geometry.attributes.color.needsUpdate = true;
+          s2TrailPts.geometry.attributes.position.needsUpdate = true;
+        }
       }
       /* ---- loaders: Santa (reprise of the P1 rig, minus the
          fade clone's purpose — he is a resident now), deer, sleigh */
@@ -5932,6 +6024,98 @@
         if (S2.santa.actions.walk) { S2.santa.actions.walk.reset(); S2.santa.actions.walk.setEffectiveWeight(1); S2.santa.actions.walk.play(); }
         s2SetState('route');
       }
+      /* (santaflight) the way home NEVER crosses the picket
+         fence (Miller's phone: the old straight Bezier walked
+         him through it). The fence is a ring at r 4.05 around
+         the tree with one gap — angles (3.53, 5.16) rad on the
+         north side, facing the parked team. Every recall routes
+         through that gap:
+           · already inside the ring  -> straight to the inner
+             approach point (a chord of a circle stays inside);
+           · in the mouth sector proper (a0 in (4.50, 5.10),
+             the team's front yard) -> dip outside to PRE, then
+             in through the gap's east edge at MOUTH;
+           · just west of the gap outside -> in through the
+             gap centre (GATE_OUT -> GATE_IN);
+           · anywhere else -> an exterior skirt at r 5.15
+             (clear of the fence at 4.05 and of the benches'
+             inner edge at ~5.42), walked the SHORT way round
+             (either direction) to the gate angle, then in
+             through the gap centre.
+         The path is a polyline (CurvePath of straight legs), so
+         what is audited is exactly what he walks. */
+      function s2BuildRecallPath(from, bp) {
+        var GATE_OUT = [-1.86, -4.97], GATE_IN = [-1.42, -3.79], APPR = [0.10, -2.55];
+        var PRE = [1.90, -4.35], MOUTH = [1.30, -2.95], GATE_A = 4.35;
+        var pts = [[from.x, from.z]];
+        var r0 = Math.hypot(from.x, from.z);
+        var a0 = Math.atan2(from.z, from.x); if (a0 < 0) a0 += Math.PI * 2;
+        // Each fence panel is a TANGENT board through its post
+        // (r 4.05): its line sits at 4.05/cos(delta) along a ray,
+        // so a start can be INSIDE a panel's line while its r is
+        // still >= 3.95 — route waypoint (2.2,-3.4) sits in panel
+        // k=9's notch exactly like that, and any outward first
+        // step from there crosses the board. Inside-the-line
+        // starts are already inside the fence for routing
+        // purposes: straight to the inner approach point.
+        var insideLine = false, camA2 = Math.atan2(Math.cos(0.55), Math.sin(0.55));
+        for (var pk = 0; pk < 11; pk++) {
+          var pa = 0.35 + pk * Math.PI * 2 / 11;
+          var dk = Math.abs(((pa - camA2) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+          if (dk > Math.PI - 0.85) continue;   // the opening — no panel there
+          var pd = ((a0 - pa + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          if (Math.abs(pd) < 0.311 && r0 < 4.05 / Math.cos(pd)) { insideLine = true; break; }
+        }
+        if (r0 < 3.95 || insideLine) {
+          pts.push(APPR);
+        } else if (a0 > 4.50 && a0 < 5.10) {
+          // funnel through the mouth — only trusted up to 5.10:
+          // the sector audit caught a start at a0 = 5.29 (route
+          // waypoint (2.2,-3.4), hugging the ring just past the
+          // opening's east edge) crossing fence segment k=9's west
+          // tip on this branch's first leg. Beyond 5.10 the mouth
+          // corridor no longer exists; the skirt below takes those
+          // starts DOWN (decreasing angle, the short way) instead.
+          pts.push(PRE); pts.push(MOUTH);
+        } else if (a0 > GATE_A && a0 <= 4.50) {
+          pts.push(GATE_OUT); pts.push(GATE_IN); pts.push(APPR);
+        } else {
+          // outside skirt at r 5.15 (fence ends at r ~4.25, bench
+          // inner edge ~5.42): walk the ring the SHORT way round
+          // to the gate angle, either direction, <=0.5 rad steps.
+          // First step radially OUT to the skirt circle when he
+          // starts inside it — the audit's tightest passes (7-13
+          // cm) were all first legs cutting past a fence tip.
+          if (r0 < 5.4) pts.push([Math.cos(a0) * 5.15, Math.sin(a0) * 5.15]);
+          var dUp = ((GATE_A - a0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          var dDn = ((a0 - GATE_A) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          if (dDn < dUp) {
+            var nD = Math.max(1, Math.ceil(dDn / 0.5));
+            for (var j2 = 1; j2 <= nD; j2++) {
+              var aD = a0 - dDn * (j2 / nD);
+              pts.push([Math.cos(aD) * 5.15, Math.sin(aD) * 5.15]);
+            }
+          } else {
+            var aEnd = a0 + dUp;
+            var nU = Math.max(1, Math.ceil(dUp / 0.5));
+            for (var i2 = 1; i2 <= nU; i2++) {
+              var aU = a0 + (aEnd - a0) * (i2 / nU);
+              pts.push([Math.cos(aU) * 5.15, Math.sin(aU) * 5.15]);
+            }
+          }
+          pts.push(GATE_OUT); pts.push(GATE_IN); pts.push(APPR);
+        }
+        pts.push([bp.x, bp.z]);
+        var path = new THREE.CurvePath();
+        for (var j = 0; j + 1 < pts.length; j++) {
+          if (Math.hypot(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]) < 1e-6) continue;   // no zero-length legs
+          path.add(new THREE.LineCurve3(
+            new THREE.Vector3(pts[j][0], 0, pts[j][1]),
+            new THREE.Vector3(pts[j + 1][0], 0, pts[j + 1][1])));
+        }
+        S2.recallPtsList = pts;
+        return path;
+      }
       /* ---- taps (called from tickInteractives) ---- */
       function santa2TapDeer() {
         if (!S2.loaded) return;
@@ -5939,10 +6123,7 @@
           S2.glowPulse = perfNow;
           var bp = S2.team.localToWorld(S2_BOARD.clone());
           var from = S2.santa.root.position.clone();
-          var mid = from.clone().add(bp).multiplyScalar(0.5); mid.y = 0;
-          S2.recallPath = new THREE.QuadraticBezierCurve3(
-            new THREE.Vector3(from.x, 0, from.z),
-            mid, new THREE.Vector3(bp.x, 0, bp.z));
+          S2.recallPath = s2BuildRecallPath(from, bp);
           S2.pathU = 0;
           s2WalkPause(false);   // in case a delivery had him standing still
           if (S2.santa.actions.walk) S2.santa.actions.walk.timeScale = 1.35;
@@ -5985,6 +6166,7 @@
         S2.path = s2BuildReturnPath();
         S2.pathLen = S2.path.getLength();
         S2.pathU = 0;
+        S2.trailLast = null;
         s2SetDeerClip('Run', 0.3);
         s2SetState('returnFly');
         if (S2.returnKick && !dragging) flyTo({ theta: view.theta, phi: 1.13, radius: Math.max(view.radius, 16.5), target: new THREE.Vector3(0, 5.0, 0) }, 2.4, 'user');
@@ -6001,16 +6183,46 @@
         return out;
       }
       function s2BuildFlightPath() {
+        /* (santaflight) rebuilt to Miller's spec: climb east of
+           the tree, then a conical helix around it — in at the
+           top (r 2, h 16), spiralling down and outward to r 9.5
+           at h 6 over 2.25 turns — so the light-trail pouring
+           from under the sleigh draws a Christmas tree bigger
+           than the plaza tree itself; then away north-west to
+           the moon (the silhouette crossfade takes over there).
+           The helix start angle (1.83 rad, angle increasing) is
+           chosen so the helix's entry tangent runs −x, matching
+           the climb's arrival heading — no kink at the join. */
         var pts = [new THREE.Vector3(S2_PARK.x, 0, S2_PARK.z),
-          new THREE.Vector3(3.2, 0.05, -4.85), new THREE.Vector3(6.4, 0.6, -4.2),
-          new THREE.Vector3(9.2, 2.8, -2.2), new THREE.Vector3(10.6, 6.0, 0.8),
-          new THREE.Vector3(Math.cos(0.07) * 8.4, 11, Math.sin(0.07) * 8.4)];
-        s2OrbitPts(0.07, -Math.PI * 2 + 0.07, 11, pts);            // one full circle
-        s2OrbitPts(-Math.PI * 2 + 0.07, -Math.PI * 2 - 0.79, 11.6, pts);   // out the north-east gate, heading NW
-        pts.push(new THREE.Vector3(-0.5, 13.5, -11), new THREE.Vector3(-8, 15.5, -17),
-          new THREE.Vector3(-16, 17, -25), new THREE.Vector3(-26, 18.5, -34),
-          new THREE.Vector3(-38, 19.5, -43), new THREE.Vector3(-46, 19.9, -50));
-        return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+          new THREE.Vector3(3.2, 0.05, -4.85), new THREE.Vector3(6.2, 1.5, -3.0),
+          new THREE.Vector3(8.0, 5.5, 0.5), new THREE.Vector3(6.8, 11.0, 2.6),
+          new THREE.Vector3(3.4, 15.0, 2.4)];
+        var A0 = 1.83, TURNS = 2.25, NSTEPS = 45, helixEndIdx = -1;
+        for (var hi = 0; hi <= NSTEPS; hi++) {
+          var ht = hi / NSTEPS;
+          var ha = A0 + Math.PI * 2 * TURNS * ht;
+          var hr = 2 + 7.5 * ht, hy = 16 - 10 * ht;
+          pts.push(new THREE.Vector3(Math.cos(ha) * hr, hy, Math.sin(ha) * hr));
+          if (hi === NSTEPS) helixEndIdx = pts.length - 1;
+        }
+        pts.push(new THREE.Vector3(-10.5, 8.0, -12), new THREE.Vector3(-13, 11.5, -21),
+          new THREE.Vector3(-20, 16.5, -28), new THREE.Vector3(-33, 18.5, -39),
+          new THREE.Vector3(-46, 19.9, -50));
+        var curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+        // where the drawing starts and ends, as path parameters
+        // — located by sampling, not assumed
+        function uNearPt(tp) {
+          var bu2 = 0, bd2 = 1e9;
+          for (var si = 0; si <= 900; si++) {
+            var sp2 = curve.getPointAt(si / 900);
+            var sd = sp2.distanceToSquared(tp);
+            if (sd < bd2) { bd2 = sd; bu2 = si / 900; }
+          }
+          return bu2;
+        }
+        S2.spiralStartU = uNearPt(pts[6]);            // first helix point (top of the tree)
+        S2.spiralEndU = uNearPt(pts[helixEndIdx]);    // last helix point (bottom of the tree)
+        return curve;
       }
       function s2BuildReturnPath() {
         var pts = [new THREE.Vector3(-40, 19.5, -40), new THREE.Vector3(-26, 16.5, -27),
@@ -6071,6 +6283,21 @@
           scene.remove(old);
         }
       }
+      /* (santafix) Santa's head, hard-clamped: every post-mixer
+         head offset for the Grab3D rig goes through here — yaw
+         ±40°, pitch −10°..+20°. The mixer rewrites the bone from
+         the clip every frame, so clamping the offset clamps the
+         result; no head channel anywhere else (delivery's is
+         deleted outright — Miller's phone verdict: any head/neck
+         motion there reads uncanny). */
+      var S2_HEAD_YAW = 0.698, S2_HEAD_P_LO = -0.175, S2_HEAD_P_HI = 0.349;
+      var _s2q1 = new THREE.Quaternion(), _s2q2 = new THREE.Quaternion(), _s2e = new THREE.Euler(), _s2v = new THREE.Vector3();
+      var S2_FLIP_Y = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+      function s2HeadOff(x, y) {
+        var cx = Math.max(S2_HEAD_P_LO, Math.min(S2_HEAD_P_HI, x || 0));
+        var cy = Math.max(-S2_HEAD_YAW, Math.min(S2_HEAD_YAW, y || 0));
+        vOff(S2.santa.bones.Head, cx, cy, 0);
+      }
       /* ---- seated pose (post-mixer offsets, P1 pattern) ---- */
       function s2SeatedPose() {
         var B = S2.santa.bones;
@@ -6079,7 +6306,7 @@
         vOff(B.RightArm, -0.85, 0, -0.15);
         vOff(B.LeftForeArm, -0.35, 0, 0);
         vOff(B.RightForeArm, -0.35, 0, 0);
-        vOff(B.Head, -0.06, 0, 0);
+        s2HeadOff(-0.06, 0);
       }
       function s2SetDeerClip(name, fade) {
         if (!S2.deerClipName) S2.deerClipName = {};
@@ -6104,6 +6331,36 @@
         var st = S.state, e = now - S.t0;
         S.santa.mixer.update(dt);
         S.deerMix.forEach(function (mx) { mx.update(dt); });
+        // (santafix) head probe v2: where does his FACE point,
+        // relative to his body? The facing axis is calibrated
+        // once (whichever head-local axis maps onto the root's
+        // forward), then yaw deviation / elevation of that axis
+        // are sampled every frame with running maxima. (A raw
+        // Euler decomposition of the bone chain reads bind-pose
+        // axis conventions, not the face — it reported a phantom
+        // 67° "pitch" on a head the clip audit proved moves ±3°.)
+        if (B.Head) {
+          R.getWorldQuaternion(_s2q1); B.Head.getWorldQuaternion(_s2q2);
+          _s2q1.invert(); _s2q2.premultiply(_s2q1);   // head orientation in root space
+          if (!S.headProbe) {
+            var axC = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], axBest = null, axD = -2;
+            for (var axi = 0; axi < 6; axi++) {
+              _s2v.set(axC[axi][0], axC[axi][1], axC[axi][2]).applyQuaternion(_s2q2);
+              if (_s2v.z > axD) { axD = _s2v.z; axBest = axC[axi]; }
+            }
+            S.headProbe = { axis: axBest, align: +axD.toFixed(3), maxYawDev: 0, minPitch: 0, maxPitch: 0, maxStep: 0, lastYawDev: null };
+          }
+          var hp = S.headProbe;
+          _s2v.set(hp.axis[0], hp.axis[1], hp.axis[2]).applyQuaternion(_s2q2).normalize();
+          var hYaw = Math.atan2(_s2v.x, _s2v.z) * 57.2958;
+          var hPitch = Math.asin(Math.max(-1, Math.min(1, _s2v.y))) * 57.2958;
+          if (Math.abs(hYaw) > hp.maxYawDev) hp.maxYawDev = Math.abs(hYaw);
+          if (hPitch < hp.minPitch) hp.minPitch = hPitch;
+          if (hPitch > hp.maxPitch) hp.maxPitch = hPitch;
+          if (hp.lastYawDev != null) { var hStep = Math.abs(hYaw - hp.lastYawDev); if (hStep > hp.maxStep) hp.maxStep = hStep; }
+          hp.lastYawDev = hYaw; hp.lastPitch = hPitch;
+        }
+        s2TrailTick(now);
         // blob shadows follow their owners
         if (S.santaBlob) {
           if (R.parent === scene) { S.santaBlob.visible = true; S.santaBlob.position.set(R.position.x, 0.015, R.position.z); }
@@ -6166,13 +6423,20 @@
           }
         } else if (st === 'deliver') {
           var dsp = S.deliverStop;
-          S.yaw = vDampYaw(S.yaw, Math.atan2(dsp.face[0] - R.position.x, dsp.face[1] - R.position.z), 6, dt);
+          // (santafix) the turn toward the recipient is a slow
+          // settle now (k 6 -> 2.5): at k=6 the whole body — head
+          // rigid on top, walk frozen mid-stride — whipped ~130°
+          // in half a second, which is what read as the spinning
+          // head/neck on the phone.
+          S.yaw = vDampYaw(S.yaw, Math.atan2(dsp.face[0] - R.position.x, dsp.face[1] - R.position.z), 2.5, dt);
           R.rotation.y = S.yaw;
           var env = envSin(Math.min(1, e / 3.4), 1);
           vOff(B.Spine, 0.22 * env, 0, 0);
           vOff(B.RightArm, -1.85 * env, 0, -0.2 * env);
           vOff(B.RightForeArm, -0.3 * env, 0, 0);
-          vOff(B.Head, 0.10 * env, 0, 0);
+          // (santafix) no head channel during delivery — the
+          // offering is spine lean + raised arm only, head stays
+          // at the clip's natural forward pose.
           if (!S.deliverFired && e >= 0.95) { S.deliverFired = true; s2LaunchParcel(dsp); }
           if (e >= 3.4) { S.deliverFired = false; dsp.cool = now + 26; s2WalkPause(false); s2SetState('route'); }
         } else if (st === 'recall') {
@@ -6184,20 +6448,28 @@
           S.yaw = vDampYaw(S.yaw, Math.atan2(rtan.x, rtan.z), 7, dt);
           R.rotation.y = S.yaw;
           if (rk >= 1) {
-            s2WalkPause(true);   // legs still for the climb aboard
+            // (santaflight) no frozen mid-stride pose for the
+            // step up — the walk plays straight into boarding
             s2SetState('board');
           }
         } else if (st === 'board') {
-          var bk = Math.min(1, e / 1.5);
+          // (santaflight) boarding, simplified per Miller's phone
+          // verdict (the old version turned his head, swung his
+          // arms and bent his spine): a plain step-up arc from the
+          // ground point to the seat — no head/neck/arm/spine
+          // offsets at all in this state, the walk clip (still
+          // playing) supplies the legs, and it freezes on its
+          // current frame the moment he is seated.
+          var bk = Math.min(1, e / 1.2);
           var bFrom = S.team.localToWorld(S2_BOARD.clone());
           var bToW = S.team.localToWorld(S2_SEAT.clone());
           R.position.lerpVectors(bFrom, bToW, smootherstep(bk));
-          R.position.y += Math.sin(bk * Math.PI) * 0.35;
-          vOff(B.Spine, 0.18 * bk, 0, 0);
+          R.position.y += Math.sin(bk * Math.PI) * 0.22;
           S.yaw = vDampYaw(S.yaw, S2_PARK.yaw, 5, dt);
           R.rotation.y = S.yaw;
           if (bk >= 1) {
             S.team.attach(R);
+            if (S.santa.actions.walk) { S.santa.actions.walk.paused = true; S.santa.actions.walk.timeScale = 1; }
             S.seated = true;
             S.standbySince = now;
             s2SetState('standby');
@@ -6247,20 +6519,36 @@
             S.path = s2BuildFlightPath();
             S.pathLen = S.path.getLength();
             S.pathU = 0;
+            S.treeDone = false; S.trailLast = null; S.trailTreeT0 = null; S.trailTreeT1 = null;
             s2SetDeerClip('Run', 0.3);
             s2SetState('fly');
           }
         } else if (st === 'fly' || st === 'returnFly') {
           tourHoldUntil = Math.max(tourHoldUntil, performance.now() / 1000 + 2);   // the tour camera yields (priority 0 < show 10 < hand 100)
           if (S.seated) s2SeatedPose();
+          // (santaflight) pace: a draughtsman's hand on the
+          // climb + spiral (~8 m/s, even ribbon), then the
+          // departure for the moon opens up
+          var sEnd = (st === 'fly' && S.spiralEndU != null) ? S.spiralEndU : 1;
           var spd = st === 'fly'
-            ? (3.2 + 10.5 * smootherstep(Math.min(1, S.pathU / 0.16)))
+            ? (S.pathU < sEnd
+              ? (3.4 + 4.6 * smootherstep(Math.min(1, S.pathU / 0.08)))
+              : (9.5 + 6.5 * smootherstep(Math.min(1, (S.pathU - sEnd) / Math.max(0.05, 1 - sEnd)))))
             : (8.5 + 3.5 * Math.sin(Math.min(1, S.pathU) * Math.PI));
           S.pathU += dt * spd / S.pathLen;
           var fu = Math.min(1, S.pathU);
           var fpos = S.path.getPointAt(fu), ftan = S.path.getTangentAt(fu);
           var m = new THREE.Matrix4().lookAt(fpos, fpos.clone().add(ftan), new THREE.Vector3(0, 1, 0));
           var q = new THREE.Quaternion().setFromRotationMatrix(m);
+          /* (santaflight) Matrix4.lookAt aims the local −Z axis
+             along the travel direction (camera convention) — but
+             the team is BUILT facing +Z (deer at local z +2.3 /
+             +3.6, heads at +z in the model). Unflipped, the whole
+             team flew tail-first both ways, which is exactly
+             Miller's "倒着走". Flip π about Y so the deer lead;
+             the bank sign flips with it (the roll axis is the
+             forward axis now), preserving the world-space bank. */
+          q.multiply(S2_FLIP_Y);
           // banking from the path's own yaw rate
           var tanYaw = Math.atan2(ftan.x, ftan.z);
           if (S.lastTanYaw == null) S.lastTanYaw = tanYaw;
@@ -6268,15 +6556,28 @@
           while (dyaw > Math.PI) dyaw -= Math.PI * 2;
           while (dyaw < -Math.PI) dyaw += Math.PI * 2;
           S.lastTanYaw = tanYaw;
-          var roll = Math.max(-0.42, Math.min(0.42, (dt > 0 ? dyaw / dt : 0) * spd * 0.045));
+          var roll = Math.max(-0.42, Math.min(0.42, (dt > 0 ? dyaw / dt : 0) * spd * -0.045));
           S.rollCur = (S.rollCur || 0) + (roll - (S.rollCur || 0)) * Math.min(1, dt * 3);
           q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), S.rollCur));
           S.team.quaternion.slerp(q, Math.min(1, dt * 5));
           S.team.position.copy(fpos);
-          if (now - S.lastTrail > 0.35) {
-            S.lastTrail = now;
-            s2Gold(fpos.x, fpos.y - 0.2, fpos.z, 5, 0.7, 1.1, 0.8);
+          // (santaflight) the light pours from under the sleigh
+          // for the whole flight and stays where it fell
+          var emitP = S.team.localToWorld(_s2c.set(0, -0.55, 0.4));
+          var inSpiral = st === 'fly' && S.spiralStartU != null && fu >= S.spiralStartU && fu < sEnd;
+          if (!S.trailLast) { S.trailLast = emitP.clone(); s2TrailEmit(emitP, now, inSpiral); }
+          else {
+            var segLen = emitP.distanceTo(S.trailLast);
+            var nEmit = Math.min(10, Math.floor(segLen / 0.13));
+            for (var ei = 1; ei <= nEmit; ei++) {
+              _s2a.lerpVectors(S.trailLast, emitP, ei / nEmit);
+              s2TrailEmit(_s2a, now, inSpiral);
+            }
+            if (nEmit > 0) S.trailLast.copy(emitP);
           }
+          // the drawing is complete: the light-tree stays in the
+          // air and dissolves over ~8 s while the team flies on
+          if (st === 'fly' && !S.treeDone && fu >= sEnd) { S.treeDone = true; s2TrailCommitTree(now); }
           if (fu >= 1) {
             S.lastTanYaw = null; S.rollCur = 0;
             if (st === 'fly') {
