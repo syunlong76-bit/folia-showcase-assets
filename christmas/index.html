@@ -1465,6 +1465,7 @@
       }
       var STRING_WARM = [1.0, 0.80, 0.52];
       function buildStringLights() {
+        return;   // (2026-11-30 Miller, final word after three softening rounds: "我要的是这些闪光点消失" — the building outline string lights are REMOVED, not dimmed. Restore by deleting this line.)
         if (!stringPts.length) return;
         var pts = stringPts;
         var sys = buildPoints(pts.length, function (i, t) {
