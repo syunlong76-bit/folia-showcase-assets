@@ -4908,22 +4908,43 @@
         for (var i = 0; i < n && pool.length; i++) out.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
         return out;
       }
-      function launchFirework(x, y, z, delay, fromY) {
+      var fwShellsFired = 0;   // (fwvolley) probe counter: shells launched, exposed on __fwshow
+      function launchFirework(x, y, z, delay, fromY, forceType) {
         delay = delay || 0;
+        fwShellsFired++;
         // the rocket: a sparkling trail climbing from the ground
-        // to the burst point over ~1.05 s, the burst born at apex
-        // (fwshow) fromY lets the trail start at the crate mouth
-        // instead of ground level; default keeps the old behaviour
-        var RISE = 1.05, TRAIL = 44, baseY = (fromY != null ? fromY : 0.6);
+        // to the burst point, the burst born at apex.
+        // (fwvolley) Miller 13:01: the crate stays on the main
+        // street, but the burst must happen over the PLAZA — in
+        // the default view the crate's own sky sits behind the
+        // camera, so shells over the crate were invisible on
+        // page one. The rocket now leaves the crate mouth and
+        // flies a ballistic ARC to the burst point: a quadratic
+        // bezier whose control point sits high over the crate,
+        // so the first beat is near-vertical and then it bends
+        // over the town. Trail sparks are born along the curve,
+        // so the tail follows the arc. (fwshow) fromY still
+        // starts the trail at the crate mouth.
+        var RISE = 1.5, TRAIL = 60, baseY = (fromY != null ? fromY : 0.6);
+        var rox = FW_BOX.x, roz = FW_BOX.z;
+        var rcx = rox, rcy = y * 0.96, rcz = roz;
         for (var ti = 0; ti < TRAIL; ti++) {
-          var tf = ti / TRAIL;
+          var tf = ti / TRAIL, iu = 1 - tf;
           fwPut(
-            x + (Math.random() - 0.5) * 0.14, baseY + (y - baseY) * tf, z + (Math.random() - 0.5) * 0.14,
-            (Math.random() - 0.5) * 0.5, 1.5 + Math.random() * 0.8, (Math.random() - 0.5) * 0.5,
+            iu * iu * rox + 2 * iu * tf * rcx + tf * tf * x + (Math.random() - 0.5) * 0.14,
+            iu * iu * baseY + 2 * iu * tf * rcy + tf * tf * y,
+            iu * iu * roz + 2 * iu * tf * rcz + tf * tf * z + (Math.random() - 0.5) * 0.14,
+            (Math.random() - 0.5) * 0.5, 0.6 + Math.random() * 0.6, (Math.random() - 0.5) * 0.5,
             [1, 0.85, 0.55], perfNow + delay + tf * RISE, 0.5 + Math.random() * 0.3, 0.34, 0.35);
         }
         var bt = delay + RISE;
-        var type = Math.random();
+        // (fwvolley) shell types are numbered now — a volley
+        // deals one of each, in shuffled order, via forceType:
+        // 0 peony, 1 ring, 2 willow, 3 sphere+secondaries,
+        // 4 double ring. Unforced picks keep a similar mix.
+        var tr = Math.random();
+        var type = (forceType != null) ? forceType
+          : (tr < 0.34 ? 0 : tr < 0.52 ? 1 : tr < 0.70 ? 2 : tr < 0.85 ? 3 : 4);
         // (fwbig) Miller 12:09: the restored dd5 shells read too
         // small, too dim, too few colours on his phone. Same dd5
         // visual language (shader, twinkle, star separation), one
@@ -4938,13 +4959,13 @@
         // shell's visible radius — it also scales the
         // snow-curtain push below.
         var fxCol = null, fxR = 12, fxAmp = 1, fxFront = 9, fxLife = 4;
-        if (type < 0.42) {
+        if (type === 0) {
           // peony sphere: 1150 stars, SIX colours in one shell
           var colsP = pickCols(6);
           spawnBurst(x, y, z, 1150, 9.0, 4.1, 0.66, null, colsP, bt);
           spawnCrackle(x, y, z, 9.0, 4.1, 170, bt, 0.72);
           fxCol = colsP[0]; fxR = 13.5; fxAmp = 1.0; fxFront = 9.9; fxLife = 4.1;
-        } else if (type < 0.62) {
+        } else if (type === 1) {
           // ring: 800 stars in one tilted plane + a small core
           var nth = Math.random() * Math.PI * 2, nph = Math.acos(2 * Math.random() - 1);
           var nnx = Math.sin(nph) * Math.cos(nth), nny = Math.cos(nph), nnz = Math.sin(nph) * Math.sin(nth);
@@ -4956,12 +4977,12 @@
           spawnBurst(x, y, z, 230, 3.5, 2.8, 0.54, null, pickCols(2, colsR), bt);
           spawnCrackle(x, y, z, 9.4, 3.8, 120, bt, 0.85);
           fxCol = colsR[0]; fxR = 14.0; fxAmp = 0.9; fxFront = 10.5; fxLife = 3.8;
-        } else if (type < 0.82) {
+        } else if (type === 2) {
           // willow: 1180 gold stars in five warm shades, tight speeds, long droop
           spawnBurst(x, y, z, 1180, 6.9, 5.8, 0.62, null, [[1, 0.8, 0.4], [1, 0.68, 0.3], [0.98, 0.85, 0.55], [1, 0.62, 0.32], [1, 0.9, 0.68]], bt, { grav: 2.7, tight: true });
           spawnCrackle(x, y, z, 6.9, 5.8, 175, bt, 0.91);
           fxCol = [1, 0.8, 0.4]; fxR = 10.5; fxAmp = 0.7; fxFront = 7.6; fxLife = 5.8;
-        } else {
+        } else if (type === 3) {
           // sphere + three delayed secondary micro-bursts, the
           // secondaries coloured OFF the mother shell's palette
           var cols5 = pickCols(5);
@@ -4974,6 +4995,29 @@
           }
           spawnCrackle(x, y, z, 8.8, 4.0, 160, bt, 0.72);
           fxCol = cols5[0]; fxR = 13.2; fxAmp = 1.0; fxFront = 9.7; fxLife = 4.0;
+        } else {
+          // (fwvolley) type 4 — DOUBLE RING: two concentric
+          // rings in one tilted plane, the outer 720 stars in
+          // a single colour, the inner 400 in a contrasting
+          // one, plus a small core in the inner colour. Chosen
+          // over the crossette for the fifth shape on still-
+          // frame legibility: two clean concentric circles are
+          // unmistakable frozen, while a crossette's split
+          // moment reads as noise in a still (and its second
+          // stage could not inherit the parent's drag curve in
+          // this GPU particle model). Same plane basis math
+          // as the single ring, m-prefixed names.
+          var mth = Math.random() * Math.PI * 2, mph = Math.acos(2 * Math.random() - 1);
+          var mnx = Math.sin(mph) * Math.cos(mth), mny = Math.cos(mph), mnz = Math.sin(mph) * Math.sin(mth);
+          var mux = -mnz, muy = 0, muz = mnx;
+          var mul = Math.sqrt(mux * mux + muy * muy + muz * muz) || 1; mux /= mul; muy /= mul; muz /= mul;
+          var mvx = mny * muz - mnz * muy, mvy = mnz * mux - mnx * muz, mvz = mnx * muy - mny * mux;
+          var colsD = pickCols(2);
+          spawnBurst(x, y, z, 720, 9.6, 3.9, 0.64, null, [colsD[0]], bt, { ring: [mux, muy, muz, mvx, mvy, mvz] });
+          spawnBurst(x, y, z, 400, 5.5, 3.9, 0.60, null, [colsD[1]], bt, { ring: [mux, muy, muz, mvx, mvy, mvz] });
+          spawnBurst(x, y, z, 150, 2.6, 2.6, 0.52, null, [colsD[1]], bt);
+          spawnCrackle(x, y, z, 9.6, 3.9, 150, bt, 0.8);
+          fxCol = colsD[0]; fxR = 14.2; fxAmp = 0.95; fxFront = 10.6; fxLife = 3.9;
         }
         fwFlush();
         fwBurstFx(x, y, z, fxCol, fxR, fxAmp, perfNow + bt, fxFront, fxLife);
@@ -5108,7 +5152,14 @@
          the operator, or the high sky requests a show; mid-sequence
          taps queue one deep and flash a fuse-spark teaser. The
          opt4-2 shells, the snow yield/dim around bursts — all
-         untouched. ---- */
+         untouched.
+         (fwvolley) Miller 13:00/13:01 supersedes the cadence
+         above: a show is now a five-shell VOLLEY (one of each
+         shape, shuffled, 0.8 s apart, one ignition), auto
+         cadence 25–35 s, the watch stretches to 8 s, and the
+         rockets arc from the crate to burst points over the
+         plaza (FW_BURST) so the default view sees them. See
+         fwLaunch and launchFirework. ---- */
       var fwFuseLight = null;
       var fwTeaserT = -10;
       (function buildFwCrate() {
@@ -5151,6 +5202,64 @@
         fwFuseLight.position.copy(FW_FUSE).y += 0.12;
         scene.add(fwFuseLight);
       })();
+      /* ---------------- (fwlamp) the station marker ring ----
+         Miller 13:24: at night the crate is hard to find.
+         A ring of ~52 warm-gold motes circles the station on
+         the ground — centred (2.25, 16.4), midway between the
+         crate (3.0, 16.2) and its marker lamp (1.5, 16.6) so
+         both stand inside it — radius 1.15, motes drifting
+         slowly around the circle with a gentle bob, always
+         on, readable from anywhere in town. One small Shader-
+         Points, +1 draw call, no real light. The operator's
+         headlamp lives in tickFwLamp below. ---- */
+      (function buildFwStationRing() {
+        var N = 52;
+        var pos = new Float32Array(N * 3);
+        var seed = new Float32Array(N);
+        for (var i = 0; i < N; i++) seed[i] = Math.random();
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+        var mat = new THREE.ShaderMaterial({
+          uniforms: { uTime: { value: 0 }, uPR: { value: DPR } },
+          vertexShader: [
+            'attribute float aSeed;',
+            'uniform float uTime;',
+            'uniform float uPR;',
+            'varying float vA;',
+            'void main(){',
+            '  float ang = aSeed * 6.28318 + uTime * 0.22;',
+            '  float r = 1.15 + 0.05 * sin(uTime * 0.5 + aSeed * 40.0);',
+            '  vec3 p = vec3(cos(ang) * r, 0.10 + 0.05 * sin(uTime * 0.9 + aSeed * 61.0), sin(ang) * r);',
+            '  float tw = 0.88 + 0.30 * sin(uTime * (4.0 + aSeed * 7.0) + aSeed * 43.7);',
+            '  vA = tw;',
+            '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+            '  gl_PointSize = 0.44 * tw * uPR * (150.0 / max(1.0, -mv.z));',
+            '  gl_Position = projectionMatrix * mv;',
+            '}'
+          ].join('\n'),
+          fragmentShader: [
+            'varying float vA;',
+            'void main(){',
+            '  vec2 uv = gl_PointCoord - 0.5;',
+            '  float d = length(uv);',
+            '  float core = smoothstep(0.2, 0.03, d);',
+            '  float halo = pow(smoothstep(0.5, 0.0, d), 2.6);',
+            '  float a = clamp(core + halo * 0.55, 0.0, 1.0);',
+            '  gl_FragColor = vec4(vec3(1.0, 0.78, 0.38) * (1.2 + 3.0 * core) * vA, a * 0.95 * vA);',
+            '}'
+          ].join('\n'),
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          transparent: true
+        });
+        animatedMats.push(mat);
+        var pts = new THREE.Points(geo, mat);
+        pts.position.set(2.25, 0, 16.4);
+        pts.frustumCulled = false;
+        pts.renderOrder = 6;
+        scene.add(pts);
+      })();
       function fwState(P) {
         if (!P.fw) P.fw = { state: 'idle', t0: 0, queued: false, shows: 0, nextAuto: perfNow + 9, yaw: null, yawT: 0 };
         return P.fw;
@@ -5182,16 +5291,86 @@
         F.yawT = Math.atan2(dx, dz);
         return d - step < 0.06;
       }
+      // (fwvolley) the burst anchor over the plaza, picked by
+      // projecting candidates through the page's own default
+      // camera (both aspect bands): portrait (the phone's
+      // first view) puts it at NDC ~(0.0, +0.63) — upper-half
+      // centre — landscape at ~(0.08, +0.94); 14.8 is above
+      // the tree star (9.55) with the crown 12+ m away, so the
+      // shells never fight the tree particles. Each shell in
+      // a volley scatters ±2 m around it, never the same point.
+      var FW_BURST = { x: -4, y: 14.8, z: -12 };
       function fwLaunch(P) {
         var F = P.fw;
         F.shows++;
-        var dbl = (F.shows % 5 === 0) || Math.random() < 0.1;   // every 5th show a double, plus the odd surprise
-        var by = 16.6 + Math.random() * 1.8;   // (fwbig) burst centre raised from 14.2-16.0: the bigger shells' lower rim must clear the rooftops
-        // (fwrestore) shells pick their own mixed colours
-        // again (dd5e8d5 recipes) — no main-colour argument
-        launchFirework(FW_BOX.x, by, FW_BOX.z, 0, 0.98);
-        if (dbl) launchFirework(FW_BOX.x + (Math.random() - 0.5) * 2.8, by + (Math.random() - 0.5) * 2.4, FW_BOX.z + (Math.random() - 0.5) * 2.8, 0.85, 0.98);
-        F.nextAuto = perfNow + 15 + Math.random() * 7;
+        // (fwvolley) Miller 13:00: one ignition now fires a
+        // VOLLEY of five shells, 0.8 s apart, one of each of
+        // the five shapes in shuffled order — the operator
+        // lights the crate once (a cake battery) and stays at
+        // his retreat post watching while all five arc from
+        // the crate mouth to the plaza sky. The old per-show
+        // double logic is gone with the single-shell show.
+        // Pool check: worst-case overlap ~7.1k of 9000 (all
+        // five shells' stars alive at once, willow longest),
+        // so the pool stands unexpanded.
+        var order = [0, 1, 2, 3, 4];
+        for (var oi = order.length - 1; oi > 0; oi--) {
+          var oj = (Math.random() * (oi + 1)) | 0, ot = order[oi]; order[oi] = order[oj]; order[oj] = ot;
+        }
+        F.volley = order.slice();
+        for (var vk = 0; vk < 5; vk++) {
+          launchFirework(
+            FW_BURST.x + (Math.random() - 0.5) * 4,
+            FW_BURST.y + (Math.random() - 0.5) * 1.6,
+            FW_BURST.z + (Math.random() - 0.5) * 4,
+            vk * 0.8, 0.98, order[vk]);
+        }
+        F.nextAuto = perfNow + 25 + Math.random() * 10;   // (fwvolley) volleys breathe: 25-35 s between launches
+      }
+      /* ---------------- (fwlamp) the operator's headlamp ----
+         Miller 13:24: a working lamp on his helmet so the
+         station reads at night. ONE real SpotLight (warm
+         white 0xffe2b0, intensity 10, distance 6, angle 0.5,
+         penumbra 0.75, decay 2, no shadow) + a small emissive
+         dot + a halo sprite, all scene-level and re-aimed
+         every tick from his position and smoothed yaw, so the
+         rig survives the placeholder->Vinish swap: lamp height
+         is 93% of his measured height once the real model is
+         in (placeholder fallback 1.74). Aim: bend/fuse — dead
+         on the fuse, so stooping puts the beam on the crate;
+         watch — level, out toward the plaza bursts; anything
+         else — the ground 1.2 m ahead of his boots. ---- */
+      function tickFwLamp(P, F, g) {
+        if (!P.fwLamp) {
+          var spot = new THREE.SpotLight(0xffe2b0, 10, 6, 0.5, 0.75, 2);
+          spot.castShadow = false;
+          scene.add(spot);
+          scene.add(spot.target);
+          var dot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffedb8 }));
+          scene.add(dot);
+          var halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xffd9a0, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+          halo.scale.set(0.42, 0.42, 1);
+          halo.renderOrder = 7;
+          scene.add(halo);
+          P.fwLamp = { spot: spot, dot: dot, halo: halo };
+        }
+        if (P.v && !P.fwHeadH) {
+          var bb = new THREE.Box3().setFromObject(g);
+          if (bb.max.y > 0.5) P.fwHeadH = bb.max.y;
+        }
+        var L = P.fwLamp;
+        var fx = Math.sin(F.yaw), fz = Math.cos(F.yaw);
+        var hy = P.fwHeadH ? P.fwHeadH * 0.93 : 1.74;
+        var hx = g.position.x + fx * 0.17, hz = g.position.z + fz * 0.17;
+        L.spot.position.set(hx, hy, hz);
+        L.dot.position.set(hx, hy, hz);
+        L.halo.position.set(hx, hy, hz);
+        var tx, ty, tz;
+        if (F.state === 'bend' || F.state === 'fuse') { tx = FW_FUSE.x; ty = FW_FUSE.y; tz = FW_FUSE.z; }
+        else if (F.state === 'watch') { tx = g.position.x + fx * 3.2; ty = 1.4; tz = g.position.z + fz * 3.2; }
+        else { tx = g.position.x + fx * 1.2; ty = 0; tz = g.position.z + fz * 1.2; }
+        L.spot.target.position.set(tx, ty, tz);
+        L.spot.target.updateMatrixWorld();
       }
       function tickFwOperator(P, now, dt) {
         var F = fwState(P), g = P.p.g, V = P.v;
@@ -5220,8 +5399,8 @@
           wantClip = 'Walk';
           if (fwMove(P, FW_RET.x, FW_RET.z, 1.35, dt)) { fwLaunch(P); F.state = 'watch'; F.t0 = now; }
         } else if (F.state === 'watch') {
-          F.yawT = Math.atan2(FW_BOX.x - g.position.x, FW_BOX.z - g.position.z);   // eyes on the burst over the crate
-          if (now - F.t0 >= 3.2) F.state = 'walkBack';
+          F.yawT = Math.atan2(FW_BURST.x - g.position.x, FW_BURST.z - g.position.z);   // (fwvolley) eyes on the bursts over the plaza
+          if (now - F.t0 >= 8.0) F.state = 'walkBack';   // (fwvolley) the full volley: last shell bursts at +4.7 s, watch it fade
         } else if (F.state === 'walkBack') {
           wantClip = 'Walk';
           if (fwMove(P, FW_POST.x, FW_POST.z, 1.25, dt)) {
@@ -5230,6 +5409,7 @@
           }
         }
         F.yaw = vDampYaw(F.yaw, F.yawT, 7, dt);
+        tickFwLamp(P, F, g);   // (fwlamp) headlamp follows his post, all states
         /* ---- bend envelope: rises through the bend, holds most
            of it across the fuse, lets go as he steps back ---- */
         var bendEnv = 0;
@@ -5296,7 +5476,7 @@
       }
       // test/debug surface, same spirit as __vinish
       window.__fwshow = {
-        state: function () { var P = fwOpP; return P && P.fw ? { state: P.fw.state, shows: P.fw.shows, queued: P.fw.queued, swapped: !!P.v, nextAutoIn: +(P.fw.nextAuto - perfNow).toFixed(1), x: +P.p.g.position.x.toFixed(2), z: +P.p.g.position.z.toFixed(2) } : null; },   // (fwfix) nextAutoIn: a stalled schedule is now visible at a glance
+        state: function () { var P = fwOpP; return P && P.fw ? { state: P.fw.state, shows: P.fw.shows, shells: fwShellsFired, volley: P.fw.volley || null, queued: P.fw.queued, swapped: !!P.v, nextAutoIn: +(P.fw.nextAuto - perfNow).toFixed(1), x: +P.p.g.position.x.toFixed(2), z: +P.p.g.position.z.toFixed(2) } : null; },   // (fwfix) nextAutoIn: a stalled schedule is now visible at a glance; (fwvolley) shells/volley: a volley is countable at a glance
         request: function () { fwRequestShow(); }
       };
 
