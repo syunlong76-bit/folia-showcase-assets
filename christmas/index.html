@@ -1515,10 +1515,11 @@
         geo.computeVertexNormals();
         return geo;
       }
-      var SNOW_DOMES = [makeSnowDome(1), makeSnowDome(2), makeSnowDome(3), makeSnowDome(4)];
+      var SNOW_DOMES = [makeSnowDomeV3(1), makeSnowDomeV3(2), makeSnowDomeV3(3), makeSnowDomeV3(4), makeSnowDomeV3(5), makeSnowDomeV3(6)];
       var SNOW_CAP_MAT = new THREE.MeshStandardMaterial({
         color: 0xdde7f2, roughness: 0.92,
-        alphaMap: SNOW_ALPHA_TEX, alphaTest: 0.38
+        alphaMap: SNOW_ALPHA_TEX, alphaTest: 0.38,
+        vertexColors: true
       });
       /* (snow2, DS-reviewed) V2 ground-snow dome: the old dome's
          noise was +-7.5% radial — the SILHOUETTE stayed a smooth
@@ -1557,12 +1558,65 @@
         geo.computeVertexNormals();
         return geo;
       }
-      var SNOW_DOMES_V2 = [makeSnowDomeV2(11), makeSnowDomeV2(23), makeSnowDomeV2(37), makeSnowDomeV2(51)];
+      var SNOW_DOMES_V2 = [makeSnowDomeV3(11), makeSnowDomeV3(23), makeSnowDomeV3(37), makeSnowDomeV3(51)];
       var SNOW_CAP_MAT_V2 = new THREE.MeshStandardMaterial({
         color: 0xdde7f2, roughness: 0.95,
         alphaMap: SNOW_ALPHA_TEX, alphaTest: 0.38,
         vertexColors: true
       });
+      /* (snow3, Miller real-phone verdict on batch 1: "the snow
+         is still round") V3 attacks the OUTLINE, not the surface:
+         V1/V2 displaced vertices mostly along the radius with 3D
+         noise, so from any camera the plan silhouette stayed a
+         smooth ellipse. V3 erodes the azimuth itself — a low-
+         frequency lobe field around the circle (+-17%) plus a
+         second lobe octave (+-7%), sampled on the circle so the
+         sphere seam stays welded — leans the crown off-centre as
+         it rises, stretches the plan 1.15-1.55x, and makes the
+         skirt's tuck depth and downward drip vary with azimuth,
+         so the contact line is a wobbly settled edge, never an
+         ellipse. Baked AO (base 0.66 -> crown 1.0, mottled)
+         rides along for every cap, V1 call sites included.
+         One generator now feeds SNOW_DOMES and SNOW_DOMES_V2,
+         so roofs, car tops, lamp crowns, piles and ridges all
+         share the new silhouette. */
+      function makeSnowDomeV3(seed) {
+        var geo = new THREE.SphereGeometry(1, 18, 12);
+        var pos = geo.attributes.position;
+        var cols = new Float32Array(pos.count * 3);
+        var stretch = 1.15 + snowNoise3(seed * 3.7, 1.1, 2.2, seed) * 0.40;
+        var leanA = snowNoise3(seed * 9.1, 4.4, 8.8, seed) * Math.PI * 2;
+        var leanX = Math.cos(leanA), leanZ = Math.sin(leanA);
+        for (var i = 0; i < pos.count; i++) {
+          var vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+          var th = Math.atan2(vz, vx);
+          var ct = Math.cos(th), st = Math.sin(th);
+          var nAng = snowNoise3(ct * 1.35 + seed * 7.3, st * 1.35, seed * 1.7, seed);
+          var nAng2 = snowNoise3(ct * 3.1 + seed * 2.9, st * 3.1, seed * 4.3, seed * 2.0);
+          var outline = 1 + (nAng - 0.5) * 0.34 + (nAng2 - 0.5) * 0.14;
+          var nLow = snowNoise3(vx * 0.85 + seed * 7.3, vy * 0.85, vz * 0.85, seed);
+          var nMid = snowNoise3(vx * 1.9 + seed * 3.1, vy * 1.9, vz * 1.9, seed * 2.0);
+          var nHi = snowNoise3(vx * 4.6, vy * 4.6 + seed * 5.7, vz * 4.6, seed * 3.0);
+          var bump = (1 + (nLow - 0.5) * 0.22 + (nMid - 0.5) * 0.11 + (nHi - 0.5) * 0.05) * outline;
+          var nx = vx * bump * stretch, nz = vz * bump;
+          var ny = vy * (1 + (nLow - 0.5) * 0.18 + (nMid - 0.5) * 0.08);
+          var lift = Math.max(0, vy);
+          nx += leanX * lift * 0.10; nz += leanZ * lift * 0.10;
+          if (vy < -0.25) {
+            var sk = Math.min(1, (-0.25 - vy) / 0.75);
+            var tuck = 1 - sk * (0.10 + nAng * 0.10);
+            nx *= tuck; nz *= tuck;
+            ny = ny * (1 - sk * 0.22) - sk * sk * (0.02 + nAng2 * 0.05);
+          }
+          pos.setXYZ(i, nx, ny, nz);
+          var ao = 0.66 + 0.34 * Math.min(1, Math.max(0, (vy + 0.55) / 1.1));
+          ao *= 0.93 + nMid * 0.12;
+          cols[i * 3] = ao; cols[i * 3 + 1] = ao; cols[i * 3 + 2] = ao;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        geo.computeVertexNormals();
+        return geo;
+      }
       var snowBatches = new Map();   // parent -> { cap: [geo], slab: [geo], cap2: [geo] }
       var snowFinalized = false;
       function snowBatchFor(parent, kind) {
@@ -1632,10 +1686,15 @@
          spread, a fourth member on the big piles */
       function snowPile(x, z, s, y) {
         var yy = y || 0.02;
-        snowCapV2(scene, x, yy, z, s, s * 0.30, s * 0.86, 0, { ry: srand() * 3.1 });
-        snowCapV2(scene, x + s * 0.58, yy, z + s * 0.32, s * 0.62, s * 0.20, s * 0.55, 0, { ry: srand() * 3.1 });
-        snowCapV2(scene, x - s * 0.52, yy, z - s * 0.30, s * 0.55, s * 0.17, s * 0.50, 0, { ry: srand() * 3.1 });
-        if (s > 0.95) snowCapV2(scene, x + s * 0.08, yy, z - s * 0.58, s * 0.45, s * 0.14, s * 0.40, 0, { ry: srand() * 3.1 });
+        // (snow3) five members minimum, six on the big piles,
+        // spread wider and sized unevenly — a drifted heap with
+        // no single readable outline, not a bun with satellites
+        snowCapV2(scene, x, yy, z, s, s * 0.30, s * (0.76 + srand() * 0.26), 0, { ry: srand() * 3.1 });
+        snowCapV2(scene, x + s * 0.62, yy, z + s * 0.30, s * 0.60, s * 0.19, s * 0.52, 0, { ry: srand() * 3.1 });
+        snowCapV2(scene, x - s * 0.58, yy, z - s * 0.34, s * 0.55, s * 0.17, s * 0.55, 0, { ry: srand() * 3.1 });
+        snowCapV2(scene, x + s * 0.10, yy, z + s * 0.62, s * 0.48, s * 0.15, s * 0.42, 0, { ry: srand() * 3.1 });
+        snowCapV2(scene, x - s * 0.30, yy, z + s * 0.48, s * 0.36, s * 0.12, s * 0.44, 0, { ry: srand() * 3.1 });
+        if (s > 0.95) snowCapV2(scene, x + s * 0.05, yy, z - s * 0.64, s * 0.45, s * 0.13, s * 0.40, 0, { ry: srand() * 3.1 });
       }
       /* (snow2) a PLOUGHED ridge, not a row of round piles: a
          chain of elongated V2 domes along +x, ends tapered down,
@@ -1657,25 +1716,44 @@
         // (opt4-1) a slab in name only: subdivided box whose top
         // is noise-bumped and whose long edges slump, so roof snow
         // stops reading as a straight board
+        // (snow3) the slump depth now varies ALONG each edge
+        // (noise-modulated, so the eave line waves instead of
+        // sagging in one smooth curve), the plan outline wobbles
+        // in and out, the base inset is irregular, and a baked
+        // vertex-colour AO (0.70 at the contact rim -> 1.0 on
+        // top) grounds the sheet on the roof
         var g = new THREE.BoxGeometry(w, h, d, 8, 1, 6);
         var p = g.attributes.position;
+        var cols = new Float32Array(p.count * 3);
         for (var i = 0; i < p.count; i++) {
           var vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+          var nTop = snowNoise3(vx * 1.4 + seed, 0.7, vz * 1.4, seed);
           if (vy > 0) {
-            var n = snowNoise3(vx * 1.4 + seed, 0.7, vz * 1.4, seed) - 0.5;
-            var edge = Math.pow(Math.abs(vx) / (w / 2), 6) * 0.45 + Math.pow(Math.abs(vz) / (d / 2), 6) * 0.3;
-            p.setY(i, vy + n * h * 0.8 - edge * h);
-          } else { p.setX(i, vx * 0.94); p.setZ(i, vz * 0.92); }
+            var ex = Math.pow(Math.abs(vx) / (w / 2), 6), ez = Math.pow(Math.abs(vz) / (d / 2), 6);
+            var slumpMod = 0.45 + snowNoise3(vx * 0.9 + seed * 2.3, 3.1, vz * 0.9, seed) * 1.1;
+            var edge = ex * 0.45 * slumpMod + ez * 0.30 * (1.55 - slumpMod * 0.5);
+            p.setY(i, vy + (nTop - 0.5) * h * 0.8 - edge * h);
+            if (ex > 0.55) p.setX(i, vx * (1 + (snowNoise3(vz * 2.2, seed, 6.6, seed) - 0.5) * 0.05));
+            if (ez > 0.55) p.setZ(i, vz * (1 + (snowNoise3(vx * 2.2, seed, 9.2, seed) - 0.5) * 0.05));
+            var aoT = 0.94 + nTop * 0.08;
+            cols[i * 3] = aoT; cols[i * 3 + 1] = aoT; cols[i * 3 + 2] = aoT;
+          } else {
+            var inN = snowNoise3(vx * 1.8 + seed, 8.4, vz * 1.8, seed);
+            p.setX(i, vx * (0.90 + inN * 0.08)); p.setZ(i, vz * (0.88 + inN * 0.09));
+            cols[i * 3] = 0.70; cols[i * 3 + 1] = 0.70; cols[i * 3 + 2] = 0.70;
+          }
         }
+        g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
         g.computeVertexNormals();
         return g;
       }
+      var SNOW_MAT_V3 = new THREE.MeshStandardMaterial({ color: 0xc9d6e8, roughness: 1, vertexColors: true });
       var snowSlabSeed = 3.7;
       function snowSlab(parent, w, h, d, x, y, z, rx, ry, rz) {
         snowSlabSeed += 1.31;
         var g2 = snowXform(makeSnowSlabGeo(w, h, d, snowSlabSeed), x, y, z, 1, 1, 1, rx, ry, rz);
         if (snowFinalized) {
-          var m = new THREE.Mesh(g2, SNOW_MAT);
+          var m = new THREE.Mesh(g2, SNOW_MAT_V3);
           m.receiveShadow = true;
           parent.add(m); return m;
         }
@@ -1684,7 +1762,7 @@
       }
       function finalizeSnow() {
         snowBatches.forEach(function (b, parent) {
-          [['cap', SNOW_CAP_MAT], ['slab', SNOW_MAT], ['cap2', SNOW_CAP_MAT_V2]].forEach(function (pair) {
+          [['cap', SNOW_CAP_MAT], ['slab', SNOW_MAT_V3], ['cap2', SNOW_CAP_MAT_V2]].forEach(function (pair) {
             var geos = b[pair[0]];
             if (!geos.length) return;
             var mesh;
@@ -1845,11 +1923,40 @@
         p.position.set(x, 0, z); p.rotation.y = rot;
         scene.add(p);
         contactShadow(x, z, 1.8, 1.8, 0.5);
-        // (opt2-8) snow dusting resting on the crown and one bough
-        // tier — pines carry snow in real life, not just at the tip
-        snowCap(scene, x, h * 0.88, z, 0.30, 0.09, 0.30);
-        snowCap(scene, x + 0.28, h * 0.62, z + 0.18, 0.52, 0.11, 0.48);
-        snowCap(scene, x - 0.34, h * 0.45, z - 0.22, 0.62, 0.12, 0.55);
+        // (snow3) the Quaternius model's own snow is 198 tiny
+        // flat quads that read as printed patches, and the three
+        // page caps that used to dress the tiers were single
+        // squashed domes — perfect ellipses from any camera
+        // (Miller's verdict photo). The model's snow mesh is
+        // hidden; the page's own V3 caps now dress every bough
+        // tier as a CLUSTER of small eroded patches following
+        // the crown profile measured off the model (foliage
+        // spans h 0.45-1.0, crown radius per tier below), each
+        // patch offset and sized unevenly, none of them round.
+        p.traverse(function (o) {
+          if (!o.isMesh) return;
+          var mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach(function (m) { if (m && m.name === 'Snow') o.visible = false; });
+        });
+        var PINE_TIERS = [[0.50, 0.240], [0.58, 0.235], [0.66, 0.185], [0.74, 0.168], [0.82, 0.120], [0.90, 0.075]];
+        PINE_TIERS.forEach(function (t, ti) {
+          var R = t[1] * h;
+          var n = ti < 2 ? 5 : (ti < 4 ? 4 : 3);
+          for (var k = 0; k < n; k++) {
+            var a = rot + (k / n) * Math.PI * 2 + srand() * 0.9;
+            var rr = R * (0.30 + srand() * 0.22);
+            var ps = R * (0.25 + srand() * 0.11);
+            // (snow3b) small, thick, tilted pillows that stay
+            // INSIDE the crown outline and sit at uneven heights
+            // — the first pass used wide flat patches whose union
+            // still read as one level plate per tier
+            snowCap(scene, x + Math.cos(a) * rr, t[0] * h + (srand() - 0.5) * h * 0.02, z + Math.sin(a) * rr,
+              ps, h * 0.042, ps * (0.75 + srand() * 0.40), (srand() - 0.5) * 0.2, { ry: srand() * 3.1, rz: (srand() - 0.5) * 0.22 });
+          }
+          snowCap(scene, x + (srand() - 0.5) * R * 0.4, t[0] * h + h * 0.010, z + (srand() - 0.5) * R * 0.4,
+            R * 0.34, h * 0.044, R * 0.31, 0, { ry: srand() * 3.1 });
+        });
+        snowCap(scene, x, h * 0.965, z, 0.16, 0.07, 0.15, 0, { ry: srand() * 3.1 });
         // (opt2-x) five tiny lights hidden in the branches — they
         // only wake when the pine itself is tapped
         var pineGlowMat = new THREE.MeshStandardMaterial({ color: 0xffca7a, emissive: 0xffb45c, emissiveIntensity: 0.15, roughness: 0.5 });
@@ -2037,13 +2144,17 @@
         if (size.z > size.x) inner.rotation.y = Math.PI / 2;
         var len = Math.max(size.x, size.z), wid = Math.min(size.x, size.z);
         g.add(inner);
-        // (opt4-6) roof snow follows the roof as TWO overlapping
+        // (opt4-6) roof snow follows the roof as overlapping
         // domes in one group (the tap egg animates the group)
+        // (snow3) two wide thin domes still merged into one
+        // smooth bun; now THREE thicker, unevenly offset domes
+        // whose union outline steps and wobbles along the roof
         var roofSnow = new THREE.Group();
         roofSnow.position.set(0, 1.53, 0);
-        [[-len * 0.16, len * 0.21, wid * 0.37], [len * 0.15, len * 0.19, wid * 0.34]].forEach(function (dm) {
+        [[-len * 0.20, len * 0.155, wid * 0.335, 0.095, 0.02], [len * 0.03, len * 0.175, wid * 0.355, 0.105, -0.025], [len * 0.235, len * 0.135, wid * 0.30, 0.085, 0.03]].forEach(function (dm) {
           var dmesh = new THREE.Mesh(SNOW_DOMES[(Math.random() * SNOW_DOMES.length) | 0], SNOW_CAP_MAT);
-          dmesh.position.set(dm[0], 0, 0); dmesh.scale.set(dm[1], 0.06, dm[2]);
+          dmesh.position.set(dm[0], 0, dm[4]); dmesh.scale.set(dm[1], dm[3], dm[2]);
+          dmesh.rotation.y = Math.random() * 3.1;
           dmesh.receiveShadow = true;
           roofSnow.add(dmesh);
         });
