@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1201.9（拆大光晕版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1202（全景飘雪版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -292,6 +292,14 @@
           view.target.z + view.radius * sp * Math.cos(view.theta)
         );
         camera.lookAt(view.target.x, view.target.y, view.target.z);
+        // (2026-12-01) the camera snow shell rides along, snapped
+        // to its wrap cells so its flakes stay world-locked
+        if (typeof snowCam !== 'undefined' && snowCam) {
+          snowCam.position.set(
+            Math.round(camera.position.x / 34) * 34,
+            Math.round((camera.position.y - 7) / 20) * 20,
+            Math.round(camera.position.z / 34) * 34);
+        }
         // (fwbig) burst micro-shake: a decaying offset added to
         // THIS frame's camera position only — view, rig and the
         // user's goal are never written, so there is nothing to
@@ -383,7 +391,7 @@
         '  float formM = 0.0;',   // (opt3-1) mirrors the morph m below, for the fragment stage
         '  vec3 col = aColor;',
         '  if (uSnow > 0.5) {',
-        '    p.y = mod(p.y - uTime * aSpeed * 0.55, 20.0) - 3.0;',
+        '    p.y = mod(p.y - uTime * (0.5 + 0.4 * fract(aPhase * 7.13)), 20.0) - 3.0;',   // (2026-12-01) fall rate decoupled from aSpeed: the steady-light pass zeroed aSpeed to kill the glint and froze this layer mid-air as a side effect; the rate now varies per flake from aPhase, the glint stays dead
         '    p.x += sin(uTime * 0.7 + aPhase) * 0.35 + uGust * (p.y * 0.09 - 0.9);',
         '    p.z += cos(uTime * 0.5 + aPhase) * 0.25;',
         '    tw = 0.8 + 0.2 * sin(uTime * aSpeed + aPhase);',
@@ -1223,6 +1231,24 @@
         t.sp = 0;   // (2026-11-30 steady-light pass) flakes no longer glint while falling — constant per-flake brightness
       }, { snow: true, opacity: 0.92 });
       scene.add(snow);
+
+      /* (2026-12-01 PANORAMA SNOW — Miller: zoomed out, the snow
+         only fell over the town and the sky was empty; "天空中也要
+         下雪，这才符合物理常识"). A second, lighter snow shell
+         follows the CAMERA (the updater snaps it to its own wrap
+         cells — 34 m across, 20 m tall, the shader's fall period —
+         so flakes stay world-locked inside a cell): wherever the
+         viewer stands, snow crosses the whole frame, while the
+         town column above keeps the town's own snowfall. */
+      var snowCam = buildPoints(900, function (i, t) {
+        t.p = [(Math.random() - 0.5) * 34, Math.random() * 20, (Math.random() - 0.5) * 34];
+        t.d = [0, 1, 0];
+        var b = 0.8 + Math.random() * 0.2;
+        t.c = [b * 0.92, b * 0.96, b];
+        t.s = 0.16 + Math.random() * 0.34;
+        t.sp = 0;
+      }, { snow: true, opacity: 0.75 });
+      scene.add(snowCam);
 
       /* ---------------- sky stars (pale starfield, one notch brighter) ---------------- */
       var sky = buildPoints(560, function (i, t) {
