@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1206（柔云版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1207（定位版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -3690,6 +3690,7 @@
             t.sp = 0;
           }, { opacity: 0.95, soft: true });
           scene.add(canopy);
+          window.__canopyPts = canopy;
         })();
 
         /* ==========================================================
@@ -6163,6 +6164,7 @@
       var _s2a = new THREE.Vector3(), _s2b = new THREE.Vector3(), _s2c = new THREE.Vector3();
       function s2StreamTick(now, env) {
         if (!s2Stream) return;
+        if (window.__killStream) { s2Stream.visible = false; return; }   // (bisect switch)
         s2Stream.visible = env > 0.02;
         s2Stream.material.opacity = 0.9 * env;
         if (!s2Stream.visible) return;
@@ -6387,7 +6389,7 @@
           s2TrailCol[i * 3] = 1.0 * b * tw * 0.55 * dm; s2TrailCol[i * 3 + 1] = 0.88 * b * tw * 0.55 * dm; s2TrailCol[i * 3 + 2] = 0.62 * b * tw * 0.55 * dm;
         }
         S2.trailAlive = alive;
-        s2TrailPts.visible = alive > 0;
+        s2TrailPts.visible = alive > 0 && !window.__killTrail;   // (bisect switch)
         if (alive > 0) {
           if (s2TrailMat) s2TrailMat.uniforms.uScale.value = renderer.domElement.height * 0.5;
           s2TrailPts.geometry.attributes.color.needsUpdate = true;
@@ -9157,6 +9159,28 @@
         }
         if (townReady && frameCount === 300) computeStats();   // refresh once the fps EMA has settled
       }
+      // (debug bisect handles — the roof-streak hunt; harmless in production)
+      window.__bisect = { stream: s2Stream, trail: s2TrailPts, fw: fwPts, pool: treePts, glyphGlow: glyphGlow, snow: snow, sky: sky, halos: haloRegistry, moonHalo: moonHalo, moonHaloFar: moonHaloFar };
+      // ?kill= / ?solo= switches (DS-designed bisection): kill hides a
+      // candidate system, solo shows only it. Groups: s2 = stream+trail.
+      (function applyBisectParams() {
+        var B = window.__bisect;
+        var groups = { s2: ['stream', 'trail'], stream: ['stream'], trail: ['trail'], fw: ['fw'], pool: ['pool'], canopy: ['canopy'], glyph: ['glyphGlow'] };
+        var hide = {};
+        (Q.get('kill') || '').split(',').forEach(function (k) { (groups[k] || []).forEach(function (n) { hide[n] = true; }); });
+        var solo = Q.get('solo');
+        if (solo && groups[solo]) {
+          var keep = {};
+          groups[solo].forEach(function (n) { keep[n] = true; });
+          ['stream', 'trail', 'fw', 'pool', 'canopy', 'glyphGlow'].forEach(function (n) { if (!keep[n]) hide[n] = true; });
+        }
+        if (hide.stream) { window.__killStream = true; B.stream.visible = false; }
+        if (hide.trail) { window.__killTrail = true; B.trail.visible = false; }
+        if (hide.fw) B.fw.visible = false;
+        if (hide.pool) B.pool.visible = false;
+        if (hide.glyphGlow) B.glyphGlow.visible = false;
+        if (hide.canopy && window.__canopyPts) window.__canopyPts.visible = false;
+      })();
       // kick off through rAF, not a direct call: the first frame's
       // shader compiles must not run inside script evaluation, where
       // they would hold back DOMContentLoaded on slow devices
