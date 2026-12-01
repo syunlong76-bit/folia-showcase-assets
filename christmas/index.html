@@ -254,6 +254,7 @@
           // head made the tour camera mathematically frozen on
           // slow frames (the headless / weak-webview freeze).
           // At normal frame rates elapsed == the old accumulation.
+          if (camTrans.startNow == null) camTrans.startNow = perfNow;   // (hotfix 1222) a flight issued before perfNow is first assigned (end of init) captures undefined; stamp it lazily on first use or t goes NaN and the camera dies silently
           camTrans.t = Math.max(camTrans.t, perfNow - camTrans.startNow);
           var f = smootherstep(Math.min(1, camTrans.t / camTrans.dur));
           view.theta = camTrans.from.theta + (camTrans.to.theta - camTrans.from.theta) * f;
