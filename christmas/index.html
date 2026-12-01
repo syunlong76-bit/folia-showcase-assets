@@ -2145,13 +2145,26 @@
           .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWP;\nvarying vec3 vSnowWN;')
           .replace('#include <project_vertex>', '#include <project_vertex>\n\tvSnowWP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvSnowWN = normalize( mat3( modelMatrix ) * objectNormal );');
         var pars = THREE.ShaderChunk.lights_physical_pars_fragment;
-        var wrapLine = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
-        if (pars && pars.indexOf(wrapLine) >= 0) {
-          var wrapped = pars.replace(wrapLine,
-            'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + 0.45 ) / 1.45 );');
+        var dotNLLine = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
+        var diffuseLine = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );';
+        if (pars && pars.indexOf(dotNLLine) >= 0 && pars.indexOf(diffuseLine) >= 0) {
+          // (2026-12-01 build-1212) the wrap now feeds ONLY the diffuse
+          // term. The previous version rewrote dotNL itself, so the
+          // wrapped (dotNL+0.45)/1.45 also multiplied the SPECULAR
+          // irradiance in RE_Direct_Physical: at grazing angles the
+          // GGX Fresnel/visibility terms are large, so warm point
+          // lights blew a blooming streak across the restaurant's
+          // ridge snow that crawled as the camera slid — the roof
+          // flash Miller kept circling. Diffuse keeps the exact
+          // wrapped values as before (same snow brightness/colour);
+          // specular now uses the true dotNL irradiance.
+          var patched = pars
+            .replace(dotNLLine, dotNLLine + '\n\tfloat dotNLw = saturate( ( dotNL + 0.45 ) / 1.45 );\n\tvec3 irradianceW = dotNLw * directLight.color;')
+            .replace(diffuseLine, 'reflectedLight.directDiffuse += irradianceW * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );');
           shader.fragmentShader = shader.fragmentShader.replace(
-            '#include <lights_physical_pars_fragment>', function () { return wrapped; });
+            '#include <lights_physical_pars_fragment>', function () { return patched; });
           window.__snowV4Wrap = true;
+          window.__snowV4SpecularSafe = true;
         }
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', '#include <common>\n' + SNOW_V4_FRAG_HEAD)
