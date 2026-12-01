@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1207（定位版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1208（极光版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -1265,19 +1265,109 @@
       }, { opacity: 0.95 });
       scene.add(sky);
 
-      /* (2026-12-01 CLOUDS — Miller: "我们是不是缺了云朵？还有星星")
-         Night clouds: clusters of big soft sprites with a puffy
-         canvas alpha, NORMAL blending (never additive — no new
-         glow), dark blue-grey so they read as moonlit cloud mass
-         against the dome, drifting slowly east and wrapping.
-         fog:false or FogExp2 would eat them at this range. */
-      /* (v4) clouds rebuilt from stacked softTex puffs — the
-         canvas-texture version (v1–v3) pixelated into mosaic
-         blocks whenever a cluster came near the camera (Miller:
-         "像马赛克一样"). softTex is a pure radial gradient, so a
-         puff stays smooth at any magnification; a dozen puffs at
-         low opacity stack into a solid core with soft edges, and
-         two lighter puffs ride on top as the moonlit cap. */
+      /* (2026-12-01 AURORA — Miller cancelled the clouds outright:
+         "云朵取消，改成这种银河" with a reference frame of aurora
+         curtains (green core, teal mid, purple top) flowing across
+         a deep star field. Four wide ribbon planes ride the far
+         dome, bent to its curve, with an fbm curtain shader:
+         vertical rays, a bright lower edge, slow sway. Additive,
+         depthWrite off, fog off. A faint milky-way band of tiny
+         stars joins the main star shell below. */
+      var auroraMats = [];
+      (function buildAurora() {
+        var vert = [
+          'uniform float uTime;',
+          'varying vec2 vUv;',
+          'void main() {',
+          '  vUv = uv;',
+          '  vec3 p = position;',
+          '  p.z += sin(uv.x * 12.0 + uTime * 0.30 + uv.y * 3.0) * 1.1 * uv.y;',
+          '  p.y += sin(uv.x * 7.0 - uTime * 0.22) * 0.8 * (1.0 - uv.y);',
+          '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);',
+          '}'
+        ].join('\n');
+        var frag = [
+          'uniform float uTime;',
+          'uniform float uIntensity;',
+          'varying vec2 vUv;',
+          'float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+          'float noise(vec2 p) {',
+          '  vec2 i = floor(p), f = fract(p);',
+          '  f = f * f * (3.0 - 2.0 * f);',
+          '  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);',
+          '}',
+          'float fbm(vec2 p) {',
+          '  float v = 0.0, a = 0.5;',
+          '  for (int k = 0; k < 4; k++) { v += a * noise(p); p *= 2.13; a *= 0.5; }',
+          '  return v;',
+          '}',
+          'void main() {',
+          '  vec2 uv = vUv;',
+          '  float t = uTime * 0.05;',
+          '  float n1 = fbm(vec2(uv.x * 22.0 + t * 1.6, uv.x * 4.0 - t * 0.7));',
+          '  float n2 = fbm(vec2(uv.x * 55.0 - t * 2.2, uv.x * 9.0 + t));',
+          '  float folds = 0.45 + 0.55 * n1 + 0.30 * n2;',
+          '  float sway = sin(uv.x * 9.42 + uTime * 0.11) * 0.03;',
+          '  float y = clamp(uv.y + sway * (1.0 - uv.y), 0.0, 1.0);',
+          '  float prof = smoothstep(0.0, 0.16, y) * pow(1.0 - y, 1.6);',
+          '  float a = prof * folds;',
+          '  vec3 col = mix(vec3(0.10, 1.0, 0.62), vec3(0.05, 0.75, 0.85), smoothstep(0.05, 0.45, y));',
+          '  col = mix(col, vec3(0.55, 0.30, 1.0), smoothstep(0.40, 0.95, y));',
+          '  col = mix(col, vec3(1.0, 0.35, 0.75), smoothstep(0.75, 1.0, y) * 0.35);',
+          '  gl_FragColor = vec4(col * a * uIntensity, a * uIntensity);',
+          '}'
+        ].join('\n');
+        // [x, y, z, intensity, width, height, phase]
+        var defs = [
+          [0, 41, -88, 0.85, 170, 30, 0.0],
+          [-64, 45, -62, 0.70, 130, 26, 2.1],
+          [64, 37, -64, 0.62, 120, 24, 4.2],
+          [8, 44, 90, 0.42, 150, 26, 1.3]
+        ];
+        for (var ri = 0; ri < defs.length; ri++) {
+          var d = defs[ri];
+          var geo = new THREE.PlaneGeometry(d[4], d[5], 96, 12);
+          var pos = geo.attributes.position;
+          for (var vi = 0; vi < pos.count; vi++) {
+            var vx = pos.getX(vi);
+            pos.setZ(vi, (vx * vx) / 220.0);   // wrap the ribbon around the dome
+          }
+          geo.computeVertexNormals();
+          var mat = new THREE.ShaderMaterial({
+            vertexShader: vert, fragmentShader: frag,
+            uniforms: { uTime: { value: d[6] * 20 }, uIntensity: { value: d[3] } },
+            transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+          });
+          auroraMats.push(mat);
+          var mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(d[0], d[1], d[2]);
+          mesh.lookAt(0, 30, 0);
+          mesh.renderOrder = -9;
+          scene.add(mesh);
+        }
+      })();
+      /* milky-way band: tiny dim stars clustered along a tilted
+         great circle of the dome */
+      var mwBand = buildPoints(750, function (i, t) {
+        var nx = 0.42, ny = 0.78, nz = 0.46, px = 0, py = 0, pz = 0, tries = 0;
+        do {
+          var u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, rr = Math.sqrt(1 - u * u);
+          px = rr * Math.cos(th); py = Math.abs(u) * 0.9 + 0.12; pz = rr * Math.sin(th);
+          tries++;
+        } while (Math.abs(px * nx + py * ny + pz * nz) > 0.16 && tries < 12);
+        var pl = Math.sqrt(px * px + py * py + pz * pz) || 1;
+        t.p = [px / pl * 150, py / pl * 150, pz / pl * 150];
+        t.d = [0, 1, 0];
+        var b = 0.35 + Math.random() * 0.4;
+        t.c = [b * 0.9, b * 0.95, b * 1.1];
+        t.s = 0.45 + Math.random() * 0.55;
+        t.sp = 0.2 + Math.random() * 0.6;
+      }, { opacity: 0.85 });
+      scene.add(mwBand);
+
+      /* night clouds (v4 soft-puff stacks) — KEPT alongside the
+         aurora (Miller, correcting his cancel order minutes later:
+         "云朵保留，增加银河") */
       var clouds = [];
       (function buildClouds() {
         var tints = [0x4a5f83, 0x55688c, 0x3d4f6e];
@@ -9077,6 +9167,8 @@
           cl.position.x += cl.userData.vx * dt;
           if (cl.position.x > 125) cl.position.x = -125;
         }
+        // aurora curtains flow on their own clock
+        for (var aui = 0; aui < auroraMats.length; aui++) auroraMats[aui].uniforms.uTime.value = perfNow + aui * 37.0;
         // ground light-particle rings turn slowly, breathing together
         for (var gri = 0; gri < spinRings.length; gri++) {
           var gr = spinRings[gri];
