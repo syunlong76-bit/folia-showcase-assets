@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1204（恢复光晕·去雪面反光版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1205（去雪面闪点·云星版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -1251,15 +1251,16 @@
       scene.add(snowCam);
 
       /* ---------------- sky stars (pale starfield, one notch brighter) ---------------- */
-      var sky = buildPoints(780, function (i, t) {
+      var sky = buildPoints(1050, function (i, t) {
         var ang = Math.random() * Math.PI * 2;
-        var el = 0.25 + Math.random() * 1.2;
+        var el = 0.05 + Math.random() * 1.4;   // (v3) floor dropped to just above the horizon — the old 0.25 rad floor left the visible sky band over the rooftops empty
         var rr = 55;
         t.p = [Math.cos(ang) * Math.cos(el) * rr, Math.sin(el) * rr, Math.sin(ang) * Math.cos(el) * rr];
         t.d = [0, 1, 0];
         var b = 0.75 + Math.random() * 0.45;
         t.c = [b, b, b * 1.05];
         t.s = 0.9 + Math.random() * 0.9;   // (2026-12-01 v2) Miller: "星星我都没有看见" — the 150/dist size falloff shrank the far shell to ~2px; sizes roughly doubled again and brightness lifted
+        if (i % 26 === 0) { t.s = 2.3 + Math.random() * 0.8; t.c = [1.25, 1.25, 1.3]; }   // (v3) hero stars — a sparse set of unmissable bright ones
         t.sp = 0.4 + Math.random() * 1.0;
       }, { opacity: 0.95 });
       scene.add(sky);
@@ -1273,11 +1274,18 @@
       var cloudTex = (function () {
         var c = document.createElement('canvas'); c.width = 256; c.height = 128;
         var x = c.getContext('2d');
-        for (var i = 0; i < 18; i++) {
+        // (v3) a solid soft base first — v1/v2 were all edge falloff, so the sprite's AVERAGE alpha stayed ~0.2 and the clouds washed out against the sky (probe showed healthy sprites; they were simply too faint and too high to enter a normal frame)
+        var bg = x.createRadialGradient(128, 64, 4, 128, 64, 120);
+        bg.addColorStop(0, 'rgba(255,255,255,0.42)');
+        bg.addColorStop(0.55, 'rgba(255,255,255,0.26)');
+        bg.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = bg;
+        x.fillRect(0, 0, 256, 128);
+        for (var i = 0; i < 22; i++) {
           var bx = 34 + Math.random() * 188, by = 44 + Math.random() * 40, br = 16 + Math.random() * 30;
           var g = x.createRadialGradient(bx, by, 0, bx, by, br);
-          g.addColorStop(0, 'rgba(255,255,255,0.46)');   // (v2) first cut was far too faint — Miller never saw them
-          g.addColorStop(0.6, 'rgba(255,255,255,0.20)');
+          g.addColorStop(0, 'rgba(255,255,255,0.5)');
+          g.addColorStop(0.6, 'rgba(255,255,255,0.22)');
           g.addColorStop(1, 'rgba(255,255,255,0)');
           x.fillStyle = g;
           x.fillRect(bx - br, by - br, br * 2, br * 2);
@@ -1286,11 +1294,11 @@
       })();
       var clouds = [];
       (function buildClouds() {
-        var tints = [0x46587a, 0x52688c, 0x3d4f6e];
-        for (var ci = 0; ci < 9; ci++) {
+        var tints = [0x55688c, 0x63779e, 0x46587a];
+        for (var ci = 0; ci < 10; ci++) {
           var grp = new THREE.Group();
-          var ang = Math.random() * Math.PI * 2, rad = 35 + Math.random() * 55;
-          grp.position.set(Math.cos(ang) * rad, 26 + Math.random() * 16, Math.sin(ang) * rad);
+          var ang = Math.random() * Math.PI * 2, rad = 28 + Math.random() * 55;
+          grp.position.set(Math.cos(ang) * rad, 20 + Math.random() * 15, Math.sin(ang) * rad);   // (v3) lower band — crosses the sky strip above the rooftops in ordinary views, not just when looking up
           var n = 4 + Math.floor(Math.random() * 3);
           for (var si = 0; si < n; si++) {
             var sm = new THREE.SpriteMaterial({ map: cloudTex, color: tints[Math.floor(Math.random() * 3)], transparent: true, opacity: 0.85 + Math.random() * 0.15, depthWrite: false, fog: false });
@@ -1305,6 +1313,7 @@
           clouds.push(grp);
         }
       })();
+      window.__dbgClouds = clouds;
 
             /* ================================================================
          TOWN — new pipeline: every solid is a loaded GLB model file
@@ -2040,7 +2049,7 @@
         }
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', '#include <common>\n' + SNOW_V4_FRAG_HEAD)
-          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SNOW_V4_PERTURB)
+          // (2026-12-01) the SNOW_V4_PERTURB normal perturbation is NO LONGER injected: its noise normals broke the slope's specular into a row of warm/white glint orbs that shimmered as the camera slid — the exact flashing cluster Miller circled twice on the restaurant roof. V4 snow keeps its colour, wrap diffuse and warm bake (all view-independent).
           .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + SNOW_V4_POST);
       }
       var SNOW_CAP_MAT_V4 = new THREE.MeshStandardMaterial({
