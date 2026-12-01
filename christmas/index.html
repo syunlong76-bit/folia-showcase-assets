@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1201.8（去月晕版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1201.9（拆大光晕版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -6486,11 +6486,9 @@
           bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
           team.add(bar);
         });
-        // the parked glow: one warm pool under the team, a breath
-        // at each deer's head — sprites only, no real lights
-        S2.teamGlow = localGlow(team, 0, 0.55, 1.55, 8.2, 1.25, 0.88, 0.42, 0.12);
-        S2.deerGlow = [localGlow(S2.deer[0], 0, 1.55, 0.45, 1.5, 1.25, 0.92, 0.45, 0.15),
-                       localGlow(S2.deer[1], 0, 1.55, 0.45, 1.5, 1.25, 0.92, 0.45, 0.15)];
+        // (2026-12-01 TEAM GLOW REMOVED — Miller: "这排建筑的大光晕闪点都给我拆了") The team's 8.2 m warm halo disc (plus the two deer-head glows) was the big light source hanging over the main-street rooftops: it breathed (±0.03 at ~0.2 Hz, up to ~0.5 with tap pulse / charge), rode the team through takeoff, the light-tree spiral and the whole moon flight, and projected onto the hotel/bar roofline from plaza-side views as a huge pulsing wash with blown orbs. Gone entirely; the tick's opacity writes are guarded by existence checks.
+        S2.teamGlow = null;
+        S2.deerGlow = null;
         scene.add(team);
         S2.team = team;
         S2.teamBlob = contactShadow(S2_PARK.x, S2_PARK.z, 5.6, 7.0, 0.32);   // (round3) the rotated footprint's bounding ellipse at the new yaw (was 6.6 x 2.6 axis-aligned for the old east-facing spot)
@@ -6500,7 +6498,7 @@
         S2.markRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffc978, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
         S2.markRing.position.set(S2_PARK.x, 0.03, S2_PARK.z);
         scene.add(S2.markRing);
-        S2.markGlow = glowSpr(S2_PARK.x, 0.5, S2_PARK.z, 4.6, 1.25, 0.9, 0.45, 0);
+        S2.markGlow = null;   // (2026-12-01) the park imprint's 4.6 m glow disc removed with the team glows; the thin imprint ring stays
         /* (round3) the parking spot's own firefly ring —
            Miller: like the fireworks station's ring, so the
            parked team reads as an interactive spot. Same
