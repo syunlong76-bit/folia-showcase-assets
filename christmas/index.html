@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1201.6（屋顶灯回归版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1201.7（去光晕版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -1356,11 +1356,16 @@
       function contactShadow(x, z, sx, sz, opacity) { return groundDisc(shadowTexC, 0xffffff, opacity, THREE.NormalBlending, sx, sz, x, z, 0.015); }
       function warmPool(x, z, r, opacity) { return groundDisc(poolTexW, 0xff9a3c, opacity, THREE.AdditiveBlending, r * 2, r * 2, x, z, 0.03); }
       function glowSpr(x, y, z, scale, r, g, b, opacity) {
-        // (2026-12-01 halo clamp) HDR colours up to 1.6 + additive stacking pushed lamp/door halos over the bloom threshold, so they flared and pulsed against roofs while the camera slid. Clamp to <=1.0, trim opacity and size: halos stay gentle and sub-threshold.
-        var mx = Math.max(r, g, b, 1e-4), cl = mx > 1.0 ? 1.0 / mx : 1.0;
-        var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: opacity * 0.85 }));
-        s.material.color.setRGB(r * cl, g * cl, b * cl);
-        s.position.set(x, y, z); s.scale.setScalar(scale * 0.85);
+        // (2026-12-01 HALO REMOVAL — Miller, after six rounds: "把我滑动会闪的那个点直接光源去掉") The always-on additive halo sprites (street-lamp halos, church-tower halo, car headlight halos — every caller that starts with opacity > 0) were the flashing points: stacked additive HDR sprites flare and pulse against roofs/facades as the camera slides, and no dimming round ever fully stopped it. They are REMOVED: the call returns an un-added dummy so egg code that pulses a stored sprite still runs harmlessly. Interaction glows that start at opacity 0 (door/stall/sleigh-marker, lit only during tap eggs) still work.
+        if (opacity > 0) {
+          var d = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+          d.material.color.setRGB(r, g, b);
+          d.position.set(x, y, z); d.scale.setScalar(scale);
+          return d;
+        }
+        var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: opacity }));
+        s.material.color.setRGB(r, g, b);
+        s.position.set(x, y, z); s.scale.setScalar(scale);
         scene.add(s); return s;
       }
       function normalizeHeight(obj, targetH) {
