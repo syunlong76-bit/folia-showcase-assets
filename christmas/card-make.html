@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>写一封圣诞信 · Virelai</title>
+<style>
+  :root{
+    --night:#0b1626; --night2:#12233d; --gold:#d9a441; --gold-soft:#e8c37a;
+    --cream:#f7f1e3; --paper:#f4ecd9; --paper-edge:#e3d5b8; --red:#9e2436; --ink:#3a2f22;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{background:radial-gradient(120% 90% at 50% 0%, var(--night2) 0%, var(--night) 55%, #060d18 100%);
+    color:var(--cream); font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100%; padding:26px 18px 46px; display:flex; flex-direction:column; align-items:center}
+  h1{font-family:"Songti SC","STSong",Georgia,serif; font-size:23px; letter-spacing:.22em; text-indent:.22em; color:#fdf3d0; margin-bottom:6px}
+  .sub{font-size:12.5px; letter-spacing:.2em; color:rgba(247,241,227,.55); margin-bottom:24px}
+  .wrap{width:min(94vw,430px); display:flex; flex-direction:column; gap:14px}
+  label{font-size:12.5px; letter-spacing:.24em; color:var(--gold-soft); display:block; margin-bottom:7px}
+  input,textarea{width:100%; background:rgba(247,241,227,.07); border:1px solid rgba(217,164,65,.35); border-radius:10px;
+    color:var(--cream); font-size:16px; padding:12px 14px; outline:none; font-family:inherit}
+  input:focus,textarea:focus{border-color:var(--gold)}
+  textarea{min-height:96px; resize:vertical; line-height:1.7}
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
+  .chip{font-size:12.5px; padding:7px 13px; border-radius:999px; border:1px solid rgba(247,241,227,.25); color:rgba(247,241,227,.8); cursor:pointer; background:transparent}
+  .chip:active{background:rgba(217,164,65,.25)}
+  .preview{border-radius:6px 14px 14px 6px; padding:22px 22px 18px; color:var(--ink);
+    background:linear-gradient(105deg,#e9dcbc 0%, var(--paper) 12%, #fbf5e6 55%, var(--paper) 100%);
+    box-shadow:0 16px 30px rgba(0,0,0,.45), inset 0 0 0 1px var(--paper-edge)}
+  .preview .dear{font-family:"Songti SC","STSong",Georgia,serif; font-size:15.5px; margin-bottom:9px}
+  .preview .msg{font-family:"Songti SC","STSong",Georgia,serif; font-size:15px; line-height:1.95; white-space:pre-wrap; min-height:56px}
+  .preview .from{font-family:"Songti SC","STSong",Georgia,serif; font-size:13.5px; text-align:right; color:#6d5a39; margin-top:8px}
+  .gen{margin-top:4px; border:none; border-radius:999px; padding:15px; cursor:pointer; width:100%;
+    background:linear-gradient(180deg,#e5b95c,#c99634); color:#2a1e08; font-size:16.5px; letter-spacing:.3em; text-indent:.3em;
+    font-family:"Songti SC","STSong",Georgia,serif; box-shadow:0 8px 22px rgba(217,164,65,.3)}
+  .gen:active{transform:scale(.98)}
+  #result{display:none; flex-direction:column; gap:10px; margin-top:6px}
+  #result.show{display:flex}
+  .linkbox{background:rgba(0,0,0,.35); border:1px solid rgba(247,241,227,.18); border-radius:10px; padding:11px 13px;
+    font-size:12px; word-break:break-all; color:rgba(247,241,227,.85); line-height:1.6}
+  .row{display:flex; gap:10px}
+  .btn{flex:1; text-align:center; padding:12px 6px; border-radius:999px; border:1px solid rgba(217,164,65,.6); color:#fdf3d0;
+    background:rgba(217,164,65,.12); font-size:14px; letter-spacing:.12em; cursor:pointer; text-decoration:none}
+  .btn:active{transform:scale(.97)}
+  .note{font-size:11.5px; line-height:1.7; color:rgba(247,241,227,.45); text-align:center; margin-top:4px}
+</style>
+</head>
+<body>
+<h1>写一封圣诞信</h1>
+<div class="sub">封 上 火 漆 · 寄 给 重 要 的 人</div>
+
+<div class="wrap">
+  <div>
+    <label>寄 给 谁</label>
+    <input id="fTo" maxlength="12" placeholder="比如：小雪" />
+  </div>
+  <div>
+    <label>想 说 的 话</label>
+    <textarea id="fMsg" maxlength="120" placeholder="写一句祝福吧"></textarea>
+    <div class="chips">
+      <button class="chip" data-preset="0">平安喜乐</button>
+      <button class="chip" data-preset="1">想你了</button>
+      <button class="chip" data-preset="2">搞钱顺利</button>
+    </div>
+  </div>
+  <div>
+    <label>你 的 署 名</label>
+    <input id="fFrom" maxlength="12" placeholder="比如：Miller" />
+  </div>
+
+  <div>
+    <label>卡 片 预 览</label>
+    <div class="preview">
+      <div class="dear" id="pDear">亲爱的朋友：</div>
+      <div class="msg" id="pMsg">愿你在这个冬天，被暖光和好运气包围。</div>
+      <div class="from" id="pFrom">—— Miller</div>
+    </div>
+  </div>
+
+  <button class="gen" id="genBtn">封 上 火 漆 · 生 成</button>
+
+  <div id="result">
+    <div class="linkbox" id="linkBox"></div>
+    <div class="row">
+      <a class="btn" id="copyBtn">复制链接</a>
+      <a class="btn" id="openBtn" target="_blank" rel="noopener">打开预览</a>
+    </div>
+    <div class="row">
+      <a class="btn" id="coverBtn">生成朋友圈封面图</a>
+    </div>
+    <div class="note">把链接发给朋友，或把封面图发到朋友圈——扫码的人拆开信，就能走进圣诞小镇。</div>
+  </div>
+</div>
+
+<script src="assets/vendor/qrcode.js"></script>
+<script>
+(function () {
+  var PRESETS = [
+    '愿你平安喜乐，万事顺遂。\n圣诞快乐，新的一年继续闪闪发光。',
+    '好久没见，这个冬天有点想你。\n愿你被暖光包围，圣诞快乐。',
+    '愿你新的一年订单爆棚、钱包鼓鼓。\n圣诞快乐，发财被爱。'
+  ];
+  var fTo = document.getElementById('fTo'), fMsg = document.getElementById('fMsg'), fFrom = document.getElementById('fFrom');
+  var pDear = document.getElementById('pDear'), pMsg = document.getElementById('pMsg'), pFrom = document.getElementById('pFrom');
+  function sync() {
+    pDear.textContent = '亲爱的' + (fTo.value.trim() || '朋友') + '：';
+    pMsg.textContent = fMsg.value.trim() || '愿你在这个冬天，被暖光和好运气包围。';
+    pFrom.textContent = '—— ' + (fFrom.value.trim() || 'Miller');
+  }
+  [fTo, fMsg, fFrom].forEach(function (el) { el.addEventListener('input', sync); });
+  document.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () { fMsg.value = PRESETS[+c.dataset.preset]; sync(); });
+  });
+  sync();
+
+  function payload() {
+    var o = { to: fTo.value.trim() || '朋友', msg: fMsg.value.trim() || '愿你在这个冬天，被暖光和好运气包围。', from: fFrom.value.trim() || 'Miller' };
+    var b = btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return b;
+  }
+  function cardURL() {
+    return new URL('card.html', location.href).href + '?g=' + payload();
+  }
+
+  var result = document.getElementById('result'), linkBox = document.getElementById('linkBox'), openBtn = document.getElementById('openBtn');
+  document.getElementById('genBtn').addEventListener('click', function () {
+    var u = cardURL();
+    linkBox.textContent = u;
+    openBtn.href = u;
+    result.classList.add('show');
+    result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    var u = cardURL();
+    if (navigator.clipboard) navigator.clipboard.writeText(u);
+    this.textContent = '已复制';
+    var btn = this; setTimeout(function () { btn.textContent = '复制链接'; }, 1600);
+  });
+
+  /* Moments cover: town still + the card's own QR, drawn on one canvas */
+  document.getElementById('coverBtn').addEventListener('click', function () {
+    var url = cardURL();
+    var S = 1080, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    var ctx = cv.getContext('2d');
+    var img = new Image();
+    img.onload = function () {
+      var sc = Math.max(S / img.width, S / img.height);
+      ctx.drawImage(img, (S - img.width * sc) / 2, (S - img.height * sc) / 2, img.width * sc, img.height * sc);
+      var gr = ctx.createLinearGradient(0, S * .55, 0, S);
+      gr.addColorStop(0, 'rgba(5,10,20,0)'); gr.addColorStop(1, 'rgba(5,10,20,.82)');
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, S, S);
+      ctx.fillStyle = '#fdf3d0'; ctx.font = '600 64px "Songti SC","STSong",Georgia,serif'; ctx.textAlign = 'left';
+      ctx.fillText('有一封给你的圣诞信', 64, S - 218);
+      ctx.font = '30px sans-serif'; ctx.fillStyle = 'rgba(253,243,208,.85)';
+      ctx.fillText('扫码拆开火漆 · 走进圣诞小镇', 66, S - 152);
+      /* QR */
+      var qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+      var n = qr.getModuleCount(), box = 252, cell = box / n, x0 = S - box - 56, y0 = S - box - 56;
+      ctx.fillStyle = '#fff'; ctx.fillRect(x0 - 16, y0 - 16, box + 32, box + 32);
+      ctx.fillStyle = '#111';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++)
+        if (qr.isDark(r, c)) ctx.fillRect(x0 + c * cell, y0 + r * cell, Math.ceil(cell), Math.ceil(cell));
+      var a = document.createElement('a');
+      a.download = 'christmas-card-cover.png';
+      a.href = cv.toDataURL('image/png');
+      a.click();
+    };
+    img.src = 'assets/share-cover.jpg';
+  });
+})();
+</script>
+</body>
+</html>
