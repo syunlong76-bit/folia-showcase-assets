@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1202（全景飘雪版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1203（拆光晕·添云星版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -1251,7 +1251,7 @@
       scene.add(snowCam);
 
       /* ---------------- sky stars (pale starfield, one notch brighter) ---------------- */
-      var sky = buildPoints(560, function (i, t) {
+      var sky = buildPoints(780, function (i, t) {
         var ang = Math.random() * Math.PI * 2;
         var el = 0.25 + Math.random() * 1.2;
         var rr = 55;
@@ -1259,10 +1259,52 @@
         t.d = [0, 1, 0];
         var b = 0.55 + Math.random() * 0.45;
         t.c = [b, b, b * 1.05];
-        t.s = 0.3 + Math.random() * 0.34;
+        t.s = 0.45 + Math.random() * 0.5;   // (2026-12-01) stars were too faint to read in the panorama — one notch bigger
         t.sp = 0.4 + Math.random() * 1.0;
-      }, { opacity: 0.85 });
+      }, { opacity: 0.95 });
       scene.add(sky);
+
+      /* (2026-12-01 CLOUDS — Miller: "我们是不是缺了云朵？还有星星")
+         Night clouds: clusters of big soft sprites with a puffy
+         canvas alpha, NORMAL blending (never additive — no new
+         glow), dark blue-grey so they read as moonlit cloud mass
+         against the dome, drifting slowly east and wrapping.
+         fog:false or FogExp2 would eat them at this range. */
+      var cloudTex = (function () {
+        var c = document.createElement('canvas'); c.width = 256; c.height = 128;
+        var x = c.getContext('2d');
+        for (var i = 0; i < 18; i++) {
+          var bx = 34 + Math.random() * 188, by = 44 + Math.random() * 40, br = 16 + Math.random() * 30;
+          var g = x.createRadialGradient(bx, by, 0, bx, by, br);
+          g.addColorStop(0, 'rgba(255,255,255,0.20)');
+          g.addColorStop(0.6, 'rgba(255,255,255,0.09)');
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          x.fillStyle = g;
+          x.fillRect(bx - br, by - br, br * 2, br * 2);
+        }
+        return new THREE.CanvasTexture(c);
+      })();
+      var clouds = [];
+      (function buildClouds() {
+        var tints = [0x2c3a52, 0x35455f, 0x3d4f6e];
+        for (var ci = 0; ci < 8; ci++) {
+          var grp = new THREE.Group();
+          var ang = Math.random() * Math.PI * 2, rad = 48 + Math.random() * 57;
+          grp.position.set(Math.cos(ang) * rad, 34 + Math.random() * 20, Math.sin(ang) * rad);
+          var n = 4 + Math.floor(Math.random() * 3);
+          for (var si = 0; si < n; si++) {
+            var sm = new THREE.SpriteMaterial({ map: cloudTex, color: tints[Math.floor(Math.random() * 3)], transparent: true, opacity: 0.5 + Math.random() * 0.25, depthWrite: false, fog: false });
+            var spr = new THREE.Sprite(sm);
+            spr.position.set((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 3.5, (Math.random() - 0.5) * 6);
+            var sw = 20 + Math.random() * 18;
+            spr.scale.set(sw, sw * 0.42, 1);
+            grp.add(spr);
+          }
+          grp.userData.vx = 0.14 + Math.random() * 0.18;
+          scene.add(grp);
+          clouds.push(grp);
+        }
+      })();
 
             /* ================================================================
          TOWN — new pipeline: every solid is a loaded GLB model file
@@ -5420,7 +5462,7 @@
           // the shell front: 1.35x the front's drag-curve radius
           var band = 1.35 * fx.front * age * (1 - 0.32 * age / fx.life) + 0.4;
           var s = band / 0.4;
-          r.visible = true;
+          r.visible = false;   // (2026-12-01) shockwave ring flashes removed per Miller — bursts keep their spark stars only
           r.scale.set(s, s, 1);
           r.material.opacity = 0.5 * Math.pow(1 - f, 1.4);
         }
@@ -5428,7 +5470,7 @@
         if (gAge < 0 || gAge > fwGlowFx.dur) { fwGlowMesh.visible = false; }
         else {
           var gf = gAge / fwGlowFx.dur;
-          fwGlowMesh.visible = true;
+          fwGlowMesh.visible = false;   // (2026-12-01) burst ground-glow flash removed with the rings
           var gs = fwGlowFx.r * (1.05 + 0.25 * gf);   // plane is 2 units wide: world glow diameter ~2.1-2.6 shell radii
           fwGlowMesh.scale.set(gs, gs, 1);
           fwGlowMesh.material.opacity = 0.5 * (gAge < 0.07 ? gAge / 0.07 : Math.exp(-(gAge - 0.07) * 2.1));
@@ -8388,11 +8430,11 @@
         x.restore();
         return new THREE.CanvasTexture(c);
       }
+      // (2026-12-01 glyphGlow REMOVED — Miller: the roof still flashes; "这排建筑的大光晕闪点都给我拆了") The lyric lines' backdrop wash (up to ~12.6 x 4.4 m of warm additive glow hovering over the plaza) projected onto the main-street roofs from plaza-side views. The glyphs keep their own light; the wash is never added to the scene (position/opacity writes below stay harmless).
       var glyphGlow = new THREE.Sprite(new THREE.SpriteMaterial({
         map: softTex, color: 0xffca7a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0
       }));
       glyphGlow.renderOrder = 1;
-      scene.add(glyphGlow);
       var glyphShade = new THREE.Sprite(new THREE.SpriteMaterial({
         map: darkEllipseTexture(), depthWrite: false, transparent: true, opacity: 0
       }));
@@ -8997,6 +9039,12 @@
         starGlow.scale.set(sgs, sgs, 1);
         starLight.intensity = 4.5 * (1 + starFlare * 1.1);
 
+        // night clouds drift east, wrapping at the valley edge
+        for (var cli = 0; cli < clouds.length; cli++) {
+          var cl = clouds[cli];
+          cl.position.x += cl.userData.vx * dt;
+          if (cl.position.x > 125) cl.position.x = -125;
+        }
         // chimney smoke: puffs rise, swell, drift with the wind, dissolve
         for (var smi = 0; smi < smokeSprites.length; smi++) {
           var pf = smokeSprites[smi];
