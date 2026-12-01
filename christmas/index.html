@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1201.5（去光条版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1201.6（屋顶灯回归版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -138,9 +138,8 @@
          point at the tree's heart. Windows, lamps, bulbs and every
          particle are emissive / additive and stay brilliant against
          the dark. ---- */
-      scene.add(new THREE.HemisphereLight(0x2c3a5c, 0x1c120a, 0.40));
-      // (2026-12-01 streak kill, Miller: "把这个光源去掉或者让他移动不闪") the two directional lights were the only town-wide sources able to paint a coherent specular streak on the roofs — white-blue from the moon light, warm from the rim light — sliding/popping as the camera orbits. Rim light removed outright; moon light cut to 0.10 (keeps shadows and a whisper of cool modelling; its specular falls under the bloom threshold). Hemisphere raised 0.34->0.40 to carry the fill.
-      var moonLight = new THREE.DirectionalLight(0xc9d9f2, 0.10);
+      scene.add(new THREE.HemisphereLight(0x2c3a5c, 0x1c120a, 0.34));
+      var moonLight = new THREE.DirectionalLight(0xc9d9f2, 0.24);
       moonLight.position.set(-16, 22, -8);
       moonLight.castShadow = true;
       moonLight.shadow.mapSize.set(1024, 1024);
@@ -152,7 +151,7 @@
       moonLight.shadow.camera.far = 70;
       moonLight.shadow.bias = -0.0006;
       scene.add(moonLight);
-      var rimLight = new THREE.DirectionalLight(0xffab5e, 0.0);   // (2026-12-01) removed per streak kill above — kept as a zero stub so later references don't throw
+      var rimLight = new THREE.DirectionalLight(0xffab5e, 0.16);
       rimLight.position.set(14, 9, 16);
       scene.add(rimLight);
       var treeLight = new THREE.PointLight(0xffa64d, 40, 44, 2);
@@ -1468,16 +1467,32 @@
       }
       var STRING_WARM = [1.0, 0.80, 0.52];
       function buildStringLights() {
-        return;   // (2026-11-30 Miller, final word after three softening rounds: "我要的是这些闪光点消失" — the building outline string lights are REMOVED, not dimmed. Restore by deleting this line.)
         if (!stringPts.length) return;
-        var pts = stringPts;
-        var sys = buildPoints(pts.length, function (i, t) {
-          t.p = pts[i].p; t.d = [0, 1, 0];
-          t.c = [pts[i].c[0] * 0.85, pts[i].c[1] * 0.85, pts[i].c[2] * 0.85];
-          t.s = 0.12; t.sp = 0;   // (2026-11-30 Miller: string lights STEADY, no twinkle — aSpeed 0 pins the shader shimmer to a per-bulb constant. Size 0.21→0.12 + colour ×0.85 same day: at 0.21 the additive halos of neighbouring bulbs merged and crossed the bloom threshold, so rows flared/swelled with camera drift and read as FLASHING on his phone video; small dimmer bulbs stay distinct dots under the threshold.)
-        }, { opacity: 0.92, soft: true });
-        sys.renderOrder = 3;
-        scene.add(sys);
+        // (2026-12-01 GEOMETRY BULBS — Miller's settled spec: "屋顶有灯但是移动不能闪". Every sprite/points version flickered in motion: sub-pixel point cores + additive halos crossed the bloom threshold frame-by-frame as the camera slid. So the bulbs are now real geometry — one merged mesh of low-poly spheres with an unlit basic material and per-bulb vertex colours clamped <=1.0 (under the 1.15 bloom threshold). No points, no time uniform, no specular, no halo: rasterises identically every frame, so motion flicker is impossible by construction. 1 draw call.)
+        var tpl = new THREE.SphereGeometry(0.055, 6, 4);
+        var tp = tpl.attributes.position, tn = tpl.attributes.normal, ti = tpl.index;
+        var nv = tp.count, ni = ti.count, n = stringPts.length;
+        var pos = new Float32Array(n * nv * 3), nor = new Float32Array(n * nv * 3), col = new Float32Array(n * nv * 3);
+        var idx = new Uint32Array(n * ni);
+        for (var i = 0; i < n; i++) {
+          var P = stringPts[i].p, C = stringPts[i].c;
+          var r = Math.min(C[0], 1.0), g = Math.min(C[1], 1.0), b = Math.min(C[2], 1.0);
+          for (var v = 0; v < nv; v++) {
+            var o = (i * nv + v) * 3;
+            pos[o] = tp.getX(v) + P[0]; pos[o + 1] = tp.getY(v) + P[1]; pos[o + 2] = tp.getZ(v) + P[2];
+            nor[o] = tn.getX(v); nor[o + 1] = tn.getY(v); nor[o + 2] = tn.getZ(v);
+            col[o] = r; col[o + 1] = g; col[o + 2] = b;
+          }
+          for (var k = 0; k < ni; k++) idx[i * ni + k] = ti.getX(k) + i * nv;
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geo.setIndex(new THREE.BufferAttribute(idx, 1));
+        var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+        mesh.frustumCulled = false;
+        scene.add(mesh);
       }
 
       /* ---- snow as a material layer: shells that sit on roofs,
