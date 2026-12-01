@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1201.3（稳光版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1201.4（稳光版二）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -127,7 +127,7 @@
          particle cores) crosses the threshold and blooms. ---- */
       var composer = new THREE.EffectComposer(renderer);
       composer.addPass(new THREE.RenderPass(scene, camera));
-      var bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.5, 0.4, 0.9);
+      var bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.42, 0.4, 1.15);   // (2026-12-01) threshold 0.9->1.15, strength 0.5->0.42: only the tree's white-hot cores (peak 3.0) bloom now; lamp/window halos stay under and stop flaring against roofs while sliding
       composer.addPass(bloomPass);
       composer.addPass(new THREE.OutputPass());
       renderer.info.autoReset = false;
@@ -1356,9 +1356,11 @@
       function contactShadow(x, z, sx, sz, opacity) { return groundDisc(shadowTexC, 0xffffff, opacity, THREE.NormalBlending, sx, sz, x, z, 0.015); }
       function warmPool(x, z, r, opacity) { return groundDisc(poolTexW, 0xff9a3c, opacity, THREE.AdditiveBlending, r * 2, r * 2, x, z, 0.03); }
       function glowSpr(x, y, z, scale, r, g, b, opacity) {
-        var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: opacity }));
-        s.material.color.setRGB(r, g, b);
-        s.position.set(x, y, z); s.scale.setScalar(scale);
+        // (2026-12-01 halo clamp) HDR colours up to 1.6 + additive stacking pushed lamp/door halos over the bloom threshold, so they flared and pulsed against roofs while the camera slid. Clamp to <=1.0, trim opacity and size: halos stay gentle and sub-threshold.
+        var mx = Math.max(r, g, b, 1e-4), cl = mx > 1.0 ? 1.0 / mx : 1.0;
+        var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: opacity * 0.85 }));
+        s.material.color.setRGB(r * cl, g * cl, b * cl);
+        s.position.set(x, y, z); s.scale.setScalar(scale * 0.85);
         scene.add(s); return s;
       }
       function normalizeHeight(obj, targetH) {
