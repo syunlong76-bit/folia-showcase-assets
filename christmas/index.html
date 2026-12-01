@@ -222,7 +222,8 @@
         camTrans = {
           t: 0, dur: Math.max(0.6, dur), from: snapView(view),
           to: { theta: view.theta + dTh, phi: to.phi, radius: to.radius, target: to.target.clone() },
-          endMode: endMode || camMode
+          endMode: endMode || camMode,
+          startNow: perfNow   // (tourfix) flights progress on the page clock, not on clamped per-frame dt (see applyCamera)
         };
         camMode = 'trans';
       }
@@ -245,7 +246,15 @@
           rig.tPhi = Math.max(0.55, Math.min(1.58, rig.tPhi));   // (zoom) matches the drag phi floor
         }
         if (camTrans) {
-          camTrans.t += dt;
+          // (tourfix) progress by page-clock elapsed, NOT by the
+          // clamped frame dt (Math.min(0.05, rawDt) in animate):
+          // below ~20 fps the clamped accumulation could never
+          // finish a 2.4 s flight before the next line restarted
+          // it from the unmoved view — smootherstep's near-zero
+          // head made the tour camera mathematically frozen on
+          // slow frames (the headless / weak-webview freeze).
+          // At normal frame rates elapsed == the old accumulation.
+          camTrans.t = Math.max(camTrans.t, perfNow - camTrans.startNow);
           var f = smootherstep(Math.min(1, camTrans.t / camTrans.dur));
           view.theta = camTrans.from.theta + (camTrans.to.theta - camTrans.from.theta) * f;
           view.phi = camTrans.from.phi + (camTrans.to.phi - camTrans.from.phi) * f;
@@ -8630,6 +8639,7 @@
       var songWasActive = false, songIdx = -2, songFinaleLine = false;
       var songVerseStop = 0, songGapT0 = -1, songGapFrom = 1, songSection = '';
       var outroFlareT0 = -1, songPendingFor = -1;
+      var tourResumeMark = -1;   // (tourfix) the tourHoldUntil value the song-mode resume flight last answered — a fresh hold re-arms exactly one resume
       function bgmPlaying() {
         if (!bgmElRef) bgmElRef = document.getElementById('bgm');
         return !!(bgmElRef && !bgmElRef.paused && bgmElRef.currentTime > 0);
@@ -9002,6 +9012,37 @@
           // sweep tracks this line's own sung progress
           sharedU.uCharLit.value = Math.min(curLineLen + 1, (el2 / dur) * (curLineLen + 0.6));
         }
+        // (tourfix) RESUME-AFTER-BLOCK — the dropped-flight trap:
+        // every tour flight in this machine is gated on the hand
+        // hold, and a flight that found the hold active was simply
+        // LOST (assignLine parked camMode at 'user'; a blocked
+        // pre-flight was consumed via homeFlown; a blocked bridge
+        // flight could never refire — no line change happens in a
+        // gap to rescue it). Miller's rule: with no hand on the
+        // glass the camera follows the tour, and 5 s after the
+        // hand stops it flies to the CURRENT line's anchor. So:
+        // once the hold has expired, no flight is running and the
+        // camera sits in 'user', answer that hold exactly once by
+        // flying to wherever the song has meanwhile arrived — the
+        // current line's own anchor (curAnchor, as assigned), or
+        // the sky in the bridge gap.
+        var nowS2 = performance.now() / 1000;
+        if (!dragging && !pinching && !camTrans && camMode === 'user' && nowS2 > tourHoldUntil && tourResumeMark !== tourHoldUntil) {
+          if (idx >= 0 && !songFinaleLine && curAnchor) {
+            tourResumeMark = tourHoldUntil;
+            follow.allowed = true;
+            var rf3 = curAnchor.pos.clone();
+            rf3.y = curAnchor.focusY != null ? curAnchor.focusY : Math.min(rf3.y, 8.6);
+            flyTo({ theta: curAnchor.theta, phi: curAnchor.phi, radius: curAnchor.radius, target: rf3 }, 2.8, 'follow');
+          } else if (idx === -1 && songSection === 'bridge') {
+            tourResumeMark = tourHoldUntil;
+            follow.allowed = true;
+            var sk3 = resolveAnchor(treeAnchor('sky'));
+            var skf3 = sk3.pos.clone();
+            skf3.y = sk3.focusY != null ? sk3.focusY : Math.min(sk3.pos.y, 8.6);
+            flyTo({ theta: sk3.theta, phi: sk3.phi, radius: sk3.radius, target: skf3 }, 3.0, 'follow');
+          }
+        }
         // shared presentation bookkeeping, same as the idle path
         glyphShade.material.opacity = Math.min(curStop ? 0.85 : 0.82, shade * (curStop ? 1.55 : 1.37));
         glyphGlow.material.opacity = shade * 0.067 * (curStop ? 0.5 : 1);
@@ -9161,7 +9202,7 @@
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         rig.lastTouch = performance.now() / 1000;
         follow.allowed = false;   // the user's hand outranks the follow camera
-        tourHoldUntil = performance.now() / 1000 + 20;   // (opt2-x) the lyric tour pauses while the hand explores; it resumes at a line boundary after ~20 s untouched
+        tourHoldUntil = performance.now() / 1000 + 5;   // (tourfix) Miller's rule: the tour resumes 5 s after the hand stops (was 20 s); pointermove/endPointer keep refreshing this while the hand is on the glass, so the 5 s runs from the LAST touch, not the first
         cancelFlight();           // (opt2) hand takes over in place — no snap, no fight
         if (pointers.size === 1) {
           dragging = true; pinching = false; singleOnly = true;
@@ -9187,6 +9228,7 @@
         if (!pointers.has(e.pointerId)) return;
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         rig.lastTouch = performance.now() / 1000;
+        tourHoldUntil = performance.now() / 1000 + 5;   // (tourfix) the hand is still moving: the tour's 5 s resume clock restarts from this move
         if (pinching && pointers.size === 2) {
           var arr = Array.from(pointers.values());
           var nd = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
@@ -9272,7 +9314,10 @@
           suppressTapUntil = nowMs + 400;
           rig.velTheta = 0; rig.velPhi = 0;
         }
-        if (pointers.size === 0) dragging = false;
+        if (pointers.size === 0) {
+          dragging = false;
+          tourHoldUntil = performance.now() / 1000 + 5;   // (tourfix) last finger lifted: the tour resumes 5 s from here
+        }
         if (wasTap) {
           // (opt3-4) double-tap: the particle galaxy spread and
           // the storm thickening that used to ride the pinch. The
@@ -9357,7 +9402,7 @@
       stage.addEventListener('wheel', function (e) {
         e.preventDefault();
         userZoomed = true;
-        tourHoldUntil = performance.now() / 1000 + 20;   // (opt2-x) wheel counts as the hand too — the tour waits
+        tourHoldUntil = performance.now() / 1000 + 5;   // (tourfix) wheel counts as the hand too — the tour waits 5 s from the last wheel tick
         cancelFlight();
         rig.tRadius = Math.max(5, Math.min(46, rig.tRadius + e.deltaY * 0.012));   // (zoom) same widened range as pinch
         spreadTarget = 0.45;
