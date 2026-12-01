@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1201.7（去光晕版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1201.8（去月晕版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -4788,18 +4788,17 @@
       moonDisc.lookAt(0, 3, 0);
       moonDisc.renderOrder = 0;
       scene.add(moonDisc);
+      // (2026-12-01 MOON HALO REMOVED — Miller: "这个大的灯光源给我去掉") The two additive halo discs (12 m + 34 m) around the moon were the big light source hanging over the rooftops in his recordings: as the camera slid, the 34 m wash swept the rooflines and flared — every earlier round chased smaller lights while this one stayed. The moon DISC (textured geometry, steady) stays; the halos are never added to the scene. Opacity updates below keep running on the un-added sprites, harmlessly; the tap-moon flare envelope now does nothing visible.
       var moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({
         map: softTex, color: 0xbdd2ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.17, fog: false
       }));
       moonHalo.position.copy(moonPos);
       moonHalo.scale.set(12, 12, 1);
-      scene.add(moonHalo);
       var moonHaloFar = new THREE.Sprite(new THREE.SpriteMaterial({
         map: softTex, color: 0x8fb0e8, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.08, fog: false
       }));
       moonHaloFar.position.copy(moonPos);
       moonHaloFar.scale.set(34, 34, 1);
-      scene.add(moonHaloFar);
       var moonFlare = 0;   // (opt2-7) tap-the-moon envelope
 
       /* ---------------- (opt2-5) Santa's flyby ----------------
