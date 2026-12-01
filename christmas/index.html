@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1209（极光＋定位二版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1210（星位版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -1254,6 +1254,16 @@
       var sky = buildPoints(1050, function (i, t) {
         var ang = Math.random() * Math.PI * 2;
         var el = 0.05 + Math.random() * 1.4;   // (v3) floor dropped to just above the horizon — the old 0.25 rad floor left the visible sky band over the rooftops empty
+        // (2026-12-01 ROOT CAUSE of the "roof flash points", found by
+        // scene probe after DS bisection ruled out every particle /
+        // halo / string system: SOUTHERN low stars (z>0, el as low as
+        // 0.05 rad = y 2.8 on this shell) sit directly behind the
+        // main street roofline; from Miller's high angles they lay
+        // a row of bright twinkling dots along the ridge and pop at
+        // its edge as the camera slides. Southern stars now keep a
+        // 0.34 rad floor (y >= 18 on the shell — always clearly sky);
+        // northern stars keep the low floor.
+        if (Math.sin(ang) > 0 && el < 0.34) el = 0.34 + Math.random() * 0.18;
         var rr = 55;
         t.p = [Math.cos(ang) * Math.cos(el) * rr, Math.sin(el) * rr, Math.sin(ang) * Math.cos(el) * rr];
         t.d = [0, 1, 0];
@@ -1298,7 +1308,7 @@
           '}',
           'float fbm(vec2 p) {',
           '  float v = 0.0, a = 0.5;',
-          '  for (int k = 0; k < 4; k++) { v += a * noise(p); p *= 2.13; a *= 0.5; }',
+          '  for (int k = 0; k < 5; k++) { v += a * noise(p); p *= 2.13; a *= 0.5; }',
           '  return v;',
           '}',
           'void main() {',
@@ -1307,10 +1317,15 @@
           '  float n1 = fbm(vec2(uv.x * 22.0 + t * 1.6, uv.x * 4.0 - t * 0.7));',
           '  float n2 = fbm(vec2(uv.x * 55.0 - t * 2.2, uv.x * 9.0 + t));',
           '  float folds = 0.45 + 0.55 * n1 + 0.30 * n2;',
+          // fine vertical rays: noise stretched hard along y so the
+          // curtain reads as rays, not blobs (v2 — Miller: too crude)
+          '  float rays = 0.72 + 0.28 * noise(vec2(uv.x * 130.0 + n1 * 14.0 - t * 3.0, uv.y * 1.5));',
           '  float sway = sin(uv.x * 9.42 + uTime * 0.11) * 0.03;',
           '  float y = clamp(uv.y + sway * (1.0 - uv.y), 0.0, 1.0);',
           '  float prof = smoothstep(0.0, 0.16, y) * pow(1.0 - y, 1.6);',
-          '  float a = prof * folds;',
+          // feather the ribbon's left/right ends into the sky
+          '  float edge = smoothstep(0.0, 0.20, uv.x) * smoothstep(1.0, 0.80, uv.x);',
+          '  float a = prof * folds * rays * edge;',
           '  vec3 col = mix(vec3(0.10, 1.0, 0.62), vec3(0.05, 0.75, 0.85), smoothstep(0.05, 0.45, y));',
           '  col = mix(col, vec3(0.55, 0.30, 1.0), smoothstep(0.40, 0.95, y));',
           '  col = mix(col, vec3(1.0, 0.35, 0.75), smoothstep(0.75, 1.0, y) * 0.35);',
@@ -1355,6 +1370,7 @@
           px = rr * Math.cos(th); py = Math.abs(u) * 0.9 + 0.12; pz = rr * Math.sin(th);
           tries++;
         } while (Math.abs(px * nx + py * ny + pz * nz) > 0.16 && tries < 12);
+        if (pz > 0 && py < 0.30) py = 0.30 + Math.random() * 0.2;   // same southern-roofline guard as the star shell
         var pl = Math.sqrt(px * px + py * py + pz * pz) || 1;
         t.p = [px / pl * 150, py / pl * 150, pz / pl * 150];
         t.d = [0, 1, 0];
@@ -9255,6 +9271,8 @@
       }
       // (debug bisect handles — the roof-streak hunt; harmless in production)
       window.__bisect = { stream: s2Stream, trail: s2TrailPts, fw: fwPts, pool: treePts, glyphGlow: glyphGlow, snow: snow, snowCam: snowCam, fall: fallPts, sky: sky, halos: haloRegistry, moonHalo: moonHalo, moonHaloFar: moonHaloFar };
+      window.__view = view;   // (debug: camera rig handle for the ridge hunt)
+      window.__scene = scene;
       // ?kill= / ?solo= switches (DS-designed bisection): kill hides a
       // candidate system, solo shows only it. Groups: s2 = stream+trail;
       // snowfall = far layer + camera shell + near crystal layer;
@@ -9264,7 +9282,7 @@
         var groups = {
           s2: ['stream', 'trail'], stream: ['stream'], trail: ['trail'], fw: ['fw'], pool: ['pool'], canopy: ['canopy'], glyph: ['glyphGlow'],
           snowfall: ['snow', 'snowCam', 'fall'], strings: ['strings'], halos: ['halos'],
-          all: ['stream', 'trail', 'fw', 'pool', 'canopy', 'glyphGlow', 'snow', 'snowCam', 'fall', 'halos']
+          all: ['stream', 'trail', 'fw', 'pool', 'canopy', 'glyphGlow', 'snow', 'snowCam', 'fall', 'halos', 'sky']
         };
         var hide = {};
         (Q.get('kill') || '').split(',').forEach(function (k) { (groups[k] || []).forEach(function (n) { hide[n] = true; }); });
@@ -9282,6 +9300,7 @@
         if (hide.snow) B.snow.visible = false;
         if (hide.snowCam) B.snowCam.visible = false;
         if (hide.fall) B.fall.visible = false;
+        if (hide.sky) B.sky.visible = false;
         if (hide.canopy && window.__canopyPts) window.__canopyPts.visible = false;
         if (hide.halos) for (var hi = 0; hi < B.halos.length; hi++) B.halos[hi].visible = false;
         if (hide.strings) { window.__killStrings = true; if (window.__stringMesh) window.__stringMesh.visible = false; }
