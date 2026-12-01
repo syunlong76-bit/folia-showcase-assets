@@ -65,7 +65,7 @@
       <div class="stats" id="stats"></div>
       <details class="credits-box">
         <summary>素材署名</summary>
-        <div class="credits">版本 build-1201.4（稳光版二）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
+        <div class="credits">版本 build-1201.5（去光条版）<br>模型：Christmas Cabin © Jakers_H · Lamp Post © Poly by Google（CC-BY 3.0）；Fantasy Inn / Market Stand / Fence / Present / Bench / Car / Bell Tower / Snow Pine（Quaternius）/ Mailbox（CreativeTrio）为 CC0（via poly.pizza）；树挂件：Christmas Bauble © Justin Randall · Pinecone / Candy Cane © Poly by Google（CC-BY 3.0）；Bell（Quaternius）为 CC0；广场雕像：AngelStatue © Zsky（CC-BY 3.0）；人物：Cartoon People by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；驯鹿 / 雪橇："Reindeer" / "Sleigh" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0；圣诞老人：Santa Claus by Grab3D（CC0）；背景音乐：Last Christmas — cover by J.Fla</div>
       </details>
     </div>
 
@@ -138,8 +138,9 @@
          point at the tree's heart. Windows, lamps, bulbs and every
          particle are emissive / additive and stay brilliant against
          the dark. ---- */
-      scene.add(new THREE.HemisphereLight(0x2c3a5c, 0x1c120a, 0.34));
-      var moonLight = new THREE.DirectionalLight(0xc9d9f2, 0.24);
+      scene.add(new THREE.HemisphereLight(0x2c3a5c, 0x1c120a, 0.40));
+      // (2026-12-01 streak kill, Miller: "把这个光源去掉或者让他移动不闪") the two directional lights were the only town-wide sources able to paint a coherent specular streak on the roofs — white-blue from the moon light, warm from the rim light — sliding/popping as the camera orbits. Rim light removed outright; moon light cut to 0.10 (keeps shadows and a whisper of cool modelling; its specular falls under the bloom threshold). Hemisphere raised 0.34->0.40 to carry the fill.
+      var moonLight = new THREE.DirectionalLight(0xc9d9f2, 0.10);
       moonLight.position.set(-16, 22, -8);
       moonLight.castShadow = true;
       moonLight.shadow.mapSize.set(1024, 1024);
@@ -151,7 +152,7 @@
       moonLight.shadow.camera.far = 70;
       moonLight.shadow.bias = -0.0006;
       scene.add(moonLight);
-      var rimLight = new THREE.DirectionalLight(0xffab5e, 0.16);
+      var rimLight = new THREE.DirectionalLight(0xffab5e, 0.0);   // (2026-12-01) removed per streak kill above — kept as a zero stub so later references don't throw
       rimLight.position.set(14, 9, 16);
       scene.add(rimLight);
       var treeLight = new THREE.PointLight(0xffa64d, 40, 44, 2);
