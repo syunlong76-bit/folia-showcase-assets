@@ -8410,6 +8410,7 @@
         '星尘落满小镇',
         '愿你被这世界温柔以待',
         '灯火里藏着冬天的心事',
+        '月光落在屋檐上',
         '风把祝福吹向远方'
       ];
       // Anchor list (world space; framing recomputed per aspect each line).
@@ -8426,9 +8427,15 @@
       //  crown = upper tree flank · plaza = low over the stone rings,
       //  tree behind · lamp = beside the street lamp, lamp answers ·
       //  west = west flank, inn and pines as backdrop, hardest wind ·
-      //  field = high north-east, rooftops far below as backdrop
+      //  field = high north-east, rooftops far below as backdrop ·
+      //  sky = (tour2) the one deliberate exception to the plaza
+      //  airspace rule: high over the north-west rooftops toward the
+      //  moon, the whole town spread below as backdrop; its follow
+      //  camera aims via focusY (below the glyph) so the line forms
+      //  in the upper frame with the town under it, moon answers
       var ANCHORS = [
-        { name: 'star',  p: [2.0, 9.3, 0.8],   radius: 13.0, phi: 1.05, scale: 0.95, cue: 'star', wind: [0.7, 0.15, -0.4], windAmt: 0.8,  ribbonAmp: 0.16 },
+        { name: 'star',  p: [2.0, 9.3, 0.8],   radius: 13.0, phi: 1.05, scale: 0.95, cue: 'star', wind: [0.7, 0.15, -0.4], windAmt: 0.8,  ribbonAmp: 0.16, tint: [1.06, 1.00, 0.86] },
+        { name: 'sky',   p: [-7.0, 14.0, -6.5], theta: 0.68, radius: 18.5, phi: 1.58, scale: 1.12, cue: 'sky', wind: [0.55, 0.08, -0.35], windAmt: 0.65, ribbonAmp: 0.15, tint: [0.93, 0.97, 1.10], focusY: 12.6 },
         { name: 'crown', p: [-3.4, 6.4, 2.2],  radius: 11.5, phi: 1.10, scale: 0.90, cue: null,   wind: [0.85, 0.2, 0.3],  windAmt: 0.9,  ribbonAmp: 0.06 },
         { name: 'plaza', p: [0.6, 3.1, 4.6],   radius: 11.0, phi: 1.16, scale: 0.90, cue: null,   wind: [0.9, 0.1, 0.45],  windAmt: 1.0,  ribbonAmp: 0.05 },
         { name: 'lamp',  p: [4.6, 3.6, 3.4],   radius: 10.5, phi: 1.14, scale: 0.90, cue: 'lamp', wind: [0.8, 0.2, 0.5],   windAmt: 0.9,  ribbonAmp: 0.06 },
@@ -8476,6 +8483,7 @@
           scale: a.scale,
           name: a.name,
           cue: a.cue,
+          focusY: a.focusY != null ? a.focusY : null,
           stop: !!a.stop,
           wind: a.wind,
           windAmt: a.windAmt,
@@ -8485,18 +8493,22 @@
       }
 
       /* ---------------- (opt2-x) the lyric tour ----------------
-         The five display lines are a cycle, and the cycle has a
-         narrative arc: line 0 opens at the tree (plaza anchor),
-         lines 1–2 go visiting — main street, the chapel, the shop
-         window, the statue, the benches, the hotel door; the
-         visiting pair rotates two stops per cycle so the whole
-         town is reached over time — line 3, the cycle's peak,
-         comes home to the treetop-star anchor, and line 4, the
-         outro, settles at the plaza anchor for the finale (its
-         particles drift home slowly and gather into the tree —
-         see updateLyrics). Each stop also lends the glyphs its
-         light: warm orange near lamps and windows, cool white
-         by the chapel, plain gold-white back at the tree. ---- */
+         The display lines are a cycle, and the cycle has a
+         narrative arc mapped to the song's shape: line 0 opens
+         at the tree (plaza anchor); lines 1–2 (the verses) go
+         visiting — main street, the chapel, the shop window, the
+         statue, the benches, the hotel door; the visiting pair
+         rotates two stops per cycle so the whole town is reached
+         over time — line 3 (the chorus) comes home to the
+         treetop-star anchor, gold-white; line 4 (the bridge)
+         rises to the sky anchor, where the line forms high by
+         the moon in silver-white and the moon halo answers;
+         line 5, the outro, settles at the plaza anchor for the
+         finale (its particles drift home slowly and gather into
+         the tree — see updateLyrics). Each stop also lends the
+         glyphs its light: warm orange near lamps and windows,
+         cool white by the chapel, gold-white at the tree,
+         silver-white in the sky. ---- */
       var TOUR_STOPS = [
         { name: 'street', p: [0.5, 2.6, 13.8], theta: 2.75, radius: 9.5, phi: 1.22, scale: 0.66, cue: null, stop: true, wind: [0.8, 0.15, 0.4], windAmt: 0.9, ribbonAmp: 0.06, tint: [1.07, 0.95, 0.79] },
         { name: 'church', p: [10.2, 2.9, -2.6], theta: -0.55, radius: 9.5, phi: 1.28, scale: 0.66, cue: null, stop: true, wind: [0.7, 0.2, -0.3], windAmt: 0.85, ribbonAmp: 0.06, tint: [0.90, 0.97, 1.12] },
@@ -8519,11 +8531,56 @@
         }
         if (Q.get('anchor') !== null) return nextAnchor();
         if (idx === 0) return treeAnchor('plaza');
-        if (idx === 3) return treeAnchor('star');
         if (idx === LINES.length - 1) return treeAnchor('plaza');
+        if (idx === LINES.length - 2) return treeAnchor('sky');
+        if (idx === 3) return treeAnchor('star');
         if (idx === 1) return TOUR_STOPS[(tourCycle * 2) % TOUR_STOPS.length];
         if (idx === 2) return TOUR_STOPS[(tourCycle * 2 + 1) % TOUR_STOPS.length];
         return treeAnchor('plaza');
+      }
+
+      /* ---------------- (tour-lyric) the real lyric timeline ----------------
+         When the BGM is really playing, the sky writing follows
+         the song itself. lyric-timeline.json is a whisper-small
+         transcription of this page's own assets/last-christmas.mp3
+         (J.Fla cover): every timestamp comes from that audio;
+         only the wording was corrected to the canonical lyric.
+         Chorus lines form at the treetop star; verse lines visit
+         the tour stops in rotation; the instrumental bridge
+         (52.7–73.0 s, no sung line) drifts the camera to the sky
+         anchor; the outro brings the camera home while the last
+         line's particles settle into the tree. While the music
+         is not playing, the greeting cycle above stays in charge
+         as the idle attract. Fetch failure simply means the
+         timeline never engages — the idle cycle is untouched. */
+      var TL = null, tlLines = [], tlSections = [];
+      fetch('lyric-timeline.json').then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.lines && j.lines.length) { TL = j; tlLines = j.lines; tlSections = j.sections || []; }
+      }).catch(function () { /* idle cycle only */ });
+      var songWasActive = false, songIdx = -2, songFinaleLine = false;
+      var songVerseStop = 0, songGapT0 = -1, songGapFrom = 1, songSection = '';
+      var outroFlareT0 = -1, songPendingFor = -1;
+      function bgmPlaying() {
+        if (!bgmElRef) bgmElRef = document.getElementById('bgm');
+        return !!(bgmElRef && !bgmElRef.paused && bgmElRef.currentTime > 0);
+      }
+      function tlSectionAt(ct) {
+        for (var i = 0; i < tlSections.length; i++) {
+          if (ct >= tlSections[i].start && ct < tlSections[i].end) return tlSections[i].id;
+        }
+        return '';
+      }
+      function songAnchorRaw(line) {
+        if (line.section === 'chorus') return treeAnchor('star');
+        if (line.section === 'verse') { var s = TOUR_STOPS[songVerseStop % TOUR_STOPS.length]; songVerseStop++; return s; }
+        return treeAnchor('plaza');
+      }
+      function songResolve(line) {
+        var ra = resolveAnchor(songAnchorRaw(line));
+        // a whole sung line is far longer than the greeting
+        // glyphs: give it the size it needs to stay readable
+        if (line.text.length > 18) ra.scale = Math.min(1.18, ra.scale * 1.55);
+        return ra;
       }
 
       var LYR_MAX = 2600;
@@ -8539,6 +8596,15 @@
         x.textAlign = 'center'; x.textBaseline = 'middle';
         var fs = text.length > 8 ? 108 : 128;
         x.font = '600 ' + fs + 'px "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+        // (tour-lyric) long Latin lines (the real song's) overflow
+        // the canvas at the display size the short glyph lines use:
+        // shrink to fit instead of clipping both ends. Short lines
+        // measure under the limit and keep their exact size.
+        var twFit = x.measureText(text).width;
+        if (twFit > W - 60) {
+          fs = Math.max(26, Math.floor(fs * (W - 60) / twFit));
+          x.font = '600 ' + fs + 'px "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+        }
         x.fillText(text, W / 2, H / 2 + 6);
         var img = x.getImageData(0, 0, W, H).data;
         var pts = [];
@@ -8611,7 +8677,7 @@
         cueName = anchor.cue;
         sharedU.uWindDir.value.set(anchor.wind[0], anchor.wind[1], anchor.wind[2]).normalize();
         sharedU.uWindAmt.value = anchor.windAmt;
-        if (lineIdx === LINES.length - 1) sharedU.uWindAmt.value = 0.12;   // (opt2-x) the outro's particles drift home to the tree — they do not scatter on the wind
+        if (lineIdx === LINES.length - 1 || songFinaleLine) sharedU.uWindAmt.value = 0.12;   // (opt2-x) the outro's particles drift home to the tree — they do not scatter on the wind
         sharedU.uRibbonAmp.value = anchor.ribbonAmp;
         sharedU.uGlyphPt.value = anchor.scale / 0.9;   // (opt2-x) glyph point size tracks the anchor's scale, so close-up stops stay crisp instead of swelling
         var glyph = sampleGlyph(text, anchor.scale);
@@ -8623,7 +8689,7 @@
         follow.phi = anchor.phi;
         follow.radius = anchor.radius;
         follow.focus.copy(anchor.pos);
-        follow.focus.y = Math.min(anchor.pos.y, 8.6);
+        follow.focus.y = anchor.focusY != null ? anchor.focusY : Math.min(anchor.pos.y, 8.6);   // (tour2) the sky anchor aims below its glyph, so the line rides the upper frame with the town spread under it
         follow.allowed = true;
         homeFlown = false;
         if (STILL && (Q.get('anchor') !== null || Q.get('stop') !== null)) {
@@ -8764,7 +8830,142 @@
         sharedU.uBeat.value = beatEnv * lyricEnv;   // gated to a formed/held line
       }
 
+      // (tour-lyric) the song-driven half of the lyric machine.
+      // Phases derive from the audio clock, not the wall clock,
+      // so a seek lands mid-line exactly where the song is.
+      function updateLyricsSong(now) {
+        var ct = bgmElRef.currentTime;
+        var idx = -1;
+        for (var i = 0; i < tlLines.length; i++) {
+          if (ct < tlLines[i].start) break;
+          if (ct < tlLines[i].end) { idx = i; break; }
+        }
+        var shade = 0;
+        if (idx === -1) {
+          // no sung line right now: the intro, the instrumental
+          // bridge, the outro, or the breath between two lines —
+          // particles drift home and rest in the tree
+          var sec = tlSectionAt(ct);
+          if (songIdx >= 0) { songIdx = -1; songGapT0 = now; songGapFrom = sharedU.uReturn.value; pendingAnchor = null; songPendingFor = -1; }
+          if (sec !== songSection) {
+            songSection = sec;
+            if (sec === 'outro') outroFlareT0 = now;
+            if (follow.allowed && camMode !== 'user' && performance.now() / 1000 > tourHoldUntil) {
+              if (sec === 'bridge') {
+                var sk = resolveAnchor(treeAnchor('sky'));
+                var skf = sk.pos.clone();
+                skf.y = sk.focusY != null ? sk.focusY : Math.min(sk.pos.y, 8.6);
+                flyTo({ theta: sk.theta, phi: sk.phi, radius: sk.radius, target: skf }, 3.0, 'follow');
+              } else if (sec === 'outro' || sec === 'intro') {
+                var dvS = defaultView();
+                flyTo({ theta: view.theta, phi: dvS.phi, radius: dvS.radius, target: camTarget }, 3.2, 'user');
+              }
+            }
+          }
+          if (songGapT0 < 0) {
+            sharedU.uFly.value = 0; sharedU.uReturn.value = 0; shade = 0;
+          } else {
+            var cur = songGapFrom + (1 - songGapFrom) * Math.min(1, (now - songGapT0) / 1.4);
+            sharedU.uFly.value = 1;
+            sharedU.uReturn.value = cur;
+            shade = 0.6 * (1 - cur);
+            if (cur >= 1) { sharedU.uFly.value = 0; sharedU.uReturn.value = 0; shade = 0; songGapT0 = -1; }
+          }
+          if (sec === 'outro' && outroFlareT0 > 0) {
+            var fe = (now - outroFlareT0) / 4.4;
+            if (fe >= 0 && fe < 1) starFlare = Math.sin(fe * Math.PI) * 0.85;
+          }
+          lineStart = null;
+        } else {
+          var L = tlLines[idx];
+          if (idx !== songIdx) {
+            songIdx = idx; songGapT0 = -1;
+            songFinaleLine = (idx === tlLines.length - 1);
+            songSection = L.section;
+            // a pending anchor is only honoured when the return
+            // phase pre-flew it for THIS line — anything else is
+            // stale (mode switches, seeks) and is resolved fresh
+            if (songPendingFor !== idx) pendingAnchor = songResolve(L);
+            songPendingFor = -1;
+            curLineLen = assignLine(L.text);
+            lineStart = now;
+          }
+          var dur = Math.max(0.1, L.end - L.start);
+          var el2 = ct - L.start;
+          var gather = Math.min(3.0, Math.max(1.0, dur * 0.32));
+          var ret = songFinaleLine ? Math.min(4.6, Math.max(1.2, dur * 0.6)) : Math.min(2.0, Math.max(0.7, dur * 0.26));
+          if (el2 < gather) {
+            sharedU.uFly.value = el2 / gather;
+            sharedU.uReturn.value = 0;
+            shade = 0.6 * (el2 / gather);
+          } else if (el2 < dur - ret) {
+            sharedU.uFly.value = 1;
+            sharedU.uReturn.value = 0;
+            shade = 0.6;
+          } else {
+            sharedU.uFly.value = 1;
+            var rp = Math.min(1, Math.max(0, (el2 - (dur - ret)) / ret));
+            sharedU.uReturn.value = rp;
+            shade = 0.6 * (1 - rp);
+            // while the particles drift home, the camera already
+            // flies ahead to the next line's anchor — after the
+            // finale it comes home to the tree wide shot instead
+            if (!homeFlown) {
+              homeFlown = true;
+              if (follow.allowed && performance.now() / 1000 > tourHoldUntil) {
+                if (songFinaleLine) {
+                  var dvF = defaultView();
+                  flyTo({ theta: view.theta, phi: dvF.phi, radius: dvF.radius, target: camTarget }, 3.2, 'user');
+                } else if (idx + 1 < tlLines.length) {
+                  pendingAnchor = songResolve(tlLines[idx + 1]);
+                  songPendingFor = idx + 1;
+                  var pf2 = pendingAnchor.pos.clone();
+                  pf2.y = pendingAnchor.focusY != null ? pendingAnchor.focusY : Math.min(pf2.y, 8.6);
+                  flyTo({ theta: pendingAnchor.theta, phi: pendingAnchor.phi, radius: pendingAnchor.radius, target: pf2 }, 2.8, 'follow');
+                }
+              } else if (songFinaleLine) {
+                camMode = 'user';
+              }
+            }
+          }
+          // characters light as they are sung: the brightening
+          // sweep tracks this line's own sung progress
+          sharedU.uCharLit.value = Math.min(curLineLen + 1, (el2 / dur) * (curLineLen + 0.6));
+        }
+        // shared presentation bookkeeping, same as the idle path
+        glyphShade.material.opacity = Math.min(curStop ? 0.85 : 0.82, shade * (curStop ? 1.55 : 1.37));
+        glyphGlow.material.opacity = shade * 0.067 * (curStop ? 0.5 : 1);
+        sharedU.uBreath.value = shade / 0.6;
+        lyricEnv = shade / 0.6;
+        if (curAnchor) {
+          sharedU.uLyrPos.value.copy(curAnchor.pos);
+          var yaw2 = Math.atan2(camera.position.x - curAnchor.pos.x, camera.position.z - curAnchor.pos.z);
+          sharedU.uLyrCos.value = Math.cos(yaw2);
+          sharedU.uLyrSin.value = Math.sin(yaw2);
+          var tt3 = curAnchor.tint || [1, 1, 1];
+          var tnt3 = sharedU.uLyrTint.value;
+          tnt3.x += (tt3[0] - tnt3.x) * 0.03;
+          tnt3.y += (tt3[1] - tnt3.y) * 0.03;
+          tnt3.z += (tt3[2] - tnt3.z) * 0.03;
+        }
+      }
+
       function updateLyrics(now) {
+        // (tour-lyric) while the song is really playing, the
+        // timeline drives the sky; the greeting cycle resumes
+        // the moment it stops
+        if (TL && bgmPlaying()) {
+          if (!songWasActive) { pendingAnchor = null; songPendingFor = -1; }   // entering song mode: no idle anchor may leak in
+          songWasActive = true; updateLyricsSong(now); return;
+        }
+        if (songWasActive) {
+          songWasActive = false; songIdx = -2; songFinaleLine = false;
+          songGapT0 = -1; songSection = ''; pendingAnchor = null; songPendingFor = -1;
+          sharedU.uFly.value = 0; sharedU.uReturn.value = 0;
+          lineIdx = 0; homeFlown = false;
+          curLineLen = assignLine(LINES[lineIdx]);
+          lineStart = now;
+        }
         if (lineStart === null) lineStart = STILL ? now - (GATHER + 1.2) : now;
         var t = now - lineStart;
         var isFinale = (lineIdx === LINES.length - 1);
@@ -8808,7 +9009,7 @@
             } else if (follow.allowed && performance.now() / 1000 > tourHoldUntil) {
               pendingAnchor = resolveAnchor(anchorForLine((lineIdx + 1) % LINES.length));
               var pf = pendingAnchor.pos.clone();
-              if (pf.y > 8.6) pf.y = 8.6;
+              pf.y = pendingAnchor.focusY != null ? pendingAnchor.focusY : Math.min(pf.y, 8.6);
               flyTo({ theta: pendingAnchor.theta, phi: pendingAnchor.phi, radius: pendingAnchor.radius, target: pf }, 2.8, 'follow');
             }
           }
@@ -9259,8 +9460,12 @@
         tickPeople(perfNow, dt);
         try { tickSanta2(perfNow, dt); } catch (e) { window.__santa2Err = String(e && e.message || e); }
         tickSleigh(perfNow);
-        moonHalo.material.opacity = 0.17 + moonFlare * 0.22;
-        moonHaloFar.material.opacity = 0.08 + moonFlare * 0.06;
+        // (tour2) sky cue: while a line is held at the sky anchor,
+        // the moon's halo breathes up in gentle answer — kept off
+        // moonFlare itself, which the tap-the-moon egg owns
+        var moonCue = cueName === 'sky' ? lyricEnv : 0;
+        moonHalo.material.opacity = 0.17 + moonFlare * 0.22 + moonCue * 0.13;
+        moonHaloFar.material.opacity = 0.08 + moonFlare * 0.06 + moonCue * 0.04;
         // (fwshow) the scheduled display lives in tickFwOperator
         // now: the operator lights a shell at the crate every
         // 15–22 s. The old timed salvo (shells popping at random
