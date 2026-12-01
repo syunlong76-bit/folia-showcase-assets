@@ -3481,89 +3481,135 @@
       /* ---------------- load the town ---------------- */
       var townLoader = new THREE.GLTFLoader();
       function loadGLB(url) { return townLoader.loadAsync(url); }
-      Promise.all([
-        loadGLB('assets/house-cabin.glb'),
-        loadGLB('assets/house-inn.glb'),
-        loadGLB('assets/house-white.glb'),
-        loadGLB('assets/pine.glb'),
-        loadGLB('assets/lamp.glb'),
-        loadGLB('assets/stall.glb'),
-        loadGLB('assets/fence.glb'),
-        loadGLB('assets/present.glb'),
-        loadGLB('assets/bench.glb'),
-        loadGLB('assets/car.glb'),
-        loadGLB('assets/mailbox.glb'),
-        loadGLB('assets/belltower.glb')
-      ]).then(function (res) {
-        // (opt4) texture sharpness: push every GLB texture to the
-        // hardware's anisotropy cap (<=8) so roofs/walls stay crisp
-        // at grazing angles instead of smearing
+
+      // (loadfix) PER-PART LOADING — was one Promise.all over all 12
+      // town GLBs with the whole build inside its .then: on Android /
+      // WeChat (slow, flaky network) a single stalled or failed file
+      // held the ENTIRE town hostage and no building ever appeared,
+      // while the independently-loaded people / tree / plaza showed
+      // fine. Now every GLB loads on its own, places its own pieces
+      // the moment it lands, and retries on failure (1s / 3s / 8s
+      // backoff, console.warn per attempt) — a part that ultimately
+      // fails costs only itself. The one genuinely all-parts piece
+      // of post-processing, buildStringLights() (it pools every
+      // building's outline bulbs into ONE merged mesh), plus the
+      // townReady flag, run from a settle-gated tail instead; a 90 s
+      // safety timer runs the same tail so a forever-stalled file
+      // still cannot hold the page hostage.
+      // (opt4) texture sharpness: push every GLB texture to the
+      // hardware's anisotropy cap (<=8) so roofs/walls stay crisp
+      // at grazing angles instead of smearing
+      function applyAniso(root) {
         var ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-        res.forEach(function (rr) {
-          rr.scene.traverse(function (o) {
-            if (!o.isMesh) return;
-            var mats = Array.isArray(o.material) ? o.material : [o.material];
-            mats.forEach(function (m) {
-              if (!m) return;
-              ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'].forEach(function (key) {
-                if (m[key]) m[key].anisotropy = ANISO;
-              });
+        root.traverse(function (o) {
+          if (!o.isMesh) return;
+          var mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach(function (m) {
+            if (!m) return;
+            ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'].forEach(function (key) {
+              if (m[key]) m[key].anisotropy = ANISO;
             });
           });
         });
-        var cabinG = res[0].scene, innG = res[1].scene, whiteG = res[2].scene,
-            pineG = res[3].scene, lampG = res[4].scene, stallG = res[5].scene,
-            fenceG = res[6].scene, presentG = res[7].scene, benchG = res[8].scene,
-            carG = res[9].scene, mailboxG = res[10].scene, towerG = res[11].scene;
+      }
+      var townPartsSettled = 0, townTailDone = false;
+      function townTail() {
+        if (townTailDone) return;
+        townTailDone = true;
+        /* all the town's string lights become one points cloud */
+        buildStringLights();
+        townReady = true;   // never hold the page hostage to one model
+      }
+      function townPartSettled() {
+        townPartsSettled++;
+        if (townPartsSettled >= 12) townTail();
+      }
+      function loadTownPart(url, build) {
+        var delays = [1000, 3000, 8000];
+        (function attempt(n) {
+          loadGLB(url).then(function (gltf) {
+            try {
+              applyAniso(gltf.scene);
+              build(gltf.scene);
+            } catch (e) {
+              if (window.console) console.error('town part build failed', url, e);
+            }
+            townPartSettled();
+          }).catch(function (e) {
+            if (n < delays.length) {
+              if (window.console) console.warn('town part load failed, retry ' + (n + 1) + '/' + delays.length + ' in ' + delays[n] + 'ms', url, e);
+              setTimeout(function () { attempt(n + 1); }, delays[n]);
+            } else {
+              if (window.console) console.warn('town part load gave up after ' + (n + 1) + ' attempts', url, e);
+              townPartSettled();
+            }
+          });
+        })(0);
+      }
 
-        /* emissive windows / bulbs / car lights, set once on the shared
-           source materials so every clone glows the same way */
+      /* emissive windows / bulbs / car lights, set once on the shared
+         source materials so every clone glows the same way — each
+         part's setup now lives at the top of its own builder */
+      function buildCabinPart(cabinG) {
         var glass = findMaterial(cabinG, 'mat24');
         if (glass) {
           glass.emissive = new THREE.Color(1.0, 0.58, 0.22);
           glass.emissiveIntensity = 2.4;
           dynMats.push({ mat: glass, base: 2.4, sp: 0.9, ph: 1.7 });
         }
+
+        /* houses — a ring of lit homes around the plaza */
+
+        placeHouse(cabinG, Object.assign({ x: -8.2, z: -6.4, ry: 0.62, H: 5.6, porch: true, name: '木屋·广场西南', stockChimney: { lx: 1.76, lz: -0.52, topY: 5.95 } }, HOUSE_PROPS.cabin));
+
+        /* chimney smoke over the cabin (local chimney point, rotated out) */
+        var chim = localToWorld(-8.2, -6.4, 0.62, 1.76, -0.52);
+        addSmoke(chim[0], 5.95, chim[1]);
+
+        placeHouse(cabinG, Object.assign({ x: 22, z: -19, ry: -0.6, H: 6.0, y: -0.35, noCast: true, name: '木屋·远景东北', stockChimney: { lx: 1.89, lz: -0.56, topY: 6.38 } }, HOUSE_PROPS.cabin));
+
+        placeHouse(cabinG, Object.assign({ x: -29, z: 3, ry: 1.4, H: 5.8, y: -0.35, noCast: true, name: '木屋·远景西', stockChimney: { lx: 1.82, lz: -0.54, topY: 6.16 } }, HOUSE_PROPS.cabin));
+      }
+
+      function buildInnPart(innG) {
         var innWin = findMaterial(innG, 'Windows');
         if (innWin) {
           innWin.emissive = new THREE.Color(1.0, 0.62, 0.26);
           innWin.emissiveIntensity = 2.6;
           dynMats.push({ mat: innWin, base: 2.6, sp: 0.7, ph: 4.2 });
         }
+
+        placeHouse(innG, Object.assign({ x: 7.6, z: -7.4, ry: -0.55, H: 6.6, porch: true, name: '旅馆·广场东南' }, HOUSE_PROPS.inn));
+
+        placeHouse(innG, Object.assign({ x: -13.6, z: 0.4, ry: 1.35, H: 5.6, name: '旅馆·广场西' }, HOUSE_PROPS.inn));
+
+        placeHouse(innG, Object.assign({ x: -9, z: -28, ry: 0.2, H: 7.0, y: -0.4, noCast: true, name: '旅馆·远景北' }, HOUSE_PROPS.inn));
+
+        placeHouse(innG, Object.assign({ x: 28, z: 6, ry: -1.35, H: 6.4, y: -0.35, noCast: true, name: '旅馆·远景东' }, HOUSE_PROPS.inn));
+      }
+
+      function buildWhitePart(whiteG) {
         var whiteWin = findMaterial(whiteG, 'DarkGrey');
         if (whiteWin) {
           whiteWin.emissive = new THREE.Color(1.0, 0.6, 0.24);
           whiteWin.emissiveIntensity = 1.7;
         }
-        var bulbMat = findMaterial(lampG, 'lambert4SG');
-        if (bulbMat) {
-          bulbMat.emissive = new THREE.Color(1.0, 0.82, 0.55);
-          bulbMat.emissiveIntensity = 5.0;
-        }
-        var headMat = findMaterial(carG, 'Headlights');
-        if (headMat) { headMat.emissive = new THREE.Color(1.0, 0.85, 0.58); headMat.emissiveIntensity = 3.2; }
-        var tailMat = findMaterial(carG, 'TailLights');
-        if (tailMat) { tailMat.emissive = new THREE.Color(1.0, 0.16, 0.12); tailMat.emissiveIntensity = 2.2; }
-        var towerWin = findMaterial(towerG, 'Windows');
-        var towerWinEntry = null;
-        if (towerWin) {
-          towerWin.emissive = new THREE.Color(1.0, 0.66, 0.3);
-          towerWin.emissiveIntensity = 1.9;
-          towerWinEntry = { mat: towerWin, base: 1.9, sp: 0.5, ph: 2.6, boost: 1 };
-          dynMats.push(towerWinEntry);
-        }
 
-        /* houses — a ring of lit homes around the plaza */
-        placeHouse(cabinG, Object.assign({ x: -8.2, z: -6.4, ry: 0.62, H: 5.6, porch: true, name: '木屋·广场西南', stockChimney: { lx: 1.76, lz: -0.52, topY: 5.95 } }, HOUSE_PROPS.cabin));
-        placeHouse(innG, Object.assign({ x: 7.6, z: -7.4, ry: -0.55, H: 6.6, porch: true, name: '旅馆·广场东南' }, HOUSE_PROPS.inn));
         placeHouse(whiteG, Object.assign({ x: 0.8, z: -13.2, ry: 0.12, H: 6.2, name: '白屋·广场北' }, HOUSE_PROPS.white));
-        placeHouse(innG, Object.assign({ x: -13.6, z: 0.4, ry: 1.35, H: 5.6, name: '旅馆·广场西' }, HOUSE_PROPS.inn));
+
         placeHouse(whiteG, Object.assign({ x: 16.8, z: -8.6, ry: -2.0, H: 5.9, name: '白屋·广场东' }, HOUSE_PROPS.white));
 
-        /* chimney smoke over the cabin (local chimney point, rotated out) */
-        var chim = localToWorld(-8.2, -6.4, 0.62, 1.76, -0.52);
-        addSmoke(chim[0], 5.95, chim[1]);
+        var farHouse = normalizeHeight(whiteG.clone(true), 7.2);
+        darkenToSilhouette(farHouse);
+        farHouse.position.set(-11, -0.1, -18.5); farHouse.rotation.y = 0.4;
+        scene.add(farHouse);
 
+        placeHouse(whiteG, Object.assign({ x: -24, z: -16, ry: 0.7, H: 6.6, y: -0.35, noCast: true, name: '白屋·远景西北' }, HOUSE_PROPS.white));
+
+        placeHouse(whiteG, Object.assign({ x: 12, z: -26, ry: -0.25, H: 6.2, y: -0.4, noCast: true, name: '白屋·远景北' }, HOUSE_PROPS.white));
+      }
+
+      function buildPinePart(pineG) {
         /* pines — clusters, uneven heights */
         placePine(pineG, -5.2, -3.0, 4.6, 0.7);
         placePine(pineG, 4.7, -3.6, 5.5, 2.4);
@@ -3572,6 +3618,7 @@
         placePine(pineG, -11.5, -3.4, 5.8, 2.9);
         placePine(pineG, 3.2, 5.6, 3.1, 1.1);
         placePine(pineG, -3.9, 4.9, 2.8, 2.2);
+
         /* far silhouettes */
         [[-12, -15.5, 9], [8.5, -16.5, 10.5], [14, -10.5, 8], [-15.5, -8, 7.5]].forEach(function (cfg) {
           var p = normalizeHeight(pineG.clone(true), cfg[2]);
@@ -3579,10 +3626,25 @@
           p.position.set(cfg[0], -0.1, cfg[1]);
           scene.add(p);
         });
-        var farHouse = normalizeHeight(whiteG.clone(true), 7.2);
-        darkenToSilhouette(farHouse);
-        farHouse.position.set(-11, -0.1, -18.5); farHouse.rotation.y = 0.4;
-        scene.add(farHouse);
+
+        /* mid-ring pines */
+        placePine(pineG, 14.5, -7.5, 6.2, 0.9);
+        placePine(pineG, -14.8, -6.5, 5.6, 2.0);
+        placePine(pineG, 11.2, 9.0, 4.8, 1.3);
+        placePine(pineG, -12.6, 9.6, 5.2, 2.6);
+        placePine(pineG, 6.8, -14.6, 6.4, 0.2);
+        placePine(pineG, -7.8, -15.6, 5.9, 1.8);
+      }
+
+      function buildTowerPart(towerG) {
+        var towerWin = findMaterial(towerG, 'Windows');
+        var towerWinEntry = null;
+        if (towerWin) {
+          towerWin.emissive = new THREE.Color(1.0, 0.66, 0.3);
+          towerWin.emissiveIntensity = 1.9;
+          towerWinEntry = { mat: towerWin, base: 1.9, sp: 0.5, ph: 2.6, boost: 1 };
+          dynMats.push(towerWinEntry);
+        }
 
         /* bell tower on the skyline */
         var tower = normalizeHeight(towerG.clone(true), 11.5);
@@ -3629,6 +3691,14 @@
         var towerIx = { glow: towerGlow, entry: towerWinEntry, fired: true, hands: clockHands };
         registerInteractive(tower, 'tower', towerIx);
         registerInteractive(clockG, 'tower', towerIx);
+      }
+
+      function buildLampPart(lampG) {
+        var bulbMat = findMaterial(lampG, 'lambert4SG');
+        if (bulbMat) {
+          bulbMat.emissive = new THREE.Color(1.0, 0.82, 0.55);
+          bulbMat.emissiveIntensity = 5.0;
+        }
 
         /* lamps */
         placeLamp(lampG, 6.0, 1.6, true);
@@ -3636,77 +3706,6 @@
         placeLamp(lampG, 3.6, -6.6, false);
         placeLamp(lampG, -3.9, -6.9, false);
         placeLamp(lampG, 9.2, -2.6, false);
-
-        /* market stalls in a row along the back */
-        placeStall(stallG, -8.8, -11.2, 0.30, 0xb3402f, 'chestnuts');
-        placeStall(stallG, -5.2, -12.4, 0.15, 0x2f6e4f, 'drinks');
-        placeStall(stallG, -1.6, -13.0, 0.03, 0xb3402f, 'ornaments');
-        placeStall(stallG, 2.0, -13.2, -0.05, 0xc9862f, 'ginger');
-
-        /* benches */
-        [-0.75, 0.45, 1.65].forEach(function (a) { placeBench(benchG, a); });
-
-        /* cars along the front street — (opt2) parallel-parked in
-           the main street's south lane now, noses along the kerb
-           in front of the shops, as on the real street */
-        placeCar(carG, -7.3, 19.6, 0.06, null);
-        placeCar(carG, 7.5, 19.6, -0.04, 0xa33327);
-        placeCar(carG, -14.6, 19.7, 0.03, 0x2f6e4f);
-
-        /* Santa mailbox — (opt2) moved from the back field to the
-           main street's north sidewalk, beside the plaza path,
-           where a mailbox actually belongs */
-        (function () {
-          var mb = normalizeHeight(mailboxG.clone(true), 1.2);
-          setShadows(mb);
-          mb.position.set(4.6, 0, 8.9); mb.rotation.y = -2.6;
-          scene.add(mb);
-          contactShadow(4.6, 8.9, 1.1, 1.1, 0.5);
-          var capG = new THREE.Group();
-          snowCap(capG, 0, 1.24, 0, 0.34, 0.06, 0.3);
-          capG.position.set(4.6, 0, 8.9); capG.rotation.y = -2.6;
-          scene.add(capG);
-          snowTargets.flats.push({ x: 4.6, z: 8.9, y: 1.3, r: 0.3 });
-          // (opt2-7) a tapped mailbox hops and a letter pops out,
-          // floats up and fades — post for Santa, answered
-          var env = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.24),
-            new THREE.MeshStandardMaterial({ color: 0xf3e6cf, roughness: 0.7, transparent: true, opacity: 0 }));
-          env.position.set(4.6, 1.0, 8.9); env.visible = false;
-          scene.add(env);
-          registerInteractive(mb, 'mailbox', { env: env, baseY: 0, fired: true });
-        })();
-
-        /* ---- (opt10) the town grows: the plaza becomes the heart
-           of a town instead of the whole of it.
-           - a far ring of lit homes at r 27–31, beyond the widest
-             camera orbit (26), so they read as a skyline backdrop
-             and can never block or clip the camera; they reuse the
-             same GLBs and the same shared emissive windows, sunk
-             slightly into the rolling ground, fog doing the rest
-           - a ring road + a south street extension with two more
-             parked cars and a lamp row, so the ground plane has
-             somewhere to go
-           - a mid ring of pines filling the gaps between the
-             inner houses and the far ring ---- */
-        placeHouse(whiteG, Object.assign({ x: -24, z: -16, ry: 0.7, H: 6.6, y: -0.35, noCast: true, name: '白屋·远景西北' }, HOUSE_PROPS.white));
-        placeHouse(cabinG, Object.assign({ x: 22, z: -19, ry: -0.6, H: 6.0, y: -0.35, noCast: true, name: '木屋·远景东北', stockChimney: { lx: 1.89, lz: -0.56, topY: 6.38 } }, HOUSE_PROPS.cabin));
-        placeHouse(innG, Object.assign({ x: -9, z: -28, ry: 0.2, H: 7.0, y: -0.4, noCast: true, name: '旅馆·远景北' }, HOUSE_PROPS.inn));
-        placeHouse(whiteG, Object.assign({ x: 12, z: -26, ry: -0.25, H: 6.2, y: -0.4, noCast: true, name: '白屋·远景北' }, HOUSE_PROPS.white));
-        placeHouse(cabinG, Object.assign({ x: -29, z: 3, ry: 1.4, H: 5.8, y: -0.35, noCast: true, name: '木屋·远景西', stockChimney: { lx: 1.82, lz: -0.54, topY: 6.16 } }, HOUSE_PROPS.cabin));
-        placeHouse(innG, Object.assign({ x: 28, z: 6, ry: -1.35, H: 6.4, y: -0.35, noCast: true, name: '旅馆·远景东' }, HOUSE_PROPS.inn));
-
-        /* ring road around the plaza + south street */
-        (function buildRoads() {
-          var roadM = new THREE.MeshStandardMaterial({ color: 0x39445c, roughness: 1 });
-          var ring = new THREE.Mesh(new THREE.RingGeometry(9.7, 12.7, 72).rotateX(-Math.PI / 2), roadM);
-          ring.position.y = 0.008; ring.receiveShadow = true;
-          scene.add(ring);
-          var south = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 19).rotateX(-Math.PI / 2), roadM);
-          south.position.set(-18.6, 0.009, 23.0); south.rotation.y = 0.05; south.receiveShadow = true;
-          scene.add(south);
-        })();
-        placeCar(carG, -17.6, 19.5, 1.62, 0x2f5e8f);
-        placeCar(carG, -19.0, 25.5, 1.52, null);
 
         /* lamp row down the west lane + ring corners (one new
            point light only — the dynamic-light cap holds at 7) */
@@ -3732,61 +3731,6 @@
            cannot reach the burst sightline (centre ~17.5). */
         placeLamp(lampG, 1.5, 16.6, false);
 
-        /* mid-ring pines */
-        placePine(pineG, 14.5, -7.5, 6.2, 0.9);
-        placePine(pineG, -14.8, -6.5, 5.6, 2.0);
-        placePine(pineG, 11.2, 9.0, 4.8, 1.3);
-        placePine(pineG, -12.6, 9.6, 5.2, 2.6);
-        placePine(pineG, 6.8, -14.6, 6.4, 0.2);
-        placePine(pineG, -7.8, -15.6, 5.9, 1.8);
-
-        /* picket fence ring around the tree (gap toward the viewer) */
-        (function buildFenceRing() {
-          fenceG.traverse(function (o) {
-            if (o.isMesh) {
-              var ms = Array.isArray(o.material) ? o.material : [o.material];
-              ms.forEach(function (m) { if (m.color) m.color.multiplyScalar(0.7); });
-            }
-          });
-          var probe = fenceG.clone(true);
-          var b = new THREE.Box3().setFromObject(probe);
-          var sz = new THREE.Vector3(); b.getSize(sz);
-          var segLen = 2.6;
-          var sx = segLen / sz.x, sy = (0.8 / sz.y) * 1.18;
-          var camAng = Math.atan2(Math.cos(0.55), Math.sin(0.55));
-          for (var k = 0; k < 11; k++) {
-            var a = (k / 11) * Math.PI * 2 + 0.35;
-            var diff = Math.abs(((a - camAng) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
-            if (diff > Math.PI - 0.85) continue;
-            var seg = fenceG.clone(true);
-            seg.scale.set(sx, sy, sx);
-            var px = Math.cos(a) * 4.05, pz = Math.sin(a) * 4.05;
-            var bb = new THREE.Box3().setFromObject(seg);
-            var cc = new THREE.Vector3(); bb.getCenter(cc);
-            seg.position.set(px - cc.x, -bb.min.y, pz - cc.z);
-            seg.rotation.y = -a + Math.PI / 2;
-            setShadows(seg);
-            scene.add(seg);
-          }
-        })();
-
-        /* presents at the tree base — (opt2-2) thinned from the
-           old heap of seven fused GLB boxes to four procedural
-           ones with real lids; the rest of the town's presents
-           are scattered as eggs by the new-buildings block below */
-        (function buildPresents() {
-          placePresent(1.55, 0.75, 0.62, 0.55, 0.62, 0x9e2436, 0xd9a441, 0.4);
-          placePresent(-1.35, 1.15, 0.52, 0.44, 0.52, 0x274b73, 0xf0e6d2, -0.3);
-          placePresent(-0.75, -1.65, 0.58, 0.5, 0.58, 0x2f6e4f, 0xd9a441, 0.9);
-          placePresent(1.15, -1.5, 0.46, 0.4, 0.46, 0xe8dcc4, 0x9e2436, -0.7);
-          // (plazashadow) the dark disc Miller read as "the
-          // tree's shadow" is THIS blob: a static radial-gradient
-          // contact disc, not a cast shadow (the particle tree
-          // casts none). Sized to the trunk + presents cluster
-          // rather than the whole crown, and its opacity now
-          // follows the crown's presence in the main loop.
-          treeBlobShadow = contactShadow(0, 0, 5.2, 5.2, 0.38);
-        })();
         /* light canopy: catenary swags of bulbs between the lamps
            and from every lamp up to the tree */
         (function buildCanopy() {
@@ -3816,6 +3760,126 @@
           }, { opacity: 0.95, soft: true });
           scene.add(canopy);
           window.__canopyPts = canopy;
+        })();
+      }
+
+      function buildStallPart(stallG) {
+        /* market stalls in a row along the back */
+        placeStall(stallG, -8.8, -11.2, 0.30, 0xb3402f, 'chestnuts');
+        placeStall(stallG, -5.2, -12.4, 0.15, 0x2f6e4f, 'drinks');
+        placeStall(stallG, -1.6, -13.0, 0.03, 0xb3402f, 'ornaments');
+        placeStall(stallG, 2.0, -13.2, -0.05, 0xc9862f, 'ginger');
+      }
+
+      function buildBenchPart(benchG) {
+        /* benches */
+        [-0.75, 0.45, 1.65].forEach(function (a) { placeBench(benchG, a); });
+      }
+
+      function buildCarPart(carG) {
+        var headMat = findMaterial(carG, 'Headlights');
+        if (headMat) { headMat.emissive = new THREE.Color(1.0, 0.85, 0.58); headMat.emissiveIntensity = 3.2; }
+        var tailMat = findMaterial(carG, 'TailLights');
+        if (tailMat) { tailMat.emissive = new THREE.Color(1.0, 0.16, 0.12); tailMat.emissiveIntensity = 2.2; }
+
+        /* cars along the front street — (opt2) parallel-parked in
+           the main street's south lane now, noses along the kerb
+           in front of the shops, as on the real street */
+        placeCar(carG, -7.3, 19.6, 0.06, null);
+        placeCar(carG, 7.5, 19.6, -0.04, 0xa33327);
+        placeCar(carG, -14.6, 19.7, 0.03, 0x2f6e4f);
+
+        placeCar(carG, -17.6, 19.5, 1.62, 0x2f5e8f);
+        placeCar(carG, -19.0, 25.5, 1.52, null);
+      }
+
+      function buildMailboxPart(mailboxG) {
+        /* Santa mailbox — (opt2) moved from the back field to the
+           main street's north sidewalk, beside the plaza path,
+           where a mailbox actually belongs */
+        (function () {
+          var mb = normalizeHeight(mailboxG.clone(true), 1.2);
+          setShadows(mb);
+          mb.position.set(4.6, 0, 8.9); mb.rotation.y = -2.6;
+          scene.add(mb);
+          contactShadow(4.6, 8.9, 1.1, 1.1, 0.5);
+          var capG = new THREE.Group();
+          snowCap(capG, 0, 1.24, 0, 0.34, 0.06, 0.3);
+          capG.position.set(4.6, 0, 8.9); capG.rotation.y = -2.6;
+          scene.add(capG);
+          snowTargets.flats.push({ x: 4.6, z: 8.9, y: 1.3, r: 0.3 });
+          // (opt2-7) a tapped mailbox hops and a letter pops out,
+          // floats up and fades — post for Santa, answered
+          var env = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.24),
+            new THREE.MeshStandardMaterial({ color: 0xf3e6cf, roughness: 0.7, transparent: true, opacity: 0 }));
+          env.position.set(4.6, 1.0, 8.9); env.visible = false;
+          scene.add(env);
+          registerInteractive(mb, 'mailbox', { env: env, baseY: 0, fired: true });
+        })();
+      }
+
+      function buildFencePart(fenceG) {
+        /* picket fence ring around the tree (gap toward the viewer) */
+        (function buildFenceRing() {
+          fenceG.traverse(function (o) {
+            if (o.isMesh) {
+              var ms = Array.isArray(o.material) ? o.material : [o.material];
+              ms.forEach(function (m) { if (m.color) m.color.multiplyScalar(0.7); });
+            }
+          });
+          var probe = fenceG.clone(true);
+          var b = new THREE.Box3().setFromObject(probe);
+          var sz = new THREE.Vector3(); b.getSize(sz);
+          var segLen = 2.6;
+          var sx = segLen / sz.x, sy = (0.8 / sz.y) * 1.18;
+          var camAng = Math.atan2(Math.cos(0.55), Math.sin(0.55));
+          for (var k = 0; k < 11; k++) {
+            var a = (k / 11) * Math.PI * 2 + 0.35;
+            var diff = Math.abs(((a - camAng) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+            if (diff > Math.PI - 0.85) continue;
+            var seg = fenceG.clone(true);
+            seg.scale.set(sx, sy, sx);
+            var px = Math.cos(a) * 4.05, pz = Math.sin(a) * 4.05;
+            var bb = new THREE.Box3().setFromObject(seg);
+            var cc = new THREE.Vector3(); bb.getCenter(cc);
+            seg.position.set(px - cc.x, -bb.min.y, pz - cc.z);
+            seg.rotation.y = -a + Math.PI / 2;
+            setShadows(seg);
+            scene.add(seg);
+          }
+        })();
+      }
+
+      /* ---- procedural town fabric (roads, tree presents, the
+         main street, chapel, statue): no GLB dependency, so it
+         builds immediately instead of waiting on the network ---- */
+        /* ring road around the plaza + south street */
+        (function buildRoads() {
+          var roadM = new THREE.MeshStandardMaterial({ color: 0x39445c, roughness: 1 });
+          var ring = new THREE.Mesh(new THREE.RingGeometry(9.7, 12.7, 72).rotateX(-Math.PI / 2), roadM);
+          ring.position.y = 0.008; ring.receiveShadow = true;
+          scene.add(ring);
+          var south = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 19).rotateX(-Math.PI / 2), roadM);
+          south.position.set(-18.6, 0.009, 23.0); south.rotation.y = 0.05; south.receiveShadow = true;
+          scene.add(south);
+        })();
+
+        /* presents at the tree base — (opt2-2) thinned from the
+           old heap of seven fused GLB boxes to four procedural
+           ones with real lids; the rest of the town's presents
+           are scattered as eggs by the new-buildings block below */
+        (function buildPresents() {
+          placePresent(1.55, 0.75, 0.62, 0.55, 0.62, 0x9e2436, 0xd9a441, 0.4);
+          placePresent(-1.35, 1.15, 0.52, 0.44, 0.52, 0x274b73, 0xf0e6d2, -0.3);
+          placePresent(-0.75, -1.65, 0.58, 0.5, 0.58, 0x2f6e4f, 0xd9a441, 0.9);
+          placePresent(1.15, -1.5, 0.46, 0.4, 0.46, 0xe8dcc4, 0x9e2436, -0.7);
+          // (plazashadow) the dark disc Miller read as "the
+          // tree's shadow" is THIS blob: a static radial-gradient
+          // contact disc, not a cast shadow (the particle tree
+          // casts none). Sized to the trunk + presents cluster
+          // rather than the whole crown, and its opacity now
+          // follows the crown's presence in the main loop.
+          treeBlobShadow = contactShadow(0, 0, 5.2, 5.2, 0.38);
         })();
 
         /* ==========================================================
@@ -4592,14 +4656,20 @@
         placePresent(-6.9, -8.3, 0.44, 0.38, 0.44, 0x274b73, 0xd9a441, -0.6); // market stall end
         placePresent(2.6, 5.9, 0.4, 0.34, 0.4, 0x2f6e4f, 0xf0e6d2, 0.3);      // statue base
 
-        /* all the town's string lights become one points cloud */
-        buildStringLights();
-
-        townReady = true;
-      }).catch(function (e) {
-        if (window.console) console.error('town load failed', e);
-        townReady = true;   // never hold the page hostage to one model
-      });
+      /* ---- kick off the twelve independent part loads ---- */
+      loadTownPart('assets/house-cabin.glb', buildCabinPart);
+      loadTownPart('assets/house-inn.glb', buildInnPart);
+      loadTownPart('assets/house-white.glb', buildWhitePart);
+      loadTownPart('assets/pine.glb', buildPinePart);
+      loadTownPart('assets/lamp.glb', buildLampPart);
+      loadTownPart('assets/stall.glb', buildStallPart);
+      loadTownPart('assets/fence.glb', buildFencePart);
+      loadTownPart('assets/present.glb', function () {});   // (loadfix) present.glb's scene was never placed — the town's presents are procedural (placePresent); the load itself is kept for parity
+      loadTownPart('assets/bench.glb', buildBenchPart);
+      loadTownPart('assets/car.glb', buildCarPart);
+      loadTownPart('assets/mailbox.glb', buildMailboxPart);
+      loadTownPart('assets/belltower.glb', buildTowerPart);
+      setTimeout(townTail, 90000);   // (loadfix) safety: a part whose request stalls forever still cannot hold the tail hostage
 
 /* ================================================================
          INTERACTIVE SNOWFALL — flakes land, stick, build up, melt.
