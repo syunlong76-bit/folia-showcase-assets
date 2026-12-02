@@ -22,6 +22,194 @@
   renderer.toneMappingExposure = 1.12;
   holder.appendChild(renderer.domElement);
 
+  // ================= TEXTURE SYSTEM (perf pass) =================
+  // One cache for every image texture in the card. Textures are
+  // downscaled at decode time to what this canvas can actually show
+  // (soft shadow plates and the faint aging overlay go much lower),
+  // shared by URL across rebuilds instead of being disposed on every
+  // cover switch, and evicted by set: only the current + previous
+  // cover/interior sets stay resident.
+  var TEXW = Math.max(640, Math.min(1120,
+    Math.ceil(W * renderer.getPixelRatio() * 1.2)));
+  var texCache = {};
+  function loadTex(url, srgb, setKey, kind, onReady, variant){
+    var key = variant ? url + '#' + variant : url;
+    var ent = texCache[key];
+    if (ent){
+      if (setKey) ent.set = setKey;
+      if (onReady){ if (ent.ready) onReady(); else ent.cbs.push(onReady); }
+      return ent.tex;
+    }
+    var tex = new THREE.Texture();
+    if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.userData.cached = true;
+    ent = { tex: tex, ready: false, cbs: onReady ? [onReady] : [], set: setKey || 'base' };
+    texCache[key] = ent;
+    var img = new Image();
+    function done(){
+      ent.ready = true;
+      var cbs = ent.cbs; ent.cbs = [];
+      for (var i = 0; i < cbs.length; i++) cbs[i]();
+    }
+    img.onload = function(){
+      var cap = kind === 'shadow' ? 288 : kind === 'flat' ? 704 : TEXW;
+      if (img.width > cap){
+        var sc = cap / img.width;
+        var cv = document.createElement('canvas');
+        cv.width = cap; cv.height = Math.round(img.height * sc);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        tex.image = cv;
+      } else {
+        tex.image = img;
+      }
+      tex.needsUpdate = true;
+      done();
+    };
+    img.onerror = done;
+    img.src = url;
+    return tex;
+  }
+  function tex(url, srgb, onLoad, kind, setKey){
+    return loadTex(url, srgb, setKey, kind, onLoad);
+  }
+  var prevCovSet = '', prevIntSet = '';
+  function evictTex(){
+    var keep = { base: 1 };
+    keep['cov' + CUR_CV] = 1; keep['int' + CUR_CV] = 1;
+    if (prevCovSet) keep[prevCovSet] = 1;
+    if (prevIntSet) keep[prevIntSet] = 1;
+    for (var url in texCache){
+      var ent = texCache[url];
+      if (!keep[ent.set]){ ent.tex.dispose(); delete texCache[url]; }
+    }
+  }
+  // Force-upload every resident texture to the GPU by rendering it
+  // once into an off-screen target, so the first open never stalls
+  // mid-swing on texture uploads.
+  var preheated = false;
+  function preheatTextures(){
+    if (preheated) return;
+    preheated = true;
+    var sc = new THREE.Scene();
+    var cam2 = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+    cam2.position.z = 5;
+    var geos = [], mats = [], n = 0;
+    for (var url in texCache){
+      var ent = texCache[url];
+      if (!ent.ready || !ent.tex.image) continue;
+      var g = new THREE.PlaneGeometry(0.2, 0.2);
+      var mt = new THREE.MeshBasicMaterial({ map: ent.tex });
+      var ms = new THREE.Mesh(g, mt);
+      ms.position.set(-0.9 + (n % 9) * 0.22, -0.9 + Math.floor(n / 9) * 0.22, 0);
+      n++;
+      sc.add(ms); geos.push(g); mats.push(mt);
+    }
+    if (!n){ preheated = false; return; }
+    var rt = new THREE.WebGLRenderTarget(256, 256);
+    renderer.setRenderTarget(rt);
+    renderer.render(sc, cam2);
+    renderer.setRenderTarget(null);
+    rt.dispose();
+    geos.forEach(function(g){ g.dispose(); });
+    mats.forEach(function(m){ m.dispose(); });
+  }
+
+  // Alpha bounding boxes (measured from the art, alpha > 4/255):
+  // layer planes are trimmed to the box (UV sub-rect, art untouched)
+  // so transparent margins stop rasterising every frame.
+  var TRIM = {
+    'cover-assets/c2/l1-rgba.png': [0.0,0.0156,1.0,0.5754],
+    'cover-assets/c2/l1-shadow.png': [0.0,0.0219,1.0,0.5906],
+    'cover-assets/c2/l2-rgba.png': [0.0,0.0629,0.8964,1.0],
+    'cover-assets/c2/l2-shadow.png': [0.0857,0.0692,0.8929,0.9397],
+    'cover-assets/c2/l3-rgba.png': [0.0,0.0679,1.0,0.9246],
+    'cover-assets/c2/l3-shadow.png': [0.0,0.0737,1.0,0.9415],
+    'cover-assets/c2/l4-rgba.png': [0.0,0.533,1.0,0.996],
+    'cover-assets/c2/l4-shadow.png': [0.0,0.5701,1.0,1.0],
+    'cover-assets/c3/l1-rgba.png': [0.0,0.0116,1.0,0.9286],
+    'cover-assets/c3/l1-shadow.png': [0.0,0.1237,1.0,0.7545],
+    'cover-assets/c3/l2-rgba.png': [0.0134,0.1045,0.983,0.8536],
+    'cover-assets/c3/l2-shadow.png': [0.0,0.1094,0.9812,0.8679],
+    'cover-assets/c3/l3-rgba.png': [0.0964,0.0446,0.9054,0.9188],
+    'cover-assets/c3/l3-shadow.png': [0.0759,0.083,0.8964,0.9353],
+    'cover-assets/c3/l4-rgba.png': [0.0,0.5929,1.0,1.0],
+    'cover-assets/c3/l4-shadow.png': [0.0,0.5969,1.0,1.0],
+    'cover-assets/c4/l1-rgba.png': [0.0,0.0,1.0,0.5688],
+    'cover-assets/c4/l1-shadow.png': [0.0,0.017,0.9938,0.5808],
+    'cover-assets/c4/l2-rgba.png': [0.2652,0.3344,0.742,0.6732],
+    'cover-assets/c4/l2-shadow.png': [0.2429,0.3397,0.7348,0.6893],
+    'cover-assets/c4/l3-rgba.png': [0.0,0.2629,1.0,0.7853],
+    'cover-assets/c4/l3-shadow.png': [0.0,0.2661,1.0,0.7826],
+    'cover-assets/c4/l4-rgba.png': [0.0,0.4911,1.0,1.0],
+    'cover-assets/c4/l4-shadow.png': [0.0,0.4946,1.0,1.0],
+    'cover-assets/c5/l1-rgba.png': [0.0,0.1893,1.0,0.6518],
+    'cover-assets/c5/l1-shadow.png': [0.0,0.1929,1.0,0.6661],
+    'cover-assets/c5/l2-rgba.png': [0.0,0.2304,1.0,0.8777],
+    'cover-assets/c5/l2-shadow.png': [0.0,0.2366,1.0,0.892],
+    'cover-assets/c5/l3-rgba.png': [0.1536,0.0839,0.8455,0.9214],
+    'cover-assets/c5/l3-shadow.png': [0.1286,0.0893,0.8393,0.9353],
+    'cover-assets/c5/l4-rgba.png': [0.0,0.0741,1.0,0.9304],
+    'cover-assets/c5/l4-shadow.png': [0.0,0.0781,1.0,0.9438],
+    'cover-assets/i1-rgba.png': [0.0938,0.1201,0.883,0.9085],
+    'cover-assets/i1-shadow.png': [0.0714,0.1246,0.875,0.9214],
+    'cover-assets/i2-rgba.png': [0.0,0.4946,1.0,0.9991],
+    'cover-assets/i2-shadow.png': [0.0,0.5013,0.9875,0.942],
+    'cover-assets/i3-rgba.png': [0.0,0.0,1.0,1.0],
+    'cover-assets/i3-shadow.png': [0.0,0.0004,1.0,1.0],
+    'cover-assets/ic1/i1-rgba.png': [0.0812,0.1049,0.9054,0.9031],
+    'cover-assets/ic1/i1-shadow.png': [0.0562,0.1085,0.8991,0.9183],
+    'cover-assets/ic1/i2-rgba.png': [0.0,0.4411,1.0,1.0],
+    'cover-assets/ic1/i2-shadow.png': [0.0,0.4478,0.9946,1.0],
+    'cover-assets/ic1/i3-rgba.png': [0.0,0.0,1.0,1.0],
+    'cover-assets/ic1/i3-shadow.png': [0.0,0.0004,1.0,1.0],
+    'cover-assets/ic3/i1-rgba.png': [0.075,0.1071,0.9062,0.9107],
+    'cover-assets/ic3/i1-shadow.png': [0.0491,0.1134,0.9027,0.925],
+    'cover-assets/ic3/i2-rgba.png': [0.0438,0.2254,0.9964,0.9134],
+    'cover-assets/ic3/i2-shadow.png': [0.0545,0.229,0.9696,0.9281],
+    'cover-assets/ic3/i3-rgba.png': [0.0,0.0,1.0,1.0],
+    'cover-assets/ic3/i3-shadow.png': [0.0,0.0004,1.0,1.0],
+    'cover-assets/ic4/i1-rgba.png': [0.0589,0.1045,0.908,0.9121],
+    'cover-assets/ic4/i1-shadow.png': [0.0366,0.1098,0.9045,0.9272],
+    'cover-assets/ic4/i2-rgba.png': [0.0438,0.529,0.9714,0.8946],
+    'cover-assets/ic4/i2-shadow.png': [0.017,0.5326,0.9705,0.9045],
+    'cover-assets/ic4/i3-rgba.png': [0.0,0.0,1.0,0.9982],
+    'cover-assets/ic4/i3-shadow.png': [0.0,0.0031,1.0,1.0],
+    'cover-assets/ic5/i1-rgba.png': [0.042,0.1107,0.9455,0.9],
+    'cover-assets/ic5/i1-shadow.png': [0.0179,0.1143,0.9446,0.9143],
+    'cover-assets/ic5/i2-rgba.png': [0.0,0.4902,1.0,1.0],
+    'cover-assets/ic5/i2-shadow.png': [0.0,0.4955,1.0,1.0],
+    'cover-assets/ic5/i3-rgba.png': [0.0,0.0,1.0,1.0],
+    'cover-assets/ic5/i3-shadow.png': [0.0,0.0018,1.0,1.0],
+    'cover-assets/l1-rgba.png': [0.0,0.0,1.0,1.0],
+    'cover-assets/l1-shadow.png': [0.0,0.0004,1.0,1.0],
+    'cover-assets/l2-rgba.png': [0.0,0.5129,1.0,0.946],
+    'cover-assets/l2-shadow.png': [0.0,0.5179,1.0,0.9603],
+    'cover-assets/l2b-rgba.png': [0.0,0.4768,1.0,1.0],
+    'cover-assets/l2b-shadow.png': [0.0,0.4817,1.0,1.0],
+    'cover-assets/l3-rgba.png': [0.0,0.0683,1.0,0.9286],
+    'cover-assets/l3-shadow.png': [0.0,0.0741,1.0,0.946],
+    'cover-assets/l4-rgba.png': [0.0,0.6491,1.0,0.9777],
+    'cover-assets/l4-shadow.png': [0.0,0.654,1.0,0.9942]
+  };
+  function trimmedPlaneGeo(w, h, url){
+    var b = TRIM[url];
+    if (!b) return { geo: new THREE.PlaneGeometry(w, h), dx: 0, dy: 0 };
+    var pad = 0.02;
+    var x0 = Math.max(0, b[0] - pad), y0 = Math.max(0, b[1] - pad);
+    var x1 = Math.min(1, b[2] + pad), y1 = Math.min(1, b[3] + pad);
+    var bw = x1 - x0, bh = y1 - y0;
+    if (bw > 0.985 && bh > 0.985)
+      return { geo: new THREE.PlaneGeometry(w, h), dx: 0, dy: 0 };
+    var geo = new THREE.PlaneGeometry(w * bw, h * bh);
+    var uv = geo.attributes.uv;
+    for (var i = 0; i < uv.count; i++)
+      uv.setXY(i, x0 + uv.getX(i) * bw, (1 - y1) + uv.getY(i) * bh);
+    return { geo: geo,
+             dx: ((x0 + x1) / 2 - 0.5) * w,
+             dy: (0.5 - (y0 + y1) / 2) * h };
+  }
+
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(38, W/H, 0.1, 100);
 
@@ -51,17 +239,12 @@
   shiftGroup.add(rightPage);
 
   // ---- baked paper / foil textures (shared with cover) ----
-  var loader0 = new THREE.TextureLoader();
-  var boardPaper = loader0.load('cover-assets/board-paper.png');
+  var boardPaper = loadTex('cover-assets/board-paper.png', true, 'base', 'std', null, 'board');
   boardPaper.wrapS = boardPaper.wrapT = THREE.RepeatWrapping;
   boardPaper.repeat.set(0.30, 0.30);
-  boardPaper.colorSpace = THREE.SRGBColorSpace;
-  boardPaper.anisotropy = 8;
-  var skyTex = loader0.load('cover-assets/skybg.png');
+  var skyTex = loadTex('cover-assets/skybg.png', true, 'base');
   skyTex.repeat.set(1/6.5, 1/11.4);
   skyTex.offset.set(0.5, 0.5);
-  skyTex.colorSpace = THREE.SRGBColorSpace;
-  skyTex.anisotropy = 8;
 
   // ================= COVER (approved scene, unchanged) =================
   function archPath(p){
@@ -137,20 +320,16 @@
   }
   var ruleShape = new THREE.Shape(roundedRectPoints(7.06, 12.46, 0.45, 1));
   ruleShape.holes.push(new THREE.Path(roundedRectPoints(6.90, 12.30, 0.40, 2).reverse()));
-  var foilTex = loader0.load('cover-assets/gold-foil.png');
+  var foilTex = loadTex('cover-assets/gold-foil.png', true, 'base');
   foilTex.wrapS = foilTex.wrapT = THREE.RepeatWrapping;
   foilTex.repeat.set(0.45, 0.45);
   foilTex.offset.set(0.5, 0.5);
-  foilTex.colorSpace = THREE.SRGBColorSpace;
-  foilTex.anisotropy = 8;
   var rule = new THREE.Mesh(new THREE.ShapeGeometry(ruleShape, 4),
     new THREE.MeshStandardMaterial({ map: foilTex, roughnessMap: foilTex,
       roughness: 0.55, metalness: 0.62 }));
   rule.position.z = 2.14;
   coverInner.add(rule);
-  var agingTex = loader0.load('cover-assets/frame-aging.png');
-  agingTex.colorSpace = THREE.SRGBColorSpace;
-  agingTex.anisotropy = 8;
+  var agingTex = loadTex('cover-assets/frame-aging.png', true, 'base', 'flat');
   var aging = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 12.9),
     new THREE.MeshBasicMaterial({ map: agingTex, transparent: true, depthWrite: false }));
   aging.position.z = 2.128;
@@ -205,13 +384,6 @@
   }
   var CUR_CV = normCv((CFG.cv || (CFG.data && CFG.data.cv)) || cvFromParams(['g']));
   window.__cover = CUR_CV;
-  var loader = new THREE.TextureLoader();
-  function tex(url, srgb, onLoad){
-    var t = loader.load(url, onLoad || undefined);
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  }
   // Layer textures load un-clipped: containment is handled by
   // the arch depth mask above (a texture-space arch clip cannot
   // survive parallax -- at full tilt the sight-line offset across
@@ -219,62 +391,89 @@
   // ate holes into the window). The mask also covers the layer
   // planes' bottom edges (plane bottom ~-7.0 vs arch bottom
   // -5.7): nothing of a layer can show below the arch line.
+  //
+  // Perf pass: a cover switch now builds the new layer group OFF
+  // stage and swaps it in atomically once every texture is ready.
+  // The old cover stays fully drawn while the new one loads (no
+  // layer-by-layer pop-in), and textures come from the shared
+  // cache -- only geometries/materials are disposed, so switching
+  // back to a recent cover is instant.
   var coverLayersGroup = null;
-  var pending = 0, readyFlag = false;
+  var readyFlag = false;
   var onCoverChanged = null;
+  var coverToken = 0;
   function buildCoverLayers(){
-    var cfg = COVERS[CUR_CV];
-    if (coverLayersGroup){
-      coverInner.remove(coverLayersGroup);
-      coverLayersGroup.traverse(function(o){
-        if (o.geometry) o.geometry.dispose();
-        if (o.material){
-          if (o.material.map) o.material.map.dispose();
-          if (o.material.normalMap) o.material.normalMap.dispose();
-          o.material.dispose();
-        }
-      });
+    var myCv = CUR_CV;
+    var cfg = COVERS[myCv];
+    var token = ++coverToken;
+    readyFlag = false;
+    var grp = new THREE.Group();
+    var st = { token: token, group: grp, pending: 0, building: true, myCv: myCv };
+    function dec(){
+      st.pending--;
+      if (st.token !== coverToken){
+        if (st.pending === 0) disposeGroup(grp);
+        return;
+      }
+      if (st.pending === 0 && !st.building) finishCoverBuild(st);
     }
-    coverLayersGroup = new THREE.Group();
-    coverInner.add(coverLayersGroup);
-    pending = 0; readyFlag = false;
     cfg.layers.forEach(function(L){
       if (L.shadow){
-        pending++;
+        st.pending++;
+        var shUrl = cfg.dir + L.n + '-shadow.png';
         var shMat = new THREE.MeshBasicMaterial({
-          map: tex(cfg.dir + L.n + '-shadow.png', false, function(){ if(--pending===0) readyFlag=true; }),
+          map: tex(shUrl, false, dec, 'shadow', 'cov' + myCv),
           transparent:true, depthWrite:false });
-        var sh = new THREE.Mesh(new THREE.PlaneGeometry(6.5*L.s, 13*L.s), shMat);
-        sh.position.set(L.x, L.y, L.z - 0.20);
+        var shp = trimmedPlaneGeo(6.5*L.s, 13*L.s, shUrl);
+        var sh = new THREE.Mesh(shp.geo, shMat);
+        sh.position.set(L.x + shp.dx, L.y + shp.dy, L.z - 0.20);
         sh.renderOrder = L.z*10 - 1;
-        coverLayersGroup.add(sh);
+        grp.add(sh);
       }
-      pending++;
+      st.pending++;
+      var rgbaUrl = cfg.dir + L.n + '-rgba.png';
       var mat = new THREE.MeshStandardMaterial({
-        map: tex(cfg.dir + L.n + '-rgba.png', true, function(){ if(--pending===0) readyFlag=true; }),
-        normalMap: tex(cfg.dir + L.n + '-normal.png', false),
+        map: tex(rgbaUrl, true, dec, 'std', 'cov' + myCv),
+        normalMap: tex(cfg.dir + L.n + '-normal.png', false, null, 'std', 'cov' + myCv),
         normalScale: new THREE.Vector2(1.0, 1.0),
         transparent:true, depthWrite:false, alphaTest:0.015,
         roughness:0.94, metalness:0.0 });
-      var m = new THREE.Mesh(new THREE.PlaneGeometry(6.5*L.s, 13*L.s), mat);
-      m.position.set(L.x, L.y, L.z);
+      var cp = trimmedPlaneGeo(6.5*L.s, 13*L.s, rgbaUrl);
+      var m = new THREE.Mesh(cp.geo, mat);
+      m.position.set(L.x + cp.dx, L.y + cp.dy, L.z);
       m.renderOrder = L.z*10;
-      coverLayersGroup.add(m);
+      grp.add(m);
     });
-    if (typeof starPts !== 'undefined' && starPts){
-      starPts.visible = !!cfg.fx;
-      snowBack.visible = !!cfg.fx;
-      snowFront.visible = !!cfg.fx;
+    st.building = false;
+    if (st.pending === 0) finishCoverBuild(st);
+  }
+  function finishCoverBuild(st){
+    if (st.token !== coverToken){ disposeGroup(st.group); return; }
+    if (coverLayersGroup){
+      prevCovSet = 'cov' + (coverLayersGroup.__cv || CUR_CV);
+      coverInner.remove(coverLayersGroup);
+      disposeGroup(coverLayersGroup);
     }
+    coverLayersGroup = st.group;
+    coverLayersGroup.__cv = st.myCv;
+    coverInner.add(coverLayersGroup);
+    readyFlag = true;
+    if (typeof starPts !== 'undefined' && starPts){
+      var fx = !!COVERS[st.myCv].fx;
+      starPts.visible = fx;
+      snowBack.visible = fx;
+      snowFront.visible = fx;
+    }
+    buildGlows();
+    if (typeof eggAttachBurst === 'function') eggAttachBurst();
+    evictTex();
+    if (typeof onCoverChanged === 'function') onCoverChanged();
   }
   function setCover(cv){
     CUR_CV = normCv(cv);
     window.__cover = CUR_CV;
     buildCoverLayers();
-    buildGlows();
     buildInterior();
-    eggAttachBurst();
-    if (typeof onCoverChanged === 'function') onCoverChanged();
   }
 
   // ---- cover fx: twinkling stars / falling snow / tree glows (unchanged) ----
@@ -697,11 +896,9 @@
   };
 
   // cover back liner: cream paper seen when the cover is folded back
-  var linerTex = loader0.load('cover-assets/board-paper.png');
+  var linerTex = loadTex('cover-assets/board-paper.png', true, 'base', 'std', null, 'liner');
   linerTex.wrapS = linerTex.wrapT = THREE.RepeatWrapping;
   linerTex.repeat.set(1.6, 2.8);
-  linerTex.colorSpace = THREE.SRGBColorSpace;
-  linerTex.anisotropy = 8;
   var liner = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 12.9),
     new THREE.MeshStandardMaterial({ map: linerTex, roughness: 1.0,
       metalness: 0, side: THREE.BackSide }));
@@ -709,12 +906,10 @@
   coverInner.add(liner);
 
   // ================= PAGES =================
-  var pagePaperTex = loader0.load('cover-assets/board-paper.png');
+  var pagePaperTex = loadTex('cover-assets/board-paper.png', true, 'base', 'std', null, 'page');
   pagePaperTex.wrapS = pagePaperTex.wrapT = THREE.RepeatWrapping;
   pagePaperTex.repeat.set(1/7.5, 1/12.9);
   pagePaperTex.offset.set(0.5, 0.5);
-  pagePaperTex.colorSpace = THREE.SRGBColorSpace;
-  pagePaperTex.anisotropy = 8;
   var pageGeo = new THREE.ExtrudeGeometry(roundedRect(new THREE.Shape(), 7.5, 12.9, 0.55), {
     depth:0.16, bevelEnabled:true, bevelThickness:0.03, bevelSize:0.03, bevelSegments:2, curveSegments:32 });
   var pageMat = new THREE.MeshStandardMaterial({
@@ -831,52 +1026,69 @@
       if (o.material){
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function(m){
           for (var k in m){
-            if (m[k] && m[k].isTexture && m[k] !== glowTex) m[k].dispose();
+            if (m[k] && m[k].isTexture && m[k] !== glowTex
+                && !(m[k].userData && m[k].userData.cached)) m[k].dispose();
           }
           m.dispose();
         });
       }
     });
   }
+  // Perf pass: interiors stage off-page and swap atomically too,
+  // so a first open (or a cover switch) never reveals a half-loaded
+  // diorama; textures ride the shared cache like the cover's.
+  var interiorToken = 0;
   function buildInterior(){
     INT = INTERIORS[CUR_CV] || INTERIORS[2];
-    if (interiorGroup){ leftPage.remove(interiorGroup); disposeGroup(interiorGroup); }
-    interiorGroup = new THREE.Group();
-    leftPage.add(interiorGroup);
-    var dir = INT.dir;
+    var myCv = CUR_CV;
+    var myInt = INT;
+    var token = ++interiorToken;
+    var grp = new THREE.Group();
+    var st = { token: token, group: grp, pending: 0, building: true, myCv: myCv };
+    function dec(){
+      st.pending--;
+      if (st.token !== interiorToken){
+        if (st.pending === 0) disposeGroup(grp);
+        return;
+      }
+      iPending = st.pending;
+      if (st.pending === 0 && !st.building) finishInteriorBuild(st);
+    }
+    var dir = myInt.dir;
     ILAYERS.forEach(function(L){
       if (L.shadow){
-        iPending++;
+        st.pending++;
+        var shUrl2 = dir + L.n + '-shadow.png';
         var shMat2 = new THREE.MeshBasicMaterial({
-          map: tex(dir + L.n + '-shadow.png', false),
+          map: tex(shUrl2, false, dec, 'shadow', 'int' + myCv),
           transparent:true, depthWrite:false });
-        var sh2 = new THREE.Mesh(new THREE.PlaneGeometry(5.7, 11.4), shMat2);
-        sh2.position.set(L.x, 0.15, L.z - 0.20);
+        var shp2 = trimmedPlaneGeo(5.7, 11.4, shUrl2);
+        var sh2 = new THREE.Mesh(shp2.geo, shMat2);
+        sh2.position.set(L.x + shp2.dx, 0.15 + shp2.dy, L.z - 0.20);
         sh2.renderOrder = L.z*10 - 1;
-        interiorGroup.add(sh2);
-        if (shMat2.map.image && shMat2.map.image.complete) { iPending--; }
-        else shMat2.map.onLoad = function(){ iPending--; };
+        grp.add(sh2);
       }
-      iPending++;
+      st.pending++;
+      var rgbaUrl2 = dir + L.n + '-rgba.png';
       var mat2 = new THREE.MeshStandardMaterial({
-        map: tex(dir + L.n + '-rgba.png', true),
-        normalMap: tex(dir + L.n + '-normal.png', false),
+        map: tex(rgbaUrl2, true, dec, 'std', 'int' + myCv),
+        normalMap: tex(dir + L.n + '-normal.png', false, null, 'std', 'int' + myCv),
         normalScale: new THREE.Vector2(1.0, 1.0),
         transparent:true, depthWrite:false, alphaTest:0.015,
         roughness:0.94, metalness:0.0 });
-      var m2 = new THREE.Mesh(new THREE.PlaneGeometry(5.7, 11.4), mat2);
-      m2.position.set(L.x, 0.15, L.z);
+      var cp2 = trimmedPlaneGeo(5.7, 11.4, rgbaUrl2);
+      var m2 = new THREE.Mesh(cp2.geo, mat2);
+      m2.position.set(L.x + cp2.dx, 0.15 + cp2.dy, L.z);
       m2.renderOrder = L.z*10;
-      interiorGroup.add(m2);
-      if (mat2.map.image && mat2.map.image.complete) { iPending--; }
-      else mat2.map.onLoad = function(){ iPending--; };
+      grp.add(m2);
     });
     // snow outside the window, confined to THIS interior's glass rect
-    var W = INT.win;
-    winSnowMat = fxPointsMaterial(1, 0xffffff, 0xdfe9ff, 0.8, THREE.NormalBlending);
-    winSnowMat.uniforms.uSpan.value = W.span;
-    winSnowMat.uniforms.uBottom.value = W.bottom;
-    var winSnow = fxPoints(46, winSnowMat,
+    var W = myInt.win;
+    st.winSnowMat = fxPointsMaterial(1, 0xffffff, 0xdfe9ff, 0.8, THREE.NormalBlending);
+    st.winSnowMat.uniforms.uSpan.value = W.span;
+    st.winSnowMat.uniforms.uBottom.value = W.bottom;
+    winSnowMat = st.winSnowMat;
+    var winSnow = fxPoints(46, st.winSnowMat,
       function(){
         return [W.x0 + fxRnd() * W.w, W.bottom + fxRnd() * W.span,
                 0.045 + fxRnd() * 0.04, fxRnd() * 6.283,
@@ -884,8 +1096,24 @@
       });
     winSnow.position.z = 0.50;
     winSnow.renderOrder = 5;
-    interiorGroup.add(winSnow);
+    grp.add(winSnow);
+    st.building = false;
+    iPending = st.pending;
+    if (st.pending === 0) finishInteriorBuild(st);
+  }
+  function finishInteriorBuild(st){
+    if (st.token !== interiorToken){ disposeGroup(st.group); return; }
+    if (interiorGroup){
+      prevIntSet = 'int' + (interiorGroup.__cv || CUR_CV);
+      leftPage.remove(interiorGroup);
+      disposeGroup(interiorGroup);
+    }
+    interiorGroup = st.group;
+    interiorGroup.__cv = st.myCv;
+    leftPage.add(interiorGroup);
+    winSnowMat = st.winSnowMat;
     if (buildInteriorFx) buildInteriorFx();
+    evictTex();
   }
 
   // fire + candle glows (flickering breathers)
@@ -1081,6 +1309,23 @@
     letterTex.needsUpdate = true;
   }
   drawLetter();
+  // Perf pass: typing in the maker fires setData per keystroke, and
+  // each redraw re-uploads the whole 1000x1720 letter texture.
+  // Coalesce: dirty-check + 120ms trailing redraw; flushLetter()
+  // forces a pending redraw out before the letter can be seen.
+  var letterTimer = null, letterDirty = false;
+  function flushLetter(){
+    if (letterTimer){ clearTimeout(letterTimer); letterTimer = null; }
+    if (letterDirty){ letterDirty = false; drawLetter(); }
+  }
+  function scheduleLetter(){
+    letterDirty = true;
+    if (letterTimer) clearTimeout(letterTimer);
+    letterTimer = setTimeout(function(){
+      letterTimer = null;
+      if (letterDirty){ letterDirty = false; drawLetter(); }
+    }, 120);
+  }
   if (document.fonts && document.fonts.load){
     document.fonts.load('63px "MaShanZheng"').then(function(){ drawLetter(); });
     document.fonts.load('54px "MaShanZheng"').then(function(){ drawLetter(); });
@@ -1101,6 +1346,7 @@
   var shX = spring(-3.75, -3.75);      // framing shift: cover centred when closed
   var isOpen = false;
   function setOpen(o, vel){
+    if (o) flushLetter();
     isOpen = o;
     ang.t = o ? -Math.PI : 0;
     if (typeof vel === 'number') ang.vel = THREE.MathUtils.clamp(vel, -9, 9);
@@ -1149,6 +1395,7 @@
       return a;
     }
     holder.addEventListener('pointerdown', function(e){
+      preheatTextures();
       gst = { x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY,
               moved: 0, t0: performance.now(), cover: false,
               tilt0: { rx: tiltT.rx, ry: tiltT.ry },
@@ -1207,8 +1454,9 @@
   window.CardAPI = {
     setData: function(d){
       if (!d) return;
-      for (var k in d) DATA[k] = d[k];
-      drawLetter();
+      var changed = false;
+      for (var k in d){ if (DATA[k] !== d[k]){ DATA[k] = d[k]; changed = true; } }
+      if (changed || letterDirty) scheduleLetter();
     },
     getData: function(){
       return { to: DATA.to, msg: DATA.msg, from: DATA.from, dateOpt: DATA.dateOpt };
@@ -1219,6 +1467,7 @@
     setOpen: setOpen,
     isOpen: function(){ return isOpen; },
     captureCover: function(){
+      flushLetter();
       var sRx = tiltC.rx, sRy = tiltC.ry;
       hinge.rotation.y = 0;
       camera.position.set(0, 0, distClosed);
@@ -1247,11 +1496,13 @@
       var b = breathers[bi];
       b.mat.opacity = b.base * (1 + b.amp * Math.sin(fxT * b.sp + b.ph));
     }
-    for (var fi = 0; fi < flickers.length; fi++){
-      var fl = flickers[fi];
-      fl.mat.opacity = fl.base * (1 + fl.amp * (
-        0.6 * Math.sin(fxT * fl.sp + fl.ph) +
-        0.4 * Math.sin(fxT * fl.sp * 2.33 + fl.ph * 1.7)));
+    if (leftPage.visible){
+      for (var fi = 0; fi < flickers.length; fi++){
+        var fl = flickers[fi];
+        fl.mat.opacity = fl.base * (1 + fl.amp * (
+          0.6 * Math.sin(fxT * fl.sp + fl.ph) +
+          0.4 * Math.sin(fxT * fl.sp * 2.33 + fl.ph * 1.7)));
+      }
     }
     fireLight.intensity = 10
       + 1.7 * Math.sin(fxT * 7.3) * Math.sin(fxT * 3.1 + 1.7)
@@ -1275,6 +1526,12 @@
     stepSpring(cam, dt, 60, 15);
     stepSpring(shX, dt, 60, 15);
     ang.v = THREE.MathUtils.clamp(ang.v, -Math.PI - 0.36, 0.36);
+    // Perf pass: while the card is shut the two page spreads are
+    // fully hidden behind/inside the cover -- skip rasterising
+    // them (and the fire light, which hangs off the left page)
+    // until the hinge has actually cracked open.
+    var pv = ang.v < -0.03;
+    if (leftPage.visible !== pv){ leftPage.visible = pv; rightPage.visible = pv; }
     hinge.rotation.y = ang.v;
     camera.position.set(0, 0, cam.v);
     shiftGroup.position.x = shX.v;
@@ -1282,7 +1539,10 @@
     tiltGroup.rotation.y = tiltC.ry;
     eggTick(dt);
     renderer.render(scene, camera);
-    if (!window.__ready && readyFlag && iPending === 0) window.__ready = true;
+    if (!window.__ready && readyFlag && iPending === 0){
+      window.__ready = true;
+      setTimeout(preheatTextures, 700);
+    }
   }
   tick();
   setTimeout(function(){ window.__ready = true; }, 6000);
