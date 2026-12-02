@@ -202,9 +202,14 @@
     p.lineTo(x, y+r); p.quadraticCurveTo(x, y, x+r, y);
     return p;
   }
+  // Depth mask in front of every cover layer (z=1.45, just ahead
+  // of l4 at 1.35): its hole is the ARCH, so containment lives in
+  // the cover's own rigid group -- tilt and hinge move mask,
+  // layers and frame together, and no viewing angle can parallax
+  // art past the window (the failure of texture-space clipping).
   var maskShape = new THREE.Shape();
   maskShape.moveTo(-15,-15); maskShape.lineTo(15,-15); maskShape.lineTo(15,15); maskShape.lineTo(-15,15); maskShape.closePath();
-  maskShape.holes.push(roundedRect(new THREE.Path(), 7.5, 12.9, 0.55));
+  maskShape.holes.push(archPath(new THREE.Path()));
   var mask = new THREE.Mesh(new THREE.ShapeGeometry(maskShape),
     new THREE.MeshBasicMaterial({ colorWrite:false, depthWrite:true, side: THREE.DoubleSide }));
   mask.position.z = 1.45;
@@ -323,55 +328,13 @@
     t.anisotropy = 8;
     return t;
   }
-  // Arch-clipped texture: layer art is drawn on full rectangles, so at
-  // glancing angles (drag tilt, mid-open swing) its corners parallax
-  // past the arch window and spill over the white frame -- the
-  // real-device catch. Multiply the layer's alpha by the arch outline,
-  // mapped into that layer's own plane coords and inset a hair, so the
-  // art can never leave the window at any angle while still filling
-  // it. Normal maps keep the plain loader (their alpha is unused);
-  // the drop-shadow texture gets the same clip as the colour map.
-  function archPath2D(L, W, H){
-    var M = 0.045, a = 3.25 - M, cy = 2.45, yb = -5.7 + M;
-    function px(X, Y){
-      return [((X - L.x) / (6.5 * L.s) + 0.5) * W,
-              (0.5 - (Y - L.y) / (13 * L.s)) * H];
-    }
-    var p = new Path2D(), pt = px(-a, yb);
-    p.moveTo(pt[0], pt[1]);
-    pt = px(a, yb); p.lineTo(pt[0], pt[1]);
-    pt = px(a, cy); p.lineTo(pt[0], pt[1]);
-    for (var k = 1; k <= 24; k++){
-      var th = (k / 24) * Math.PI;
-      pt = px(a * Math.cos(th), cy + a * Math.sin(th));
-      p.lineTo(pt[0], pt[1]);
-    }
-    p.closePath();
-    return p;
-  }
-  function texArch(url, srgb, L, onLoad){
-    var t = new THREE.Texture();
-    t.anisotropy = 8;
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    var img = new Image();
-    img.onload = function(){
-      try {
-        var c = document.createElement('canvas');
-        c.width = img.naturalWidth; c.height = img.naturalHeight;
-        var g = c.getContext('2d');
-        g.drawImage(img, 0, 0);
-        g.globalCompositeOperation = 'destination-in';
-        g.fillStyle = '#ffffff';
-        g.fill(archPath2D(L, c.width, c.height));
-        t.image = c;
-      } catch (e) { t.image = img; }
-      t.needsUpdate = true;
-      if (onLoad) onLoad();
-    };
-    img.onerror = function(){ if (onLoad) onLoad(); };
-    img.src = url;
-    return t;
-  }
+  // Layer textures load un-clipped: containment is handled by
+  // the arch depth mask above (a texture-space arch clip cannot
+  // survive parallax -- at full tilt the sight-line offset across
+  // the layer stack is ~20x any workable inset, and the clip only
+  // ate holes into the window). The mask also covers the layer
+  // planes' bottom edges (plane bottom ~-7.0 vs arch bottom
+  // -5.7): nothing of a layer can show below the arch line.
   var coverLayersGroup = null;
   var pending = 0, readyFlag = false;
   var onCoverChanged = null;
@@ -395,7 +358,7 @@
       if (L.shadow){
         pending++;
         var shMat = new THREE.MeshBasicMaterial({
-          map: texArch(cfg.dir + L.n + '-shadow.png', false, L, function(){ if(--pending===0) readyFlag=true; }),
+          map: tex(cfg.dir + L.n + '-shadow.png', false, function(){ if(--pending===0) readyFlag=true; }),
           transparent:true, depthWrite:false });
         var sh = new THREE.Mesh(new THREE.PlaneGeometry(6.5*L.s, 13*L.s), shMat);
         sh.position.set(L.x, L.y, L.z - 0.20);
@@ -404,7 +367,7 @@
       }
       pending++;
       var mat = new THREE.MeshStandardMaterial({
-        map: texArch(cfg.dir + L.n + '-rgba.png', true, L, function(){ if(--pending===0) readyFlag=true; }),
+        map: tex(cfg.dir + L.n + '-rgba.png', true, function(){ if(--pending===0) readyFlag=true; }),
         normalMap: tex(cfg.dir + L.n + '-normal.png', false),
         normalScale: new THREE.Vector2(1.0, 1.0),
         transparent:true, depthWrite:false, alphaTest:0.015,
@@ -1452,9 +1415,10 @@
   var cam = spring(distClosed, distClosed);
   var shX = spring(-3.75, -3.75);      // framing shift: cover centred when closed
   var isOpen = false;
-  function setOpen(o){
+  function setOpen(o, vel){
     isOpen = o;
     ang.t = o ? -Math.PI : 0;
+    if (typeof vel === 'number') ang.vel = THREE.MathUtils.clamp(vel, -9, 9);
     cam.t = o ? distOpen : distClosed;
     shX.t = o ? 0 : -3.75;
   }
@@ -1482,24 +1446,77 @@
     snapAll();
   }
   if (!pose){
-    var dragging = false, px = 0, py = 0, moved = 0, downT = 0;
+    // ---- gestures. Small drags tilt the card, exactly as before.
+    // A horizontal drag that travels past the grab threshold takes
+    // hold of the cover itself: from there the hinge angle follows
+    // the finger 1:1 (rubber-banded past both ends), and on release
+    // the finger's velocity is handed to the spring, which settles
+    // open or closed by where angle + velocity project -- the iOS
+    // interactive-transition model. A tap still toggles, and because
+    // the spring state (angle + velocity) is continuous, grabbing
+    // the cover mid-flight takes over with no jump.
+    var G_OPEN_PX = 90;         // horizontal travel that grabs the cover
+    var G_GAIN = Math.PI / 230; // px -> rad once grabbed
+    var gst = null;             // active gesture (also read by tick)
+    function gRubber(a){
+      if (a < -Math.PI) return Math.max(-Math.PI - 0.35, -Math.PI + (a + Math.PI) * 0.35);
+      if (a > 0) return Math.min(0.35, a * 0.35);
+      return a;
+    }
     holder.addEventListener('pointerdown', function(e){
-      dragging = true; px = e.clientX; py = e.clientY; moved = 0;
-      downT = performance.now();
+      gst = { x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY,
+              moved: 0, t0: performance.now(), cover: false,
+              tilt0: { rx: tiltT.rx, ry: tiltT.ry },
+              grabX: 0, baseAng: ang.v, lastT: performance.now(), vel: ang.vel };
     });
     window.addEventListener('pointermove', function(e){
-      if (!dragging) return;
-      var dx = e.clientX - px, dy = e.clientY - py;
-      moved += Math.abs(dx) + Math.abs(dy);
-      tiltT.ry = THREE.MathUtils.clamp(tiltT.ry + dx * 0.005, -0.55, 0.55);
-      tiltT.rx = THREE.MathUtils.clamp(tiltT.rx + dy * 0.005, -0.5, 0.5);
-      px = e.clientX; py = e.clientY;
+      if (!gst) return;
+      if (e.buttons === 0 && !gst.cover){ gst = null; return; }
+      var dx = e.clientX - gst.px, dy = e.clientY - gst.py;
+      gst.px = e.clientX; gst.py = e.clientY;
+      gst.moved += Math.abs(dx) + Math.abs(dy);
+      var tdx = e.clientX - gst.x0, tdy = e.clientY - gst.y0;
+      if (!gst.cover && !(typeof window.__noCoverDrag === 'function' && window.__noCoverDrag()) && Math.abs(tdx) >= G_OPEN_PX && Math.abs(tdx) > 1.6 * Math.abs(tdy)){
+        gst.cover = true;
+        gst.grabX = e.clientX;
+        gst.baseAng = ang.v;
+        gst.vel = ang.vel;
+        gst.lastT = performance.now();
+        tiltT.rx = gst.tilt0.rx; tiltT.ry = gst.tilt0.ry;
+      }
+      if (gst.cover){
+        var now = performance.now();
+        var na = gRubber(gst.baseAng + (e.clientX - gst.grabX) * G_GAIN);
+        var dtm = Math.max(1, now - gst.lastT) / 1000;
+        gst.vel = gst.vel * 0.65 + ((na - ang.v) / dtm) * 0.35;
+        gst.lastT = now;
+        ang.v = na;
+        ang.vel = 0;
+      } else {
+        tiltT.ry = THREE.MathUtils.clamp(tiltT.ry + dx * 0.005, -0.55, 0.55);
+        tiltT.rx = THREE.MathUtils.clamp(tiltT.rx + dy * 0.005, -0.5, 0.5);
+      }
     });
-    window.addEventListener('pointerup', function(){
-      if (!dragging) return;
-      dragging = false;
-      if (moved < 7 && performance.now() - downT < 500) setOpen(!isOpen);
-    });
+    function gEnd(commit){
+      if (!gst) return;
+      var g = gst;
+      gst = null;
+      if (g.cover){
+        if (performance.now() - g.lastT > 90) g.vel *= 0.25;
+        setOpen(ang.v + g.vel * 0.18 < -Math.PI / 2, g.vel);
+      } else if (commit && g.moved < 7 && performance.now() - g.t0 < 500){
+        setOpen(!isOpen);
+      }
+    }
+    window.addEventListener('pointerup', function(){ gEnd(true); });
+    window.addEventListener('pointercancel', function(){ gEnd(false); });
+    window.__openDebug = function(){
+      return { ang: Math.round(ang.v * 1000) / 1000,
+               vel: Math.round(ang.vel * 1000) / 1000,
+               target: ang.t, isOpen: isOpen,
+               cover: !!(gst && gst.cover),
+               dragVel: gst ? Math.round(gst.vel * 1000) / 1000 : 0 };
+    };
   }
 
   // ================= RELAY CO-SIGN: panel + state machine =================
@@ -1698,11 +1715,20 @@
       var f = (tiltT[k] - tiltC[k]) * 90 - tiltV[k] * 14;
       tiltV[k] += f * dt; tiltC[k] += tiltV[k] * dt;
     });
-    // open/close: slow near-critically-damped springs, no linear tween
-    stepSpring(ang, dt, 16, 8.4);
-    stepSpring(cam, dt, 16, 8.4);
-    stepSpring(shX, dt, 16, 8.4);
-    ang.v = THREE.MathUtils.clamp(ang.v, -Math.PI - 0.02, 0.02);
+    // open/close: iOS-weight springs -- stiff, near-critically
+    // damped, a breath of overshoot; no linear tween anywhere. While
+    // a finger holds the cover, the hinge is driven directly and the
+    // framing (camera / shift) springs trail the finger's angle.
+    if (gst && gst.cover){
+      var fp = THREE.MathUtils.clamp(-ang.v / Math.PI, 0, 1);
+      cam.t = distClosed + (distOpen - distClosed) * fp;
+      shX.t = -3.75 + 3.75 * fp;
+    } else {
+      stepSpring(ang, dt, 130, 19.5);
+    }
+    stepSpring(cam, dt, 60, 15);
+    stepSpring(shX, dt, 60, 15);
+    ang.v = THREE.MathUtils.clamp(ang.v, -Math.PI - 0.36, 0.36);
     hinge.rotation.y = ang.v;
     camera.position.set(0, 0, cam.v);
     shiftGroup.position.x = shX.v;
