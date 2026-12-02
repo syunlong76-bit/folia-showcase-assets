@@ -2,1006 +2,191 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<link rel="icon" href="data:,">
 <title>一封圣诞信 · Virelai</title>
 <meta property="og:title" content="有一封给你的圣诞信" />
-<meta property="og:description" content="拆开火漆，走进圣诞小镇。" />
+<meta property="og:description" content="拆开火漆，看看里面写了什么。" />
 <meta property="og:image" content="https://syunlong76-bit.github.io/folia-showcase-assets/christmas/assets/share-cover.jpg" />
 <style>
   :root{
-    --night:#0a1424; --night2:#122a4a; --gold:#d9a441; --gold-soft:#e8c37a;
-    --cream:#f7f1e3; --paper:#f4ecd9; --paper-edge:#e3d5b8; --red:#9e2436; --ink:#3a2f22;
-    --serif:"Songti SC","STSong","Noto Serif SC",Georgia,"Times New Roman",serif;
+    --night:#0b1626; --night2:#12233d; --gold:#d9a441; --gold-soft:#e8c37a; --cream:#f7f1e3;
   }
-  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%}
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; }
   body{
-    background:radial-gradient(130% 95% at 50% -10%, var(--night2) 0%, #0d1c33 52%, #050b16 100%);
-    color:var(--cream); font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-    overflow:hidden;
+    font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+    background:radial-gradient(120% 90% at 50% 30%, #33304a 0%, #1d1a2e 55%, #100d1a 100%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    overflow:hidden; -webkit-user-select:none; user-select:none; touch-action:none;
   }
-  canvas.snow{position:fixed; inset:0; pointer-events:none}
-  #snowBack{z-index:1; opacity:.9}
-  #snowFront{z-index:8; opacity:.34}
-  #stars{position:fixed; inset:0; z-index:0; pointer-events:none}
-  #stars i{position:absolute; border-radius:50%; background:#fff; animation:starTw 3.4s ease-in-out infinite}
-  @keyframes starTw{0%,100%{opacity:.25}50%{opacity:.95}}
-  .bgmoon{position:fixed; top:5vh; right:8vw; width:58px; height:58px; border-radius:50%; z-index:0; pointer-events:none;
-    background:radial-gradient(circle at 38% 34%, #fdf6dd, #ecd9a0 58%, #d9bc72);
-    box-shadow:0 0 46px 14px rgba(236,217,160,.26); transition:opacity 1.4s ease}
-  body.cardopen .bgmoon{opacity:0; transition:opacity .45s ease}  /* fade out fast on open: gone before the cover swing reveals the scene moon — the two moons never share the screen */
-  #stageWrap{position:fixed; inset:0; z-index:2}
-  #zoomWrap{position:absolute; inset:0; transform-origin:50% 33%}
-  /* exit transition: snow-fog + stardust rolls in from below (a night journey through snow, not a portal) */
-  #snowFog{position:fixed; inset:0; z-index:9; pointer-events:none; overflow:hidden; visibility:hidden}
-  #snowFog.on{visibility:visible}
-  #snowFog .base{position:absolute; inset:-4%; opacity:0; transform:translateY(26%);
-    background:linear-gradient(180deg, rgba(248,251,255,0) 0%, rgba(248,251,255,.5) 32%, rgba(250,252,255,.95) 66%, #fdfdff 100%);
-    transition:opacity 1.9s ease .1s, transform 1.95s cubic-bezier(.3,.6,.3,1) .1s}
-  #snowFog.on .base{opacity:1; transform:translateY(0)}
-  #snowFog .puff{position:absolute; border-radius:50%; filter:blur(26px); opacity:0;
-    background:radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,255,255,0) 72%);
-    transform:translateY(96px) scale(.85);
-    transition:opacity 1.5s ease var(--fd,0s), transform 1.9s cubic-bezier(.3,.6,.3,1) var(--fd,0s)}
-  #snowFog.on .puff{opacity:.95; transform:translateY(-16px) scale(1.14)}
-  #snowFog .dust i{position:absolute; border-radius:50%; opacity:0;
-    background:radial-gradient(circle, #fff8e0, #f3cf7d 68%, rgba(243,207,125,0));
-    animation:starTw 2.6s ease-in-out infinite; transition:opacity 1.3s ease .8s}
-  #snowFog.on .dust i{opacity:.9}
-  .noise{position:absolute; inset:0; pointer-events:none; mix-blend-mode:multiply; opacity:.34;
-    background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 0.45 0 0 0 0 0.36 0 0 0 0.2 0 0 0 0.5 0"/></filter><rect width="240" height="240" filter="url(%23n)"/></svg>')}
-  .hint{position:fixed; left:0; right:0; bottom:calc(30px + env(safe-area-inset-bottom)); z-index:6; text-align:center;
-    font-size:13px; letter-spacing:.3em; text-indent:.3em; color:rgba(247,241,227,.66);
-    animation:breathe 2.8s ease-in-out infinite; transition:opacity .5s ease; pointer-events:none}
-  @keyframes breathe{0%,100%{opacity:.45}50%{opacity:.95}}
+  @font-face{ font-family:'MaShanZheng'; src:url('cover-assets/mashanzheng.ttf') format('truetype'); font-display:swap; }
 
-  /* ================= envelope ================= */
-  #envScene{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    transition:opacity .8s ease, transform .8s ease}
-  #envScene.gone{opacity:0; transform:scale(.93) translateY(20px); pointer-events:none}
-  .to-line{font-family:var(--serif); font-size:19px; letter-spacing:.14em; margin-bottom:22px; text-align:center;
-    color:var(--cream); text-shadow:0 2px 12px rgba(0,0,0,.5)}
-  .to-line b{color:var(--gold-soft); font-weight:600}
-  .envelope{position:relative; width:min(86vw,352px); aspect-ratio:1.48; cursor:pointer;
-    filter:drop-shadow(0 24px 30px rgba(0,0,0,.55))}
-  .env-back{position:absolute; inset:0; border-radius:9px; overflow:hidden;
-    background:linear-gradient(155deg,#f0e5c9 0%,#e2d2ab 70%,#d8c69c 100%)}
-  .slip{position:absolute; left:4.5%; right:4.5%; top:5%; height:84%; border-radius:6px; overflow:hidden; z-index:1;
-    background:linear-gradient(180deg,#132c52 0%,#0d1f3c 70%,#0a1830 100%);
-    box-shadow:0 2px 10px rgba(60,40,10,.3), inset 0 0 0 1px rgba(217,164,65,.5);
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px;
-    transition:transform 1s cubic-bezier(.22,.9,.3,1) .5s}
-  .slip .s-star{width:30px; height:30px}
-  .slip span{font-family:var(--serif); color:var(--gold-soft); font-size:13.5px; letter-spacing:.55em; text-indent:.55em}
-  .envelope.open .slip{transform:translateY(-46%)}
-  .env-mid{position:absolute; inset:0; border-radius:9px; overflow:hidden; z-index:2;
-    background:linear-gradient(165deg,#f2e7cb 0%,#e6d6ae 60%,#dccda6 100%)}
-  .env-front{position:absolute; inset:0; border-radius:9px; overflow:hidden; z-index:3;
-    background:linear-gradient(165deg,#f2e7cb 0%,#e6d6ae 60%,#dccda6 100%);
-    clip-path:polygon(0 21%, 50% 57%, 100% 21%, 100% 100%, 0 100%)}
-  .env-front::before,.env-front::after{content:""; position:absolute; inset:0;
-    background:linear-gradient(115deg, transparent 49.55%, rgba(122,92,32,.20) 50%, transparent 50.45%)}
-  .env-front::after{background:linear-gradient(-115deg, transparent 49.55%, rgba(122,92,32,.20) 50%, transparent 50.45%)}
-  .env-flap{position:absolute; left:0; right:0; top:0; height:57%; z-index:4; overflow:hidden;
-    transform-origin:top center; transition:transform .85s cubic-bezier(.5,0,.3,1) .18s;
-    background:linear-gradient(180deg,#ebdfbd 0%,#ddcb9f 80%,#d3bf92 100%);
-    clip-path:polygon(0 0, 100% 0, 50% 100%); backface-visibility:hidden}
-  .envelope.open .env-flap{transform:rotateX(176deg)}
-  .seal{position:absolute; left:50%; top:53%; transform:translate(-50%,-50%); z-index:5; width:78px; height:78px; cursor:pointer}
-  .sealWhole,.sealHalf{position:absolute; inset:0; border-radius:56% 44% 55% 45%/47% 56% 44% 53%;
-    background:radial-gradient(circle at 36% 30%, #cd435f, var(--red) 55%, #6d1424);
-    box-shadow:0 5px 15px rgba(0,0,0,.45), inset 0 2px 5px rgba(255,255,255,.35), inset 0 -5px 9px rgba(0,0,0,.38);
-    display:flex; align-items:center; justify-content:center}
-  .sealWhole svg,.sealHalf svg{width:42px; height:42px; filter:drop-shadow(0 1px 0 rgba(255,210,180,.35))}
-  .sealHalf{opacity:0}
-  .sealHalf.hl{clip-path:inset(-2% 49% -2% -2%)}
-  .sealHalf.hr{clip-path:inset(-2% -2% -2% 49%)}
-  .seal.broken .sealWhole{opacity:0}
-  .seal.broken .sealHalf{opacity:1}
-  .seal.broken .hl{transform:translate(-30px,7px) rotate(-26deg); opacity:0; transition:transform .8s cubic-bezier(.3,.7,.3,1), opacity .8s ease}
-  .seal.broken .hr{transform:translate(30px,9px) rotate(24deg); opacity:0; transition:transform .8s cubic-bezier(.3,.7,.3,1), opacity .8s ease}
-  #sparks{position:fixed; inset:0; z-index:8; pointer-events:none}
-  #sparks i{position:absolute; border-radius:50%; background:radial-gradient(circle,#ffe9ad,#e9b84f 70%,#c98f2b)}
-  #sparks i.star{border-radius:0; clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%)}
+  #stageWrap{ display:flex; flex-direction:column; align-items:center;
+    transform:translateY(26px) scale(.95); }
+  #stageWrap.risen{ transform:translateY(0) scale(1);
+    transition:transform 1.05s cubic-bezier(.25,1.2,.35,1); }
+  #stage{ position:relative; width:min(94vw, 62vh); aspect-ratio:7.5/12.9; }
+  #cardShadow{ position:absolute; left:6%; right:6%; bottom:-4.5%; height:9%;
+    background:radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 70%); filter:blur(6px); }
+  #gl{ position:absolute; inset:0; cursor:grab; }
+  #gl:active{ cursor:grabbing; }
+  #gl canvas{ display:block; }
+  #grain{ position:absolute; inset:0; pointer-events:none; opacity:.5; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.5 0 0 0 0 0.42 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  #to{ margin-top:3.2vh; color:#e8dfc9; font-size:15px; letter-spacing:.55em; text-indent:.55em;
+    opacity:0; text-shadow:0 1px 8px rgba(0,0,0,.5); white-space:nowrap; transition:opacity .8s ease; }
+  #to.show{ opacity:.92; }
+  #hint{ margin-top:1.1vh; color:rgba(232,223,201,.38); font-size:11px; letter-spacing:.3em; text-indent:.3em;
+    font-family:-apple-system,"PingFang SC",sans-serif; opacity:0; transition:opacity .8s ease; }
+  #hint.show{ opacity:1; }
 
-  /* ================= card ================= */
-  #cardScene{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    opacity:0; transform:translateY(56px) scale(.8); pointer-events:none;
-    transition:opacity .9s ease, transform 1.1s cubic-bezier(.22,.9,.28,1)}
-  #cardScene.show{opacity:1; transform:none; pointer-events:auto}
-  .book{position:relative; width:min(88vw,352px); aspect-ratio:.745; perspective:1750px; cursor:pointer}
-  .inside{position:absolute; inset:0; border-radius:6px 14px 14px 6px; overflow:hidden; z-index:1;
-    background:linear-gradient(102deg,#e7d9b8 0%, var(--paper) 13%, #fbf5e6 55%, var(--paper) 100%);
-    box-shadow:0 26px 46px rgba(0,0,0,.55), inset 0 0 0 1px var(--paper-edge);
-    padding:16px 16px 14px; display:flex; flex-direction:column; color:var(--ink)}
-  /* --- pop-up diorama: real-geometry paper model --- */
-  .popup{position:relative; height:238px; border-radius:8px 10px 4px 4px; overflow:hidden; flex:none;
-    background:linear-gradient(180deg,#0e2547 0%,#1b4176 62%,#2a5288 100%);
-    box-shadow:inset 0 0 0 1px rgba(217,164,65,.4), inset 0 -18px 28px rgba(4,10,22,.35), 0 4px 10px rgba(60,40,10,.18)}
-  #glCanvas{position:absolute; inset:0; width:100%; height:100%; display:block}
-  #treeHit{position:absolute; left:33%; top:2%; width:34%; height:92%; z-index:5; cursor:pointer; pointer-events:none}
-  .book.open #treeHit{pointer-events:auto}
-  /* --- greeting on the page --- */
-  .greet{flex:1; display:flex; flex-direction:column; padding:13px 8px 2px; opacity:0; transform:translateY(8px);
-    transition:opacity .8s ease .55s, transform .8s ease .55s}
-  .book.open .greet{opacity:1; transform:none}
-  .greet .stamp{align-self:flex-end; width:40px; height:47px; margin-bottom:2px; border:1.5px dashed rgba(158,36,54,.5); border-radius:3px;
-    display:flex; align-items:center; justify-content:center; color:var(--red); font-family:Georgia,serif; font-size:17px; transform:rotate(4deg)}
-  .greet .dear{font-family:var(--serif); font-size:16.5px; letter-spacing:.07em; margin-bottom:8px}
-  .greet .dear::after{content:""; display:block; width:64px; height:2px; margin-top:7px; border-radius:2px;
-    background:linear-gradient(90deg,#8a5a17,#d9a441 30%,#f9e7ac 50%,#d9a441 70%,#8a5a17)}
-  .greet .msg{font-family:var(--serif); font-size:15.5px; line-height:1.95; letter-spacing:.03em; white-space:pre-wrap; flex:1}
-  .greet .from{font-family:var(--serif); font-size:14.5px; text-align:right; color:#6d5a39}
-  /* --- cover: a thick board with a paper-model badge in an arch window --- */
-  .cover{position:absolute; inset:0; z-index:2; transform-origin:left center; transform-style:preserve-3d;
-    filter:drop-shadow(9px 14px 20px rgba(0,0,0,.48)); will-change:transform}
-  .cover .face{position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
-    border-radius:6px 14px 14px 6px; overflow:hidden}
-  .coverFront{background:linear-gradient(152deg,#93283c 0%,#741728 46%,#560e1e 100%);
-    box-shadow:inset 0 2px 0 rgba(255,255,255,.16), inset 0 -4px 0 rgba(0,0,0,.38),
-      inset -7px 0 0 rgba(0,0,0,.20), inset 0 0 74px rgba(0,0,0,.30)}
-  .cf-spine{position:absolute; left:0; top:0; bottom:0; width:13px; z-index:3;
-    background:linear-gradient(90deg, rgba(0,0,0,.45), rgba(255,255,255,.07) 55%, rgba(0,0,0,.22))}
-  .cf-in{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; padding:31px 26px 25px}
-  .cf-in::before{content:""; position:absolute; inset:11px; border:1.5px solid rgba(226,182,90,.8); border-radius:4px 10px 10px 4px; pointer-events:none}
-  .cf-in::after{content:""; position:absolute; inset:15.5px; border:.75px solid rgba(226,182,90,.45); border-radius:3px 8px 8px 3px; pointer-events:none}
-  .cf-title{font-family:var(--serif); font-size:26.5px; font-weight:600; letter-spacing:.13em; text-indent:.13em; white-space:nowrap;
-    background:linear-gradient(115deg,#8a5a17 0%,#d9a441 28%,#fff0bd 50%,#d9a441 72%,#8a5a17 100%);
-    background-size:220% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
-    animation:foil 5.5s ease-in-out infinite; filter:drop-shadow(0 2px 7px rgba(0,0,0,.6))}
-  @keyframes foil{0%,100%{background-position:0% 0}50%{background-position:100% 0}}
-  .cf-sub{margin-top:7px; font-size:10px; letter-spacing:.62em; text-indent:.62em; color:rgba(253,238,196,.78)}
-  .cf-arch{margin-top:16px; width:198px; height:230px; flex:none; position:relative; overflow:hidden;
-    border-radius:99px 99px 8px 8px; background:#0a1830;
-    box-shadow:0 0 0 2px rgba(226,182,90,.9), 0 0 0 5px rgba(90,20,32,.55), 0 0 22px rgba(226,182,90,.20),
-      inset 0 0 38px rgba(0,0,0,.6), 0 8px 20px rgba(0,0,0,.4)}
-  #glCover{position:absolute; inset:0; width:100%; height:100%; display:block}
-  .cf-to{margin-top:auto; font-family:var(--serif); font-size:15.5px; letter-spacing:.2em; color:rgba(250,238,205,.92)}
-  .cf-to b{color:#ffd98a; font-weight:600}
-  .cf-dots{margin-top:9px; display:flex; gap:9px}
-  .cf-dots i{width:4px; height:4px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffeeb8, #c99634);
-    box-shadow:0 0 6px rgba(226,182,90,.55)}
-  .cover .back{background:linear-gradient(100deg,#eee1bf,#f8f0da); transform:rotateY(180deg);
-    box-shadow:inset 0 0 0 1px var(--paper-edge); display:flex; align-items:center; justify-content:center}
-  .cover .back svg{width:56px; height:56px; opacity:.55}
-  #enterBtn{margin-top:20px; border:1px solid rgba(217,164,65,.65); color:#fdf3d0; cursor:pointer;
-    background:linear-gradient(180deg, rgba(217,164,65,.22), rgba(217,164,65,.07));
-    font-family:var(--serif); font-size:15.5px; letter-spacing:.3em; text-indent:.3em; padding:12px 28px; border-radius:999px;
-    opacity:0; transform:translateY(8px); pointer-events:none; transition:opacity .6s ease, transform .6s ease;
-    box-shadow:0 0 24px rgba(217,164,65,.16)}
-  #enterBtn.show{opacity:1; transform:none; pointer-events:auto}
-  #enterBtn:active{transform:scale(.97)}
+  /* music */
+  #musicBtn{ position:fixed; top:14px; right:14px; width:46px; height:46px; border-radius:50%;
+    border:1px solid rgba(217,164,65,.5); background:rgba(6,13,24,.55); cursor:pointer; z-index:40;
+    display:flex; align-items:center; justify-content:center; }
+  #musicBtn .disc{ width:24px; height:24px; border-radius:50%;
+    background:radial-gradient(circle, #d9a441 0 22%, #1c2739 23% 60%, #0d1522 61% 100%); opacity:.45; }
+  #musicBtn.on .disc{ opacity:1; animation:spin 3.2s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg) } }
+
+  /* ---- sealed envelope overlay ---- */
+  #veil{ position:fixed; inset:0; z-index:30; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:20px 16px; cursor:pointer;
+    background:radial-gradient(120% 90% at 50% 0%, var(--night2) 0%, var(--night) 55%, #060d18 100%); }
+  #veil.gone{ display:none; }
+  .veil-title{ font-size:15px; letter-spacing:.5em; text-indent:.5em; color:rgba(247,241,227,.75);
+    margin-bottom:5vh; font-family:"Songti SC","STSong",Georgia,serif; }
+  .envelope{ position:relative; width:min(86vw,360px); aspect-ratio:1.5; flex:none;
+    transition:transform 1.05s cubic-bezier(.3,1.1,.3,1), opacity .9s ease; }
+  .envelope.away{ transform:translateY(48vh) scale(.92); opacity:0; }
+  .env-back{ position:absolute; inset:0; border-radius:10px;
+    background:linear-gradient(160deg,#efe3c8,#e0cfa6); box-shadow:0 24px 50px rgba(0,0,0,.5); }
+  .env-front{ position:absolute; inset:0; z-index:3; border-radius:10px;
+    background:linear-gradient(200deg,#f4ead2,#e6d5b0);
+    clip-path:polygon(0 30%, 50% 60%, 100% 30%, 100% 100%, 0 100%); }
+  .env-to{ position:absolute; left:0; right:0; bottom:12%; text-align:center; z-index:3;
+    font-family:"Songti SC","STSong",Georgia,serif; color:#6d5a39; font-size:16px; letter-spacing:.4em; text-indent:.4em; }
+  .env-flap{ position:absolute; left:0; right:0; top:0; height:54%; z-index:5;
+    background:linear-gradient(180deg,#ead9b8,#d9c69c); border-radius:10px 10px 0 0;
+    clip-path:polygon(0 0, 100% 0, 50% 100%);
+    transform-origin:top center; transform:rotateX(0deg);
+    transition:transform .95s cubic-bezier(.3,1.15,.3,1); }
+  .env-flap.open{ transform:rotateX(178deg); z-index:1; }
+  .seal-stamp{ position:absolute; left:50%; top:47%; width:84px; height:84px; margin:-42px 0 0 -42px;
+    z-index:6; border-radius:50%;
+    background:radial-gradient(circle at 38% 34%, #b03347 0%, #9e2436 55%, #741a29 100%);
+    box-shadow:0 4px 14px rgba(0,0,0,.45), inset 0 2px 5px rgba(255,255,255,.25), inset 0 -3px 7px rgba(0,0,0,.3);
+    display:flex; align-items:center; justify-content:center; transform:rotate(-8deg);
+    transition:opacity .5s ease, transform .5s ease; }
+  .seal-stamp svg{ width:38px; height:38px; }
+  .seal-stamp.broken{ opacity:0; transform:rotate(-8deg) scale(1.35); }
+  .veil-tip{ margin-top:5vh; font-size:12.5px; letter-spacing:.4em; text-indent:.4em;
+    color:rgba(247,241,227,.5); font-family:-apple-system,"PingFang SC",sans-serif;
+    animation:breathe 2.6s ease-in-out infinite; }
+  @keyframes breathe{ 0%,100%{opacity:.45} 50%{opacity:.95} }
 </style>
 </head>
 <body>
-<!-- shared SVG defs: gold gradient for the envelope slip -->
-<svg width="0" height="0" style="position:absolute">
-  <defs>
-    <linearGradient id="goldG" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8a5a17"/><stop offset=".3" stop-color="#d9a441"/>
-      <stop offset=".52" stop-color="#f9e7ac"/><stop offset=".74" stop-color="#d9a441"/>
-      <stop offset="1" stop-color="#8a5a17"/>
-    </linearGradient>
-  </defs>
-</svg>
-
-<canvas class="snow" id="snowBack"></canvas>
-<div id="stars"></div>
-<div class="bgmoon"></div>
-
-<div id="stageWrap">
- <div id="zoomWrap">
-
-  <!-- envelope -->
-  <div id="envScene">
-    <div class="to-line">给 <b id="envTo">朋友</b> 的一封信</div>
-    <div class="envelope" id="envelope" role="button" aria-label="拆开信封">
-      <div class="env-back"><div class="noise"></div></div>
-      <div class="slip">
-        <svg class="s-star" viewBox="0 0 48 48"><path d="M24 3 L28 17 L43 17 L31 26 L35 41 L24 32 L13 41 L17 26 L5 17 L20 17 Z" fill="url(#goldG)"/></svg>
-        <span>圣诞快乐</span>
-      </div>
-      <div class="env-mid"><div class="noise"></div></div>
-      <div class="env-front"><div class="noise"></div></div>
-      <div class="env-flap"><div class="noise"></div></div>
-      <div class="seal" id="seal" role="button" aria-label="拆开火漆">
-        <div class="sealWhole">
-          <svg viewBox="0 0 48 48" fill="none"><path d="M24 6 L33 20 H28.5 L36 31 H12 L19.5 20 H15 Z" fill="#7e1226" stroke="#e8a0a8" stroke-width=".8"/><rect x="22.6" y="31" width="2.8" height="6" fill="#7e1226"/><path d="M24 1.6 l1.3 2.6 2.6 1.3 -2.6 1.3 -1.3 2.6 -1.3 -2.6 -2.6 -1.3 2.6 -1.3 Z" fill="#e8a0a8"/></svg>
-        </div>
-        <div class="sealHalf hl">
-          <svg viewBox="0 0 48 48" fill="none"><path d="M24 6 L33 20 H28.5 L36 31 H12 L19.5 20 H15 Z" fill="#7e1226" stroke="#e8a0a8" stroke-width=".8"/><rect x="22.6" y="31" width="2.8" height="6" fill="#7e1226"/><path d="M24 1.6 l1.3 2.6 2.6 1.3 -2.6 1.3 -1.3 2.6 -1.3 -2.6 -2.6 -1.3 2.6 -1.3 Z" fill="#e8a0a8"/></svg>
-        </div>
-        <div class="sealHalf hr">
-          <svg viewBox="0 0 48 48" fill="none"><path d="M24 6 L33 20 H28.5 L36 31 H12 L19.5 20 H15 Z" fill="#7e1226" stroke="#e8a0a8" stroke-width=".8"/><rect x="22.6" y="31" width="2.8" height="6" fill="#7e1226"/><path d="M24 1.6 l1.3 2.6 2.6 1.3 -2.6 1.3 -1.3 2.6 -1.3 -2.6 -2.6 -1.3 2.6 -1.3 Z" fill="#e8a0a8"/></svg>
-        </div>
-      </div>
+  <div id="stageWrap">
+    <div id="stage">
+      <div id="cardShadow"></div>
+      <div id="gl"></div>
+      <div id="grain"></div>
     </div>
+    <div id="to"></div>
+    <div id="hint">点按卡片 · 开合翻页 · 拖动倾斜</div>
   </div>
 
-  <!-- card -->
-  <div id="cardScene">
-    <div class="book" id="book">
-      <div class="inside">
-        <div class="popup" id="popup">
-          <canvas id="glCanvas"></canvas>
-          <div id="treeHit" role="button" aria-label="走进圣诞小镇"></div>
-        </div>
-        <div class="greet">
-          <div class="stamp">V</div>
-          <div class="dear" id="cardDear">亲爱的朋友：</div>
-          <div class="msg" id="cardMsg"></div>
-          <div class="from" id="cardFrom"></div>
-        </div>
-        <div class="noise"></div>
-      </div>
-      <div class="cover" id="cover">
-        <div class="face front coverFront">
-          <div class="cf-spine"></div>
-          <div class="cf-in">
-            <div class="cf-title">Merry Christmas</div>
-            <div class="cf-sub">圣 诞 快 乐</div>
-            <div class="cf-arch"><canvas id="glCover"></canvas></div>
-            <div class="cf-to">To <b id="coverTo">朋友</b></div>
-            <div class="cf-dots"><i></i><i></i><i></i></div>
-          </div>
-          <div class="noise"></div>
-        </div>
-        <div class="face back">
-          <svg viewBox="0 0 48 48" fill="none"><path d="M24 5 L33 19 H28.5 L36 30 H12 L19.5 19 H15 Z" fill="#b98a2f"/><rect x="22.6" y="30" width="2.8" height="6" fill="#b98a2f"/><path d="M24 1.8 l1.4 2.8 2.8 1.4 -2.8 1.4 -1.4 2.8 -1.4 -2.8 -2.8 -1.4 2.8 -1.4 Z" fill="#b98a2f"/></svg>
-          <div class="noise"></div>
-        </div>
+  <button id="musicBtn" aria-label="音乐开关"><span class="disc"></span></button>
+  <audio id="bgm" src="assets/last-christmas.mp3" loop preload="auto"></audio>
+
+  <div id="veil">
+    <div class="veil-title">有一封给你的圣诞信</div>
+    <div class="envelope" id="envelope">
+      <div class="env-back"></div>
+      <div class="env-front"></div>
+      <div class="env-to" id="envTo"></div>
+      <div class="env-flap" id="envFlap"></div>
+      <div class="seal-stamp" id="sealStamp">
+        <svg viewBox="0 0 24 24" fill="#f3cf8e"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg>
       </div>
     </div>
-    <button id="enterBtn">走 进 圣 诞 小 镇</button>
+    <div class="veil-tip">点 按 拆 封</div>
   </div>
-
- </div>
-</div>
-
-<div id="sparks"></div>
-<canvas class="snow" id="snowFront"></canvas>
-<div id="snowFog">
-  <div class="base"></div>
-  <div class="puff" style="--fd:0s;    left:-18%; bottom:-16%; width:75%;  padding-top:75%"></div>
-  <div class="puff" style="--fd:.18s;  left:38%;  bottom:-20%; width:82%;  padding-top:82%"></div>
-  <div class="puff" style="--fd:.34s;  left:-8%;  bottom:6%;   width:64%;  padding-top:64%"></div>
-  <div class="puff" style="--fd:.5s;   left:46%;  bottom:16%;  width:66%;  padding-top:66%"></div>
-  <div class="puff" style="--fd:.68s;  left:8%;   bottom:34%;  width:58%;  padding-top:58%"></div>
-  <div class="puff" style="--fd:.86s;  left:52%;  bottom:44%;  width:56%;  padding-top:56%"></div>
-  <div class="dust" id="fogDust"></div>
-</div>
-<div class="hint" id="hint">轻 点 火 漆 · 拆 开 它</div>
-<script src="assets/three.min.js"></script>
 
 <script>
-(function () {
-  /* greeting payload: ?g=<base64url(JSON{to,msg,from})> — the words travel inside the link */
-  var m = /[?&]g=([^&]+)/.exec(location.search);
-  function decodePayload() {
-    var d = { to: '朋友', msg: '愿你在这个冬天，被暖光和好运气包围。\n圣诞快乐，新的一年顺顺利利。', from: 'Miller' };
-    if (!m) return d;
-    try {
-      var s = decodeURIComponent(m[1]).replace(/-/g, '+').replace(/_/g, '/');
-      while (s.length % 4) s += '=';
-      var o = JSON.parse(decodeURIComponent(escape(atob(s))));
-      if (o && (o.to || o.msg || o.from)) return { to: o.to || d.to, msg: o.msg || d.msg, from: o.from || d.from };
-    } catch (e) {}
-    return d;
+  (function(){
+    var DEFAULTS = { to:'小雪',
+      msg:'圣诞快乐。\n愿你这一冬，炉火常暖，窗外常有雪；愿所有的好运，都像今晚的星光，不声不响，落在你肩上。\n\n新的一年，愿你平安、明亮，想做的事，都有回音。',
+      from:'云龙', d:'x', cv:1 };
+    var data = DEFAULTS;
+    var g = new URLSearchParams(location.search).get('g');
+    if (g){
+      try {
+        var s = g.replace(/-/g, '+').replace(/_/g, '/');
+        while (s.length % 4) s += '=';
+        var o = JSON.parse(decodeURIComponent(escape(atob(s))));
+        var cvn = parseInt(o.cv, 10);
+        data = { to: String(o.to || DEFAULTS.to), msg: String(o.msg || DEFAULTS.msg),
+                 from: String(o.from || DEFAULTS.from), d: o.d === 't' ? 't' : 'x',
+                 cv: (cvn >= 1 && cvn <= 5) ? cvn : 1 };
+      } catch (e) { data = DEFAULTS; }
+    }
+    window.__receivedData = data;
+    window.CARD_CONFIG = { pose: '', cv: data.cv, data: {
+      to: data.to, msg: data.msg, from: data.from, cv: data.cv,
+      dateOpt: data.d === 't' ? 'today' : 'xmas' } };
+    document.getElementById('envTo').textContent = 'To ' + data.to;
+    document.getElementById('to').textContent = 'To ' + data.to;
+  })();
+</script>
+<script src="assets/three.min.js"></script>
+<script src="cover-assets/glows.js"></script>
+<script src="card-engine.js"></script>
+<script>
+(function(){
+  "use strict";
+  var shot = new URLSearchParams(location.search).get('shot') || '';
+  var veil = document.getElementById('veil'), envelope = document.getElementById('envelope'),
+      envFlap = document.getElementById('envFlap'), sealStamp = document.getElementById('sealStamp'),
+      stageWrap = document.getElementById('stageWrap'),
+      toEl = document.getElementById('to'), hintEl = document.getElementById('hint');
+  var opened = false;
+
+  /* music: on by default, starts with the unsealing tap */
+  var bgm = document.getElementById('bgm'), musicBtn = document.getElementById('musicBtn');
+  var musicOn = true;
+  musicBtn.classList.add('on');
+  function setMusic(on){
+    musicOn = on;
+    musicBtn.classList.toggle('on', on);
+    if (on) bgm.play().catch(function(){}); else bgm.pause();
   }
-  var G = decodePayload();
+  musicBtn.addEventListener('click', function(e){ e.stopPropagation(); setMusic(!musicOn); });
 
-  /* warm the town's cache the moment the envelope is on screen — prefetch only, no town code runs */
-  ['./index.html', './assets/three.min.js'].forEach(function (h) {
-    var l = document.createElement('link'); l.rel = 'prefetch'; l.href = h; document.head.appendChild(l);
-  });
-
-  /* stardust motes that will ride the exit snow-fog */
-  var fogDust = document.getElementById('fogDust');
-  for (var di = 0; di < 44; di++) {
-    var dm = document.createElement('i');
-    var dsz = (1.6 + Math.random() * 2.6).toFixed(1);
-    dm.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;top:' + (Math.random() * 100).toFixed(1) +
-      '%;width:' + dsz + 'px;height:' + dsz + 'px;animation-delay:' + (Math.random() * 2.6).toFixed(1) + 's';
-    fogDust.appendChild(dm);
+  function unseal(){
+    if (opened) return;
+    opened = true;
+    if (musicOn) bgm.play().catch(function(){});
+    sealStamp.classList.add('broken');
+    envFlap.classList.add('open');
+    setTimeout(function(){ envelope.classList.add('away'); stageWrap.classList.add('risen'); }, 480);
+    setTimeout(function(){
+      veil.classList.add('gone');
+      toEl.classList.add('show');
+      hintEl.classList.add('show');
+      window.__unsealed = true;
+    }, 1500);
   }
+  veil.addEventListener('click', unseal);
+  window.__unseal = unseal;
 
-  document.getElementById('envTo').textContent = G.to;
-  document.getElementById('coverTo').textContent = G.to;
-  document.getElementById('cardDear').textContent = '亲爱的' + G.to + '：';
-  document.getElementById('cardMsg').textContent = G.msg;
-  document.getElementById('cardFrom').textContent = '—— ' + G.from;
-  var jumpURL = './index.html' + (m ? '?g=' + m[1] + '&entry=card' : '?entry=card');
-
-  /* stars */
-  var stars = document.getElementById('stars');
-  for (var i = 0; i < 60; i++) {
-    var st = document.createElement('i');
-    var sz = (Math.random() * 1.6 + .7).toFixed(1);
-    st.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;top:' + (Math.random() * 62).toFixed(1) +
-      '%;width:' + sz + 'px;height:' + sz + 'px;animation-delay:' + (Math.random() * 3.4).toFixed(1) + 's';
-    stars.appendChild(st);
-  }
-
-  /* snow: two depths, one loop */
-  var cvB = document.getElementById('snowBack'), cvF = document.getElementById('snowFront');
-  var cxB = cvB.getContext('2d'), cxF = cvF.getContext('2d'), W, H, fB = [], fF = [];
-  function mk(n, rMax, sMax) {
-    var a = [];
-    for (var j = 0; j < n; j++) a.push({ x: Math.random() * W, y: Math.random() * H, r: .7 + Math.random() * rMax, s: .25 + Math.random() * sMax, p: Math.random() * 6.28 });
-    return a;
-  }
-  function sizeSnow() {
-    W = cvB.width = cvF.width = innerWidth; H = cvB.height = cvF.height = innerHeight;
-    fB = mk(85, 1.8, .65); fF = mk(16, 2.6, .9);
-  }
-  sizeSnow(); addEventListener('resize', sizeSnow);
-  function drawFlakes(cx, arr, t, alpha) {
-    cx.clearRect(0, 0, W, H); cx.fillStyle = 'rgba(255,252,244,' + alpha + ')';
-    for (var j = 0; j < arr.length; j++) {
-      var f = arr[j];
-      f.y += f.s; f.x += Math.sin(t / 1700 + f.p) * .32;
-      if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; }
-      cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.29); cx.fill();
-    }
-  }
-  (function snowLoop(t) { drawFlakes(cxB, fB, t, .85); drawFlakes(cxF, fF, t, .5); requestAnimationFrame(snowLoop); })(0);
-
-  /* elements + state */
-  var envScene = document.getElementById('envScene'), envelope = document.getElementById('envelope'),
-      seal = document.getElementById('seal'), sparks = document.getElementById('sparks'),
-      cardScene = document.getElementById('cardScene'), book = document.getElementById('book'),
-      coverEl = document.getElementById('cover'),
-      zoomWrap = document.getElementById('zoomWrap'), snowFog = document.getElementById('snowFog'),
-      hint = document.getElementById('hint'),
-      enterBtn = document.getElementById('enterBtn'), treeHit = document.getElementById('treeHit');
-  var state = 0; /* 0 envelope · 1 card closed (cover) · 2 card open · 3 leaving */
-
-  /* ============ spring integrator: every major motion rides a damped spring,
-     so movement overshoots and settles like a physical thing — no linear tweens */
-  function Spring(x, k, c) { this.x = x; this.v = 0; this.k = k; this.c = c; this.target = x; }
-  Spring.prototype.step = function (dt) {
-    var n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, i, f;
-    for (i = 0; i < n; i++) {
-      f = -this.k * (this.x - this.target) - this.c * this.v;
-      this.v += f * h; this.x += this.v * h;
-    }
-  };
-  var flipSpring = new Spring(0, 15, 5.4);       /* cover flip, degrees — ζ≈0.70, settles ~1.9s */
-  var zoomSpring = new Spring(1, 20, 7.0);       /* tree push-in scale — ζ≈0.78 */
-  var pxS = new Spring(0, 26, 9.5), pyS = new Spring(0, 26, 9.5);  /* pointer parallax, ζ≈0.93 */
-  var tx = 0, ty = 0;
-  addEventListener('pointermove', function (e) {
-    tx = (e.clientX / innerWidth - .5) * 2; ty = (e.clientY / innerHeight - .5) * 2;
-  }, { passive: true });
-
-  var lastDom = performance.now();
-  (function domTick(now) {
-    requestAnimationFrame(domTick);
-    now = now || performance.now();
-    var dt = Math.min(0.05, (now - lastDom) / 1000); lastDom = now;
-    if (dt <= 0) return;
-    pxS.target = tx; pyS.target = ty;
-    pxS.step(dt); pyS.step(dt); flipSpring.step(dt); zoomSpring.step(dt);
-    coverEl.style.transform = 'rotateY(' + flipSpring.x.toFixed(2) + 'deg)';
-    if (zoomSpring.x !== 1 || zoomSpring.target !== 1)
-      zoomWrap.style.transform = 'scale(' + zoomSpring.x.toFixed(4) + ')';
-    if (state >= 1)
-      book.style.transform = 'rotateY(' + (pxS.x * 3.4).toFixed(2) + 'deg) rotateX(' + (-pyS.x * 2.4).toFixed(2) + 'deg)';
-  })(performance.now());
-
-  function setHint(txt) {
-    hint.style.opacity = 0;
-    setTimeout(function () { hint.textContent = txt; hint.style.opacity = ''; }, 320);
-  }
-  function burstSparks() {
-    var r = seal.getBoundingClientRect(), cxp = r.left + r.width / 2, cyp = r.top + r.height / 2;
-    for (var i = 0; i < 30; i++) {
-      var s = document.createElement('i');
-      var sz = 2.5 + Math.random() * 4.5;
-      if (Math.random() < .3) s.className = 'star';
-      s.style.cssText = 'left:' + cxp + 'px;top:' + cyp + 'px;width:' + sz.toFixed(1) + 'px;height:' + sz.toFixed(1) + 'px';
-      sparks.appendChild(s);
-      var ang = Math.random() * 6.283, dist = 42 + Math.random() * 110;
-      var dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist - 26;
-      s.animate([
-        { transform: 'translate(-50%,-50%) rotate(0deg) scale(1)', opacity: 1 },
-        { transform: 'translate(calc(-50% + ' + dx.toFixed(0) + 'px), calc(-50% + ' + dy.toFixed(0) + 'px)) rotate(' + (Math.random() * 260 - 130).toFixed(0) + 'deg) scale(.3)', opacity: 0 }
-      ], { duration: 750 + Math.random() * 650, easing: 'cubic-bezier(.17,.67,.35,1)' }).onfinish = (function (el) { return function () { el.remove(); }; })(s);
-    }
-  }
-
-  function breakSeal() {
-    if (state !== 0) return; state = 1;
-    burstSparks();
-    seal.classList.add('broken');
-    initGL();
-    setTimeout(function () { envelope.classList.add('open'); }, 130);
-    setHint('有 一 张 贺 卡 · 正 在 升 起');
-    setTimeout(function () {
-      envScene.classList.add('gone');
-      cardScene.classList.add('show');
-      setHint('点 一 下 · 翻 开 贺 卡');
-    }, 1250);
-  }
-  seal.addEventListener('click', function (e) { e.stopPropagation(); breakSeal(); });
-  envelope.addEventListener('click', breakSeal);
-
-  function openBook() {
-    if (state !== 1) return; state = 2;
-    book.classList.add('open');
-    document.body.classList.add('cardopen');
-    flipSpring.target = -163;                    /* the cover swings open on its spring */
-    startRise();
-    setHint('点 一 点 圣 诞 树 · 走 进 小 镇');
-    setTimeout(function () { enterBtn.classList.add('show'); }, 1050);
-  }
-  book.addEventListener('click', function () { if (state === 1) openBook(); });
-
-  function enterTown() {
-    if (state !== 2) return; state = 3;
-    zoomSpring.target = 2.75;                    /* lean into the paper tree, on a spring */
-    hint.style.opacity = 0;
-    setTimeout(function () { snowFog.classList.add('on'); }, 450);  /* then snow-fog rolls up over everything */
-    setTimeout(function () { location.href = jumpURL; }, 3050);     /* fog full ~2.35s, hold ~0.7s, then go */
-  }
-  treeHit.addEventListener('click', function (e) { e.stopPropagation(); enterTown(); });
-  enterBtn.addEventListener('click', function (e) { e.stopPropagation(); enterTown(); });
-
-  /* ================= the paper model: real geometry, paper materials, real light =================
-     Two earlier builds faked paper with flat painted textures and were rejected as
-     "too fake". This build cuts every object from actual geometry — extruded
-     silhouettes with bevelled paper edges, boxes, prisms, cones — shades it with
-     MeshStandardMaterial over a shared procedural paper grain (bump + roughness),
-     and lets one warm shadow-casting light model the depth between the layers. */
-  var glStarted = false, riseT0 = -1;
-  function initGL() {
-    if (glStarted) return; glStarted = true;
-    if (!window.THREE) return;
-    try { buildScenes(); } catch (e) { /* the night gradient stays as fallback */ }
-  }
-  function startRise() { if (riseT0 < 0) riseT0 = performance.now(); }
-
-  function buildScenes() {
-    var DPR = Math.min(window.devicePixelRatio || 1, 2);
-
-    /* ---------- shared procedural textures ---------- */
-    function srgb(t) { if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; return t; }
-    function paperMaps() {
-      var c = document.createElement('canvas'); c.width = c.height = 256;
-      var x = c.getContext('2d'), i, g;
-      x.fillStyle = '#808080'; x.fillRect(0, 0, 256, 256);
-      for (i = 0; i < 9000; i++) {
-        g = 104 + (Math.random() * 96) | 0;
-        x.fillStyle = 'rgb(' + g + ',' + g + ',' + g + ')';
-        x.fillRect(Math.random() * 256, Math.random() * 256, 1.4, 1.4);
-      }
-      x.globalAlpha = .055;
-      for (i = 0; i < 320; i++) {
-        x.strokeStyle = Math.random() < .5 ? '#ffffff' : '#2a2a2a';
-        x.beginPath();
-        var fx = Math.random() * 256, fy = Math.random() * 256;
-        x.moveTo(fx, fy); x.lineTo(fx + 5 + Math.random() * 11, fy + (Math.random() * 2 - 1)); x.stroke();
-      }
-      var bump = new THREE.CanvasTexture(c);
-      bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(2, 2);
-      var c2 = document.createElement('canvas'); c2.width = c2.height = 256;
-      var x2 = c2.getContext('2d');
-      x2.fillStyle = '#e8e8e8'; x2.fillRect(0, 0, 256, 256);
-      for (i = 0; i < 5200; i++) {
-        g = 196 + (Math.random() * 52) | 0;
-        x2.fillStyle = 'rgb(' + g + ',' + g + ',' + g + ')';
-        x2.fillRect(Math.random() * 256, Math.random() * 256, 1.6, 1.6);
-      }
-      var rough = new THREE.CanvasTexture(c2);
-      rough.wrapS = rough.wrapT = THREE.RepeatWrapping; rough.repeat.set(2, 2);
-      return { bump: bump, rough: rough };
-    }
-    var PM = paperMaps();
-    var matCache = {};
-    function paperMat(color, rough) {
-      var key = color + '/' + (rough || .92);
-      if (!matCache[key]) matCache[key] = new THREE.MeshStandardMaterial({
-        color: color, roughness: rough || .92, metalness: 0,
-        bumpMap: PM.bump, bumpScale: .6, roughnessMap: PM.rough });
-      return matCache[key];
-    }
-    var goldMat = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: .92, roughness: .3,
-      emissive: 0x4a3205, emissiveIntensity: .55, bumpMap: PM.bump, bumpScale: .15 });
-    var snowMat = paperMat(0xf2f6fc, .97);
-    function glowTexture() {
-      var c = document.createElement('canvas'); c.width = c.height = 128;
-      var x = c.getContext('2d');
-      var g = x.createRadialGradient(64, 64, 2, 64, 64, 64);
-      g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(.35, 'rgba(255,190,90,.5)'); g.addColorStop(1, 'rgba(255,170,60,0)');
-      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-      return new THREE.CanvasTexture(c);
-    }
-    var glowTex = glowTexture();
-    function halo(color, scale, opacity) {
-      var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: color,
-        transparent: true, opacity: opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
-      s.scale.set(scale, scale, 1);
-      return s;
-    }
-    function envTexture() {
-      var c = document.createElement('canvas'); c.width = 512; c.height = 256;
-      var x = c.getContext('2d');
-      var g = x.createLinearGradient(0, 0, 0, 256);
-      g.addColorStop(0, '#0a1830'); g.addColorStop(.46, '#274a7d'); g.addColorStop(.60, '#caa25e');
-      g.addColorStop(.70, '#5a4020'); g.addColorStop(.82, '#16263f'); g.addColorStop(1, '#04070d');
-      x.fillStyle = g; x.fillRect(0, 0, 512, 256);
-      var rg = x.createRadialGradient(368, 96, 4, 368, 96, 90);
-      rg.addColorStop(0, 'rgba(255,236,180,.95)'); rg.addColorStop(1, 'rgba(255,236,180,0)');
-      x.fillStyle = rg; x.fillRect(260, 0, 220, 200);
-      var t = srgb(new THREE.CanvasTexture(c));
-      t.mapping = THREE.EquirectangularReflectionMapping;
-      return t;
-    }
-    var envTex = envTexture();
-    function skyTexture() {
-      var c = document.createElement('canvas'); c.width = 1024; c.height = 640;
-      var x = c.getContext('2d');
-      var g = x.createLinearGradient(0, 0, 0, 640);
-      g.addColorStop(0, '#0a1a33'); g.addColorStop(.55, '#1a3a68'); g.addColorStop(.85, '#12294d'); g.addColorStop(1, '#0a1526');
-      x.fillStyle = g; x.fillRect(0, 0, 1024, 640);
-      var hg = x.createRadialGradient(512, 640, 60, 512, 640, 640);
-      hg.addColorStop(0, 'rgba(255,180,90,.14)'); hg.addColorStop(1, 'rgba(255,180,90,0)');
-      x.fillStyle = hg; x.fillRect(0, 0, 1024, 640);
-      for (var i = 0; i < 170; i++) {
-        x.fillStyle = 'rgba(255,255,255,' + (.2 + Math.random() * .7) + ')';
-        x.beginPath(); x.arc(Math.random() * 1024, Math.random() * 430, .6 + Math.random() * 1.3, 0, 6.29); x.fill();
-      }
-      return srgb(new THREE.CanvasTexture(c));
-    }
-    function stainedTexture() {
-      var c = document.createElement('canvas'); c.width = 128; c.height = 256;
-      var x = c.getContext('2d');
-      x.fillStyle = '#3a2408'; x.fillRect(0, 0, 128, 256);
-      var cols = ['#d8544a', '#e8a13c', '#4a7fd8', '#58b06a', '#e8c85a', '#8a5fc0'];
-      var rows = 6, cw = 128 / 2, ch = 256 / rows;
-      for (var r = 0; r < rows; r++) for (var q = 0; q < 2; q++) {
-        x.fillStyle = cols[(r * 2 + q * 3 + ((r + q) % 2)) % cols.length];
-        x.beginPath();
-        x.moveTo(q * cw + cw / 2, r * ch + 4); x.lineTo(q * cw + cw - 4, r * ch + ch / 2);
-        x.lineTo(q * cw + cw / 2, r * ch + ch - 4); x.lineTo(q * cw + 4, r * ch + ch / 2);
-        x.closePath(); x.fill();
-      }
-      x.strokeStyle = 'rgba(30,20,8,.9)'; x.lineWidth = 5;
-      x.strokeRect(0, 0, 128, 256);
-      x.beginPath(); x.moveTo(64, 0); x.lineTo(64, 256); x.stroke();
-      var vg = x.createRadialGradient(64, 118, 20, 64, 128, 190);
-      vg.addColorStop(0, 'rgba(255,230,160,.35)'); vg.addColorStop(1, 'rgba(0,0,0,.28)');
-      x.fillStyle = vg; x.fillRect(0, 0, 128, 256);
-      return srgb(new THREE.CanvasTexture(c));
-    }
-    var stainedTex = stainedTexture();
-
-    /* ---------- geometry helpers ---------- */
-    function mesh(geo, mat, x, y, z, parent) {
-      var m = new THREE.Mesh(geo, mat);
-      m.position.set(x || 0, y || 0, z || 0);
-      m.castShadow = true; m.receiveShadow = true;
-      if (parent) parent.add(m);
-      return m;
-    }
-    function box(w, h, d, mat, x, y, z, parent) {
-      return mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent);
-    }
-    function extrude(pts, depth, mat) {
-      var s = new THREE.Shape();
-      s.moveTo(pts[0][0], pts[0][1]);
-      for (var i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
-      s.closePath();
-      var g = new THREE.ExtrudeGeometry(s, { depth: depth, steps: 1, bevelEnabled: true,
-        bevelThickness: .03, bevelSize: .03, bevelSegments: 1 });
-      g.translate(0, 0, -depth / 2);
-      var m = new THREE.Mesh(g, mat);
-      m.castShadow = true; m.receiveShadow = true;
-      return m;
-    }
-    function prism(w, h, d, mat) {   /* triangular roof prism, ridge along z */
-      return extrude([[-w / 2, 0], [w / 2, 0], [0, h]], d, mat);
-    }
-    function starMesh(R, r, depth) {
-      var pts = [];
-      for (var i = 0; i < 10; i++) {
-        var rad = i % 2 ? r : R, a = Math.PI / 2 + i * Math.PI / 5;
-        pts.push([Math.cos(a) * rad, Math.sin(a) * rad]);
-      }
-      return extrude(pts, depth, goldMat);
-    }
-    function jitter(geo, amt) {
-      var p = geo.attributes.position;
-      for (var i = 0; i < p.count; i++) {
-        var vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
-        var h1 = Math.sin(vx * 12.9898 + vz * 78.233 + vy * 37.719) * 43758.5453;
-        var h2 = Math.sin(vx * 26.651 + vz * 14.318 + vy * 51.113) * 24634.6345;
-        p.setXYZ(i, vx + (h1 - Math.floor(h1) - .5) * amt, vy + (h2 - Math.floor(h2) - .5) * amt * .6, vz + (h2 - Math.floor(h2) - .5) * amt);
-      }
-      geo.computeVertexNormals();
-      return geo;
-    }
-
-    /* ---------- object builders (shared by the inside scene and the cover badge) ---------- */
-    var breathers = [];   /* {m: sprite material, ph, sp, base} */
-    function makeTree(scaleF) {
-      var g = new THREE.Group();
-      var trunkMat = paperMat(0x5a4030);
-      mesh(new THREE.CylinderGeometry(.34, .48, 1.7, 7), trunkMat, 0, .85, 0, g);
-      var greens = [0x1e4630, 0x265636, 0x2c6340, 0x35714a, 0x3d7d52];
-      var radii = [4.5, 3.9, 3.2, 2.45, 1.7], i;
-      for (i = 0; i < 5; i++) {
-        var cone = mesh(jitter(new THREE.ConeGeometry(radii[i], 3.1, 11), .13),
-          paperMat(greens[i]), 0, 1.05 + i * 1.5 + 1.55, 0, g);
-        cone.rotation.y = i * 1.13;
-        var snowCone = mesh(new THREE.ConeGeometry(radii[i] * 1.03, .62, 11),
-          snowMat, 0, 1.05 + i * 1.5 + .31, 0, g);
-        snowCone.rotation.y = i * 1.13 + .3;
-        snowCone.castShadow = false;
-      }
-      /* baubles: real little spheres, red + gold */
-      var redMat = new THREE.MeshStandardMaterial({ color: 0xc8404f, roughness: .32, metalness: .15, bumpMap: PM.bump, bumpScale: .1 });
-      var ballGeoB = new THREE.SphereGeometry(.23, 10, 8), ballGeoS = new THREE.SphereGeometry(.16, 9, 7);
-      var ballSpots = [[-2.2, 3.4, 3.1], [1.8, 2.6, 3.4], [.4, 4.6, 2.9], [-1.2, 5.6, 2.2], [2.4, 5.1, 1.9],
-        [-2.8, 4.2, 2.2], [.9, 6.7, 1.6], [-.7, 7.6, 1.2], [1.5, 7.9, .9], [-1.9, 6.3, 1.5], [2.9, 3.7, 2.4], [-3.3, 2.9, 2.6]];
-      ballSpots.forEach(function (b, bi) {
-        mesh(bi % 2 ? ballGeoS : ballGeoB, bi % 3 ? redMat : goldMat, b[0], b[1], b[2], g);
-      });
-      /* lights: glowing points on the cone surfaces + breathing halos */
-      var cols = [0xffd98a, 0xffb35c, 0xfff0c0, 0xffa08a];
-      for (i = 0; i < 26; i++) {
-        var li2 = i % 5, f = .18 + ((i * 37) % 61) / 100, th = i * 2.39996;
-        var rr = radii[li2] * (1 - f * .82) * .99 + .06;
-        var lx = Math.cos(th) * rr, lz = Math.sin(th) * rr, ly = 1.05 + li2 * 1.5 + f * 2.5;
-        var big = i % 3 === 0;
-        var lm = new THREE.Mesh(new THREE.SphereGeometry(big ? .17 : .12, 8, 6),
-          new THREE.MeshBasicMaterial({ color: cols[i % 4] }));
-        lm.position.set(lx, ly, lz); g.add(lm);
-        if (big) {
-          var hs = halo(cols[i % 4], 1.35, .5);
-          hs.position.set(lx, ly, lz + .12); g.add(hs);
-          breathers.push({ m: hs.material, ph: i * 1.7, sp: 1.2 + (i % 5) * .37, base: .5 });
-        }
-      }
-      var star = starMesh(1.02, .44, .2);
-      star.position.set(0, 10.15, 0); g.add(star);
-      var sh = halo(0xffd98a, 4.6, .5); sh.position.set(0, 10.15, -.3); g.add(sh);
-      breathers.push({ m: sh.material, ph: .6, sp: .9, base: .48 });
-      var tg = halo(0xffbe6e, 15, .3); tg.position.set(0, 5.4, -.8); g.add(tg);
-      breathers.push({ m: tg.material, ph: 2.1, sp: .55, base: .3 });
-      g.scale.setScalar(scaleF || 1);
-      return g;
-    }
-    function makeHouse(w, h, wallColor, roofColor, opts) {
-      opts = opts || {};
-      var g = new THREE.Group();
-      var d = 1.5;
-      box(w, h, d, paperMat(wallColor), 0, h / 2, 0, g);
-      var roof = prism(w + 1.1, h * .62, d + .5, paperMat(roofColor)); roof.position.y = h; g.add(roof);
-      var snowRoof = prism(w + 1.16, h * .24, d + .56, snowMat); snowRoof.position.y = h + h * .38; snowRoof.castShadow = false; g.add(snowRoof);
-      if (opts.chimney !== 0) {
-        var cxp = w * (opts.chimney || .26);
-        box(.58, 1.25, .58, paperMat(0x8a6a4e), cxp, h + h * .5, 0, g);
-        box(.74, .2, .74, snowMat, cxp, h + h * .5 + .68, 0, g);
-      }
-      box(.95, 1.7, .08, paperMat(0x6e4630), (opts.doorX || 0), .85, d / 2 + .02, g);
-      var winMat = new THREE.MeshStandardMaterial({ color: 0x2a1a06, emissive: 0xffb85c, emissiveIntensity: 2.3, roughness: .4 });
-      var darkMat = paperMat(0x22314e);
-      (opts.wins || [[-.28, .58, 1], [.28, .58, 1]]).forEach(function (wn) {
-        var wm = mesh(new THREE.PlaneGeometry(.66, .84), wn[2] ? winMat : darkMat, w * wn[0], h * wn[1], d / 2 + .045, g);
-        wm.castShadow = false;
-      });
-      if (opts.glow) {
-        var hg = halo(0xffbe6e, 3.6, .34); hg.position.set(0, h * .55, d / 2 + .4); g.add(hg);
-        breathers.push({ m: hg.material, ph: w, sp: .7, base: .32 });
-      }
-      return g;
-    }
-    function makeChurch() {
-      var g = new THREE.Group();
-      var wall = paperMat(0xefe3c2), slate = paperMat(0x3c465e, .85);
-      box(3.9, 3.4, 1.9, wall, .7, 1.7, 0, g);                       /* nave */
-      var nRoof = prism(5.0, 2.0, 2.4, paperMat(0x5d4433)); nRoof.position.set(.7, 3.4, 0); g.add(nRoof);
-      var nSnow = prism(5.06, .62, 2.46, snowMat); nSnow.position.set(.7, 4.78, 0); nSnow.castShadow = false; g.add(nSnow);
-      box(1.8, 6.6, 1.8, wall, -2.2, 3.3, 0, g);                     /* tower */
-      var spire = mesh(new THREE.ConeGeometry(1.5, 2.9, 4), slate, -2.2, 6.6 + 1.45, 0, g);
-      spire.rotation.y = Math.PI / 4;
-      box(.85, 1.5, .1, paperMat(0x6e4630), -2.2, .75, .95, g);      /* tower door */
-      var crossV = box(.17, 1.15, .17, goldMat, -2.2, 9.55, 0, g);
-      box(.68, .17, .17, goldMat, -2.2, 9.72, 0, g);
-      crossV.castShadow = false;
-      var stMat = new THREE.MeshStandardMaterial({ map: stainedTex, emissive: 0xffffff,
-        emissiveMap: stainedTex, emissiveIntensity: 1.5, color: 0x181818, roughness: .4 });
-      var stShape = new THREE.Shape();
-      stShape.moveTo(-.48, -.95); stShape.lineTo(-.48, .3);
-      stShape.absarc(0, .3, .48, Math.PI, 0, true);
-      stShape.lineTo(.48, -.95); stShape.closePath();
-      var stw = new THREE.Mesh(new THREE.ShapeGeometry(stShape), stMat);
-      stw.position.set(-2.2, 4.35, .96); g.add(stw);
-      var rw = new THREE.Mesh(new THREE.CircleGeometry(.42, 20), stMat);
-      rw.position.set(.7, 2.35, .99); g.add(rw);
-      var cg = halo(0xffc978, 4.4, .36); cg.position.set(-2.2, 4.3, 1.3); g.add(cg);
-      breathers.push({ m: cg.material, ph: 4.2, sp: .6, base: .34 });
-      return g;
-    }
-    function makePine(s) {
-      var g = new THREE.Group();
-      mesh(new THREE.CylinderGeometry(.16, .24, .9, 6), paperMat(0x5a4030), 0, .45, 0, g);
-      [[1.5, 1.9, 1.5], [1.1, 1.6, 2.6], [.72, 1.3, 3.7]].forEach(function (c, ci) {
-        mesh(jitter(new THREE.ConeGeometry(c[0], c[1], 9), .1), paperMat(ci % 2 ? 0x2c6340 : 0x265636), 0, c[2], 0, g);
-        var sc = mesh(new THREE.ConeGeometry(c[0] * 1.04, .4, 9), snowMat, 0, c[2] - c[1] / 2 + .2, 0, g);
-        sc.castShadow = false;
-      });
-      g.scale.setScalar(s || 1);
-      return g;
-    }
-    function mountain(pts, color, depth) {
-      var m = extrude(pts, depth, paperMat(color, .95));
-      /* snow is a second silhouette tucked behind, its ridge raised a touch —
-         white paper peeking above the blue ridge, like real layered card */
-      var snowPts = pts.map(function (p, i) {
-        if (i === 0 || i === pts.length - 1) return [p[0] * .97, 0];
-        return [p[0] * .97, p[1] + .38];
-      });
-      var snow = extrude(snowPts, .1, snowMat);
-      snow.position.z = -depth / 2 - .1; snow.castShadow = false;
-      var g = new THREE.Group(); g.add(m); g.add(snow);
-      return g;
-    }
-    function lightsFor(scene, shadowMap) {
-      var hemi = new THREE.HemisphereLight(0xbdd5ff, 0x4a3a26, .92); scene.add(hemi);
-      var dir = new THREE.DirectionalLight(0xffd2a0, 2.4);
-      dir.position.set(13, 19, 11);
-      dir.castShadow = true;
-      dir.shadow.mapSize.set(shadowMap, shadowMap);
-      dir.shadow.camera.left = -24; dir.shadow.camera.right = 24;
-      dir.shadow.camera.top = 24; dir.shadow.camera.bottom = -24;
-      dir.shadow.camera.near = 2; dir.shadow.camera.far = 70;
-      dir.shadow.bias = -0.0004; dir.shadow.normalBias = .03;
-      scene.add(dir); scene.add(dir.target);
-      dir.target.position.set(0, 2, -3);
-      var fill = new THREE.DirectionalLight(0x6f87b8, .55);
-      fill.position.set(-9, 7, -7); scene.add(fill);
-      return dir;
-    }
-    function snowPoints(n, w, h, d, size) {
-      var pos = new Float32Array(n * 3), spd = new Float32Array(n), phs = new Float32Array(n), i;
-      for (i = 0; i < n; i++) {
-        pos[i * 3] = (Math.random() - .5) * w;
-        pos[i * 3 + 1] = Math.random() * h;
-        pos[i * 3 + 2] = (Math.random() - .5) * d;
-        spd[i] = .8 + Math.random() * 1.3; phs[i] = Math.random() * 6.28;
-      }
-      var geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      var pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: size, map: glowTex,
-        transparent: true, opacity: .85, depthWrite: false, color: 0xffffff }));
-      pts.renderOrder = 10;
-      return { pts: pts, geo: geo, spd: spd, phs: phs, n: n, h: h };
-    }
-    function baseStage(scene, wBoard, dBoard, padW, padD, slabH) {
-      /* the board is a thick paper slab — the pop-up book's page block. Its front
-         face fills the frame below the snow pad, so no void shows under the model */
-      var board = box(wBoard, slabH, dBoard, paperMat(0xe9dcba), 0, -slabH / 2, -3, scene);
-      board.castShadow = false;
-      var shape = new THREE.Shape();
-      var pw = padW / 2, pd = padD / 2, i, a;
-      for (i = 0; i <= 28; i++) {
-        a = i / 28 * Math.PI * 2;
-        var rr = 1 + Math.sin(a * 3 + 1.2) * .012 + Math.cos(a * 5) * .008;
-        var vx = Math.cos(a) * pw * rr, vy = Math.sin(a) * pd * rr;
-        if (i === 0) shape.moveTo(vx, vy); else shape.lineTo(vx, vy);
-      }
-      var padGeo = new THREE.ExtrudeGeometry(shape, { depth: .3, bevelEnabled: true, bevelThickness: .05, bevelSize: .12, bevelSegments: 1 });
-      var pad = new THREE.Mesh(padGeo, snowMat);
-      pad.rotation.x = -Math.PI / 2; pad.position.set(0, 0, -3);
-      pad.receiveShadow = true;
-      scene.add(pad);
-      return pad;
-    }
-
-    /* ================= inside scene ================= */
-    var popup = document.getElementById('popup');
-    var renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('glCanvas'), antialias: true });
-    renderer.setPixelRatio(DPR);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;   /* r186 removed PCFSoft; PCF is its fallback */
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
-    var scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0a1526);
-    scene.environment = envTex;
-    if ('environmentIntensity' in scene) scene.environmentIntensity = .5;
-    var camera = new THREE.PerspectiveCamera(35, 1.4, .1, 220);
-    lightsFor(scene, 1024);
-
-    var sky = new THREE.Mesh(new THREE.PlaneGeometry(58, 44),
-      new THREE.MeshBasicMaterial({ map: skyTexture() }));
-    sky.position.set(0, 11, -18); scene.add(sky);   /* reaches below the board's bottom edge: no raw-background void under the page block */
-    var moon = new THREE.Mesh(new THREE.CircleGeometry(2.15, 36),
-      new THREE.MeshBasicMaterial({ color: 0xf5e3ac }));
-    moon.position.set(12.3, 14.6, -17.4); scene.add(moon);
-    var moonCrater = new THREE.Mesh(new THREE.CircleGeometry(2.15, 36),
-      new THREE.MeshBasicMaterial({ color: 0xe6cf92, transparent: true, opacity: .35 }));
-    moonCrater.position.set(11.9, 15.1, -17.35); moonCrater.scale.setScalar(.55); scene.add(moonCrater);
-    var mh = halo(0xf3df9f, 12.5, .5); mh.position.set(12.3, 14.6, -17); scene.add(mh);
-
-    baseStage(scene, 42, 29, 39.5, 21, 3.0);   /* page-block edge thinned from 10.5 and deepened toward the viewer, so its bottom edge drops out of the frame instead of leaving a void under the board */
-
-    /* risers: each layer is hinged at the ground line and springs upright in turn.
-       They start leaned back 0.42 rad, sunk 0.5 and pushed 1.2 toward the viewer,
-       all three offsets driven by the same spring value, so a layer grows out of
-       the page and stands with a small overshoot hop. */
-    var risers = [];
-    function riser(obj, x, z, delay) {
-      var g = new THREE.Group();
-      g.position.set(x, .3, z);
-      g.add(obj);
-      scene.add(g);
-      var sp = new Spring(-.42, 34, 7.0);
-      risers.push({ grp: g, sp: sp, delay: delay, z: z });
-      g.rotation.x = sp.x;
-      g.position.y = -.2;          /* = .3 - .5: sunk into the page while folded */
-      g.position.z = z + 1.2;
-      return g;
-    }
-    var mtnFar = mountain([[-21, 0], [-21, 5.4], [-16.8, 8.9], [-13.2, 7.1], [-8.6, 11.8], [-4.4, 8.6], [.8, 10.2], [5.2, 7.4], [10.6, 11.2], [15.8, 8.1], [21, 9.6], [21, 0]], 0x2f4767, .55);
-    riser(mtnFar, 0, -11, 0);
-    var mtnNear = mountain([[-20, 0], [-20, 3.9], [-15.4, 6.7], [-11.2, 4.8], [-6.4, 7.9], [-1.8, 5.5], [3.9, 8.3], [8.8, 5.1], [14.2, 7.2], [20, 4.6], [20, 0]], 0x49688f, .5);
-    riser(mtnNear, -1, -8.2, 80);
-    riser(makeChurch(), -8.4, -5.2, 160);
-    riser(makeHouse(4.6, 3.4, 0xe0cda6, 0x7a4636, { chimney: .74, wins: [[-.27, .55, 1], [.27, .6, 0]], glow: 1 }), -14.6, -4.4, 240);
-    riser(makeHouse(5.0, 3.8, 0xd3ba92, 0x84452f, { chimney: .22, wins: [[-.27, .55, 1], [.27, .52, 1]] }), 5.6, -4.6, 320);
-    riser(makeHouse(4.4, 3.2, 0xd8c49c, 0x7a4636, { chimney: .8, wins: [[-.27, .55, 0], [.27, .55, 1]], glow: 1 }), 11.0, -4.3, 400);
-    riser(makeHouse(3.4, 2.7, 0xcdb488, 0x84452f, { chimney: 0, wins: [[0, .52, 1]] }), 15.4, -4.5, 470);
-    riser(makePine(.85), -3.6, -2.7, 540);
-    riser(makePine(1.0), 15.0, -2.1, 600);
-    var treeGrp = riser(makeTree(1), .5, -.7, 660);
-    /* fence segments */
-    var fence = new THREE.Group();
-    (function () {
-      var fm = paperMat(0x6b5138);
-      function seg(x0, n) {
-        for (var i = 0; i < n; i++) box(.3, 1.15, .3, fm, x0 + i * 2.1, .57, 0, fence);
-        var r1 = box(n * 2.1 - .4, .17, .13, fm, x0 + (n - 1) * 1.05, .88, 0, fence);
-        var r2 = box(n * 2.1 - .4, .17, .13, fm, x0 + (n - 1) * 1.05, .42, 0, fence);
-        r1.castShadow = r2.castShadow = false;
-      }
-      seg(-16.6, 4); seg(8.6, 4);
-    })();
-    riser(fence, 0, 1.7, 740);
-    /* mailbox */
-    var mbox = new THREE.Group();
-    box(.2, 1.05, .2, paperMat(0x5a4030), 0, .52, 0, mbox);
-    box(.95, .62, .58, paperMat(0x9e2436), 0, 1.36, 0, mbox);
-    var mbTop = mesh(new THREE.CylinderGeometry(.3, .3, .95, 12, 1, false, 0, Math.PI), paperMat(0x9e2436), 0, 1.67, 0, mbox);
-    mbTop.rotation.z = Math.PI / 2; mbTop.rotation.y = Math.PI / 2;
-    box(1.0, .14, .62, snowMat, 0, 1.99, 0, mbox).castShadow = false;
-    box(.07, .5, .07, goldMat, .42, 1.72, .2, mbox);
-    riser(mbox, 7.4, 1.1, 800);
-    /* gifts at the tree's feet */
-    var gifts = new THREE.Group();
-    (function () {
-      function gift(w, h, d2, color, x, z, ry) {
-        var gg = new THREE.Group();
-        box(w, h, d2, paperMat(color), 0, h / 2, 0, gg);
-        box(w + .05, h + .02, .2, goldMat, 0, h / 2, 0, gg).castShadow = false;
-        box(.2, h + .02, d2 + .05, goldMat, 0, h / 2, 0, gg).castShadow = false;
-        box(.34, .13, .34, goldMat, 0, h + .08, 0, gg).castShadow = false;
-        gg.position.set(x, 0, z); gg.rotation.y = ry;
-        gifts.add(gg);
-      }
-      gift(1.25, .85, 1.25, 0x9e2436, -2.1, .4, .3);
-      gift(.95, .65, .95, 0x33507c, 2.3, .7, -.4);
-      gift(.7, .5, .7, 0xe7d8b2, 1.2, 1.6, .9);
-    })();
-    riser(gifts, .5, .9, 860);
-
-    var snow = snowPoints(300, 36, 17, 13, .3);
-    snow.pts.position.z = -2;
-    scene.add(snow.pts);
-
-    /* camera rig on springs (QA hook below uses the same rig) */
-    var camZ = new Spring(42, 18, 8.6), camY = new Spring(7.8, 18, 8.6),
-        lookX = new Spring(0, 18, 8.6), lookY = new Spring(6.8, 18, 8.6);   /* near-level aim: the whole model sinks in the frame until the board's bottom edge leaves the window — no void above or below */
-    function fit() {
-      var w = popup.clientWidth || 320, h = popup.clientHeight || 238;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h; camera.updateProjectionMatrix();
-      var dist = 17.2 / (Math.tan(THREE.MathUtils.degToRad(17.5)) * camera.aspect) + 2.2;
-      camZ.x = camZ.target = dist; camZ.v = 0;
-    }
-    fit();
-    window.__cardCloseup = function (on) {
-      if (on) { camZ.target = 23.5; camY.target = 7.4; lookX.target = -3.6; lookY.target = 4.6; }
-      else fit();
-    };
-
-    /* ================= cover badge scene: the same paper model, miniature ================= */
-    var coverCanvas = document.getElementById('glCover');
-    var renderer2 = new THREE.WebGLRenderer({ canvas: coverCanvas, antialias: true });
-    renderer2.setPixelRatio(DPR);
-    renderer2.shadowMap.enabled = true;
-    renderer2.shadowMap.type = THREE.PCFShadowMap;
-    renderer2.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer2.toneMappingExposure = 1.06;
-    var scene2 = new THREE.Scene();
-    scene2.background = new THREE.Color(0x0a1830);
-    scene2.environment = envTex;
-    if ('environmentIntensity' in scene2) scene2.environmentIntensity = .5;
-    var camera2 = new THREE.PerspectiveCamera(35, .9, .1, 200);
-    camera2.position.set(0, 7.6, 42);
-    camera2.lookAt(0, 2.9, -2);
-    lightsFor(scene2, 512);
-    var sky2 = new THREE.Mesh(new THREE.PlaneGeometry(46, 30), new THREE.MeshBasicMaterial({ map: skyTexture() }));
-    sky2.position.set(0, 10, -14); scene2.add(sky2);
-    var moon2 = new THREE.Mesh(new THREE.CircleGeometry(1.7, 30), new THREE.MeshBasicMaterial({ color: 0xf5e3ac }));
-    moon2.position.set(8.6, 11.6, -13.4); scene2.add(moon2);
-    var mh2 = halo(0xf3df9f, 9.5, .5); mh2.position.set(8.6, 11.6, -13); scene2.add(mh2);
-    baseStage(scene2, 34, 20, 32, 16.5, 8.5);
-    function still(obj, x, z, parent) {
-      var g = new THREE.Group(); g.position.set(x, .3, z); g.add(obj); (parent || scene2).add(g); return g;
-    }
-    still(mountain([[-16, 0], [-16, 3.1], [-11.4, 5.2], [-7.2, 3.9], [-2.6, 6.1], [2.2, 4.2], [7.4, 5.7], [12, 3.8], [16, 4.9], [16, 0]], 0x2f4767, .5), -1, -9.2);
-    still(makeChurch(), -7.8, -5.0).children[0].scale.setScalar(.6);
-    still(makeHouse(4.4, 3.2, 0xe0cda6, 0x7a4636, { chimney: .74, wins: [[-.27, .55, 1], [.27, .55, 1]], glow: 1 }), 7.6, -4.6).children[0].scale.setScalar(.85);
-    still(makePine(.62), -11.2, -2.4);
-    still(makeTree(.62), .6, -.4);
-    var snow2 = snowPoints(120, 26, 14, 10, .26);
-    snow2.pts.position.z = -1.5;
-    scene2.add(snow2.pts);
-    function fitCover() {
-      var w = coverCanvas.clientWidth || 198, h = coverCanvas.clientHeight || 219;
-      renderer2.setSize(w, h, false);
-      camera2.aspect = w / h; camera2.updateProjectionMatrix();
-    }
-    fitCover();
-    addEventListener('resize', function () { fit(); fitCover(); });
-
-    /* ================= render loop ================= */
-    var last = performance.now();
-    (function glLoop(now) {
-      requestAnimationFrame(glLoop);
-      now = now || performance.now();
-      var dt = Math.min(.05, (now - last) / 1000); last = now;
-      var t = now / 1000;
-      if (riseT0 > 0) {
-        for (var i = 0; i < risers.length; i++) {
-          var R = risers[i];
-          if (now - riseT0 >= R.delay) R.sp.target = 0;
-          R.sp.step(dt);
-          var p = (R.sp.x + .42) / .42;              /* 0 = folded away, 1 = standing */
-          R.grp.rotation.x = R.sp.x;
-          R.grp.position.y = .3 - (1 - p) * .5;
-          R.grp.position.z = R.z + (1 - p) * 1.2;
-        }
-      }
-      for (var j = 0; j < breathers.length; j++) {
-        var B = breathers[j];
-        B.m.opacity = B.base * (0.62 + 0.38 * Math.sin(t * B.sp + B.ph));
-      }
-      [snow, snow2].forEach(function (S) {
-        var arr = S.geo.attributes.position.array;
-        for (var k2 = 0; k2 < S.n; k2++) {
-          var ny = arr[k2 * 3 + 1] - S.spd[k2] * dt * 1.5;
-          if (ny < 0) ny = S.h;
-          arr[k2 * 3 + 1] = ny;
-          arr[k2 * 3] += Math.sin(t * 1.1 + S.phs[k2]) * .0038;
-        }
-        S.geo.attributes.position.needsUpdate = true;
-      });
-      camZ.step(dt); camY.step(dt); lookX.step(dt); lookY.step(dt);
-      camera.position.set(camX0() + pxS.x * 1.6, camY.x - pyS.x * .95, camZ.x);
-      camera.lookAt(lookX.x + pxS.x * .7, lookY.x, -2);
-      renderer.render(scene, camera);
-      if (state === 1 || flipSpring.x > -150) {   /* badge lives until the cover has swung away */
-        camera2.position.x = pxS.x * 1.1;
-        camera2.position.y = 7.6 - pyS.x * .6;
-        camera2.lookAt(pxS.x * .5, 2.9, -2);
-        renderer2.render(scene2, camera2);
-      }
-    })(performance.now());
-    function camX0() { return lookX.x * .55; }
+  if (shot === 'opened'){
+    var t = setInterval(function(){
+      if (window.__ready){ clearInterval(t); setTimeout(unseal, 250); }
+    }, 120);
+    setTimeout(unseal, 8000);
   }
 })();
 </script>
