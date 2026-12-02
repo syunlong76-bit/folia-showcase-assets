@@ -219,9 +219,37 @@
       }
       function flyTo(to, dur, endMode) {
         var dTh = Math.atan2(Math.sin(to.theta - view.theta), Math.cos(to.theta - view.theta));
+        var destTh = view.theta + dTh;
+        // (tourfix2) never restart an easing that is already flying
+        // to this destination. The lyric tour pre-flies the next
+        // line's anchor during the return phase; assignLine then
+        // fired a second flight to the SAME anchor at the line
+        // start, and smootherstep restarted from zero velocity —
+        // the camera braked at every line boundary (measured on
+        // the 1222 build: speed just after a line start fell to
+        // 8–47% of the speed just before, at 60/30/20 fps and
+        // under jitter alike; 9 of 14 flights in a verse were
+        // replaced mid-flight). Same for a settled camera asked
+        // to fly to where it already sits (chorus lines at the
+        // star anchor): settle into the end mode at once instead
+        // of locking the rig in a zero-distance transition.
+        var ddTh = camTrans
+          ? Math.atan2(Math.sin(camTrans.to.theta - destTh), Math.cos(camTrans.to.theta - destTh))
+          : dTh;
+        var refPhi = camTrans ? camTrans.to.phi : view.phi;
+        var refRadius = camTrans ? camTrans.to.radius : view.radius;
+        var refTarget = camTrans ? camTrans.to.target : view.target;
+        var sameDest = Math.abs(ddTh) < 0.02 && Math.abs(refPhi - to.phi) < 0.02
+          && Math.abs(refRadius - to.radius) < 0.15 && refTarget.distanceTo(to.target) < 0.2;
+        if (camTrans && sameDest) return;   // the running flight lands it — do not restart its easing
+        if (!camTrans && sameDest) {
+          camMode = endMode || camMode;
+          if (camMode === 'user') { rig.tTheta = view.theta; rig.tPhi = view.phi; rig.tRadius = view.radius; }
+          return;
+        }
         camTrans = {
           t: 0, dur: Math.max(0.6, dur), from: snapView(view),
-          to: { theta: view.theta + dTh, phi: to.phi, radius: to.radius, target: to.target.clone() },
+          to: { theta: destTh, phi: to.phi, radius: to.radius, target: to.target.clone() },
           endMode: endMode || camMode,
           startNow: perfNow   // (tourfix) flights progress on the page clock, not on clamped per-frame dt (see applyCamera)
         };
@@ -8997,7 +9025,16 @@
                 if (songFinaleLine) {
                   var dvF = defaultView();
                   flyTo({ theta: view.theta, phi: dvF.phi, radius: dvF.radius, target: camTarget }, 3.2, 'user');
-                } else if (idx + 1 < tlLines.length) {
+                } else if (idx + 1 < tlLines.length && tlLines[idx + 1].start - L.end < 0.05) {
+                  // (tourfix2) pre-fly only a DIRECT successor. Across
+                  // a breath gap the pending anchor is discarded the
+                  // moment the gap opens (see the idx === -1 branch),
+                  // so a gap-crossing pre-flight aims at a stop the
+                  // line will never use — measured on the 1222 build:
+                  // pre-flight toward the hotel stop, the line then
+                  // assigned to the street stop, the flight replaced
+                  // mid-swing. With a gap, skip the pre-flight and
+                  // let assignLine fly the line's own anchor fresh.
                   pendingAnchor = songResolve(tlLines[idx + 1]);
                   songPendingFor = idx + 1;
                   var pf2 = pendingAnchor.pos.clone();
