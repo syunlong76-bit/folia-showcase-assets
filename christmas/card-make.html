@@ -8,86 +8,186 @@
 <style>
   :root{
     --night:#0b1626; --night2:#12233d; --gold:#d9a441; --gold-soft:#e8c37a;
-    --cream:#f7f1e3; --ink:#3a2f22; --red:#9e2436;
+    --cream:#f7f1e3; --paper:#f8f2e2; --paper2:#f0e5cb; --ink:#3a2f22; --red:#9e2436;
   }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{min-height:100%}
   body{
-    background:radial-gradient(120% 90% at 50% 0%, var(--night2) 0%, var(--night) 55%, #060d18 100%);
+    background:
+      radial-gradient(90% 46% at 50% -6%, rgba(217,164,65,.14) 0%, rgba(217,164,65,0) 60%),
+      radial-gradient(120% 90% at 50% 0%, var(--night2) 0%, var(--night) 55%, #060d18 100%);
     color:var(--cream); font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
     display:flex; flex-direction:column; align-items:center;
-    padding:18px 14px 40px; overflow-x:hidden;
+    padding:20px 14px 44px; overflow-x:hidden; position:relative;
   }
   body.locked{overflow:hidden}
   @font-face{ font-family:'MaShanZheng'; src:url('cover-assets/mashanzheng.ttf') format('truetype'); font-display:swap; }
 
-  h1{font-family:"Songti SC","STSong",Georgia,serif; font-size:20px; letter-spacing:.3em; text-indent:.3em; color:#fdf3d0; margin:2px 0 12px}
+  /* ---- faint falling snow over the desk ---- */
+  #snow{ position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:3; }
+  #snow i{ position:absolute; top:0; border-radius:50%; background:#fff; opacity:0;
+    animation-name:snowFall; animation-timing-function:linear; animation-iteration-count:infinite; }
+  @keyframes snowFall{
+    0%{ transform:translate3d(0,-4vh,0); opacity:0 }
+    9%{ opacity:.5 } 82%{ opacity:.34 }
+    100%{ transform:translate3d(3.2vw,106vh,0); opacity:0 }
+  }
 
-  /* ---- card stage (same skeleton as card-test) ---- */
-  #stage{ position:relative; width:min(76vw, 31vh); aspect-ratio:7.5/12.9; flex:none; }
+  h1{ font-family:"Songti SC","STSong",Georgia,serif; font-size:19px; font-weight:600;
+    letter-spacing:.42em; text-indent:.42em; color:#fdf3d0; margin:0 0 6px; z-index:1;
+    text-shadow:0 2px 14px rgba(0,0,0,.55); }
+  h1::before, h1::after{ content:"✦"; font-size:10px; color:var(--gold); vertical-align:3px; letter-spacing:0; }
+  h1::before{ margin-right:.9em; } h1::after{ margin-left:.5em; }
+
+  /* ---- stage: the card standing on the desk, lamp glow behind ---- */
+  #stageWrap{ position:relative; display:flex; flex-direction:column; align-items:center; margin-top:4px; z-index:1; }
+  #lampGlow{ position:absolute; top:-46px; left:50%; transform:translateX(-50%);
+    width:360px; height:360px; border-radius:50%; pointer-events:none;
+    background:radial-gradient(circle, rgba(236,201,121,.30) 0%, rgba(217,164,65,.10) 46%, rgba(217,164,65,0) 70%);
+    filter:blur(8px); animation:lampBreathe 7s ease-in-out infinite alternate; }
+  @keyframes lampBreathe{ from{ opacity:.72 } to{ opacity:1 } }
+  #stageWrap::after{ content:""; position:absolute; bottom:26px; left:50%; transform:translateX(-50%);
+    width:135%; height:54px; pointer-events:none;
+    background:radial-gradient(50% 50% at 50% 50%, rgba(217,164,65,.13) 0%, rgba(217,164,65,0) 70%); }
+  #stage{ position:relative; width:min(80vw, 34vh); aspect-ratio:7.5/12.9; flex:none; z-index:1; }
   #cardShadow{ position:absolute; left:6%; right:6%; bottom:-4.5%; height:9%;
-    background:radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 70%); filter:blur(6px); }
+    background:radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 70%); filter:blur(6px); }
   #gl{ position:absolute; inset:0; cursor:grab; }
   #gl:active{ cursor:grabbing; }
   #gl canvas{ display:block; }
   #grain{ position:absolute; inset:0; pointer-events:none; opacity:.5; mix-blend-mode:multiply;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.5 0 0 0 0 0.42 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
-  #to{ margin-top:2.4vh; color:#e8dfc9; font-size:14px; letter-spacing:.55em; text-indent:.55em;
-    opacity:.92; text-shadow:0 1px 8px rgba(0,0,0,.5); white-space:nowrap; min-height:18px;
+  #to{ margin-top:2.2vh; color:#e8dfc9; font-size:14px; letter-spacing:.55em; text-indent:.55em;
+    opacity:.92; text-shadow:0 1px 8px rgba(0,0,0,.5); white-space:nowrap; min-height:18px; z-index:1;
     font-family:"Songti SC","STSong",Georgia,serif; }
 
-  /* ---- tabs ---- */
-  #tabs{ display:flex; gap:8px; margin-top:20px; width:min(94vw,430px);
-    background:rgba(247,241,227,.06); border:1px solid rgba(217,164,65,.28); border-radius:999px; padding:5px; }
-  #tabs button{ flex:1; border:none; background:transparent; color:rgba(247,241,227,.65);
-    font-size:15px; letter-spacing:.3em; text-indent:.3em; padding:11px 0; border-radius:999px; cursor:pointer;
+  /* ---- desk column: steps + panels ---- */
+  #deskCol{ width:min(94vw,430px); display:flex; flex-direction:column; margin-top:20px; z-index:1; }
+
+  /* steps on a gold thread */
+  #tabs{ position:relative; display:flex; width:100%; padding:2px 6px 0; }
+  #tabs::before{ content:""; position:absolute; left:16.67%; right:16.67%; top:15px; height:1.5px;
+    background:rgba(217,164,65,.26); }
+  #threadFill{ position:absolute; left:16.67%; top:15px; height:1.5px; width:0;
+    background:linear-gradient(90deg, var(--gold-soft), var(--gold));
+    box-shadow:0 0 7px rgba(217,164,65,.75);
+    transition:width .55s cubic-bezier(.22,1.2,.36,1); }
+  #tabs button{ flex:1; border:none; background:transparent; cursor:pointer; padding:0;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    color:rgba(247,241,227,.48); font-family:"Songti SC","STSong",Georgia,serif; }
+  #tabs .dot{ width:29px; height:29px; border-radius:50%; position:relative; z-index:1;
+    border:1.5px solid rgba(217,164,65,.45); background:#0d1930;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12.5px; color:rgba(232,195,122,.8);
+    transition:transform .45s cubic-bezier(.22,1.45,.36,1), background .3s, box-shadow .3s, border-color .3s; }
+  #tabs .step-name{ font-size:13.5px; letter-spacing:.34em; text-indent:.34em; transition:color .3s; }
+  #tabs button.done .dot{ background:rgba(217,164,65,.88); border-color:var(--gold); color:#241a06; }
+  #tabs button.on{ color:#fdf3d0; }
+  #tabs button.on .dot{ background:linear-gradient(180deg,#eec979,#c99634); border-color:#f0d089; color:#2a1e08;
+    transform:scale(1.2); box-shadow:0 0 0 5px rgba(217,164,65,.14), 0 0 20px rgba(217,164,65,.6); }
+  #tabs button:active .dot{ transform:scale(.9); }
+  #tabs button.on:active .dot{ transform:scale(1.05); }
+
+  .panel{ width:100%; margin-top:18px; display:none; flex-direction:column; gap:14px; }
+  .panel.on{ display:flex; animation:panelIn .5s cubic-bezier(.22,1.25,.36,1) both; }
+  @keyframes panelIn{ from{ opacity:0; transform:translateY(16px) } to{ opacity:1; transform:translateY(0) } }
+
+  /* cover step: a rail of little paper cards */
+  .slots{ display:flex; gap:14px; overflow-x:auto; overflow-y:hidden; padding:18px 8px 12px;
+    scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .slots::-webkit-scrollbar{ display:none; }
+  .slot{ flex:0 0 98px; aspect-ratio:7.5/10.5; border-radius:4px; position:relative; cursor:pointer;
+    scroll-snap-align:center; background:#fdfaf1;
+    border:1px solid rgba(30,22,10,.35);
+    box-shadow:0 10px 22px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.6);
+    transform:rotate(var(--tilt,0deg));
+    transition:transform .55s cubic-bezier(.22,1.45,.36,1), box-shadow .4s ease; }
+  .slot:nth-child(1){ --tilt:-2.2deg } .slot:nth-child(2){ --tilt:1.6deg }
+  .slot:nth-child(3){ --tilt:-1.2deg } .slot:nth-child(4){ --tilt:2deg } .slot:nth-child(5){ --tilt:-1.8deg }
+  .slot img,.slot canvas{ position:absolute; inset:3px; width:calc(100% - 6px); height:calc(100% - 6px);
+    object-fit:cover; display:block; border-radius:2px; }
+  .slot .tag{ position:absolute; left:3px; right:3px; bottom:3px; padding:4px 0; text-align:center;
+    font-size:10.5px; letter-spacing:.14em; background:rgba(247,241,227,.93); color:#4a3a22;
+    border-top:1px solid rgba(120,90,40,.18); }
+  .slot.sel{ transform:rotate(0deg) translateY(-9px) scale(1.05); z-index:2;
+    box-shadow:0 20px 32px rgba(0,0,0,.5), 0 0 0 2px var(--gold), 0 0 22px rgba(217,164,65,.35),
+      inset 0 0 0 1px rgba(255,255,255,.6); }
+  .slot:active{ transform:rotate(0deg) translateY(-4px) scale(1.02); }
+
+  /* text step: letter paper */
+  .paper{ position:relative; border-radius:6px; color:var(--ink);
+    padding:20px 18px 16px 56px;
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(90deg, rgba(0,0,0,0) 0 41px, rgba(158,36,54,.38) 41px, rgba(158,36,54,.38) 42.5px, rgba(0,0,0,0) 42.5px),
+      linear-gradient(180deg, var(--paper) 0%, var(--paper2) 100%);
+    box-shadow:0 20px 42px rgba(0,0,0,.48), inset 0 0 0 1px rgba(120,90,40,.16), inset 0 1px 0 rgba(255,255,255,.7); }
+  .paper::before{ content:""; position:absolute; inset:0; border-radius:6px; pointer-events:none; opacity:.35;
+    mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.5 0 0 0 0 0.42 0 0 0 0.10 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .paper .field{ margin-bottom:14px; position:relative; }
+  .paper label{ font-size:11px; letter-spacing:.32em; color:#96762f; display:block; margin-bottom:1px;
     font-family:"Songti SC","STSong",Georgia,serif; }
-  #tabs button.on{ background:linear-gradient(180deg,#e5b95c,#c99634); color:#2a1e08; }
-  .panel{ width:min(94vw,430px); margin-top:16px; display:none; flex-direction:column; gap:14px; }
-  .panel.on{ display:flex; }
-
-  /* cover slots */
-  .slots{ display:flex; gap:12px; }
-  .slot{ flex:1; aspect-ratio:7.5/10.5; border-radius:10px; border:1.5px solid rgba(247,241,227,.18);
-    background:rgba(247,241,227,.05); position:relative; overflow:hidden; cursor:pointer; }
-  .slot img,.slot canvas{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
-  .slot .tag{ position:absolute; left:0; right:0; bottom:0; padding:5px 0; text-align:center; font-size:11px;
-    letter-spacing:.2em; background:rgba(6,13,24,.55); color:var(--cream); }
-  .slot.sel{ border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), 0 8px 20px rgba(0,0,0,.4); }
-  .slot.soon{ cursor:default; display:flex; align-items:center; justify-content:center;
-    color:rgba(247,241,227,.35); font-size:12px; letter-spacing:.25em; background:rgba(247,241,227,.03); }
-
-  /* text fields */
-  label{ font-size:12.5px; letter-spacing:.24em; color:var(--gold-soft); display:block; margin-bottom:7px; }
-  input,textarea{ width:100%; background:rgba(247,241,227,.07); border:1px solid rgba(217,164,65,.35); border-radius:10px;
-    color:var(--cream); font-size:16px; padding:12px 14px; outline:none; font-family:inherit; }
-  input:focus,textarea:focus{ border-color:var(--gold); }
-  textarea{ min-height:104px; resize:vertical; line-height:1.7; }
-  input.err{ border-color:#e5534b; animation:shake .4s ease; }
+  .paper input,.paper textarea{ width:100%; background:transparent; border:none; border-radius:0;
+    border-bottom:1px solid rgba(96,116,150,.35); color:var(--ink);
+    font-size:16px; padding:3px 2px 5px; outline:none; font-family:inherit;
+    transition:border-color .25s; }
+  .paper input{ font-family:"Songti SC","STSong",Georgia,serif; font-size:17px; line-height:32px; height:38px; }
+  .paper input::placeholder,.paper textarea::placeholder{ color:rgba(58,47,34,.34); }
+  .paper input:focus,.paper textarea:focus{ border-bottom-color:rgba(185,138,44,.85); }
+  #fMsg{ font-family:'MaShanZheng',"Songti SC",serif; font-size:21px; line-height:32px; min-height:132px;
+    resize:vertical; border-bottom:none; padding-top:0;
+    background-image:repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 31px, rgba(96,116,150,.30) 31px, rgba(96,116,150,.30) 32px); }
+  .paper input.err{ border-bottom-color:#d23c31; animation:shake .4s ease; }
   @keyframes shake{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
-  .chips{ display:flex; gap:8px; }
-  .chip{ font-size:13.5px; padding:9px 18px; border-radius:999px; border:1px solid rgba(247,241,227,.25);
-    color:rgba(247,241,227,.8); cursor:pointer; background:transparent; font-family:inherit; }
-  .chip.on{ border-color:var(--gold); color:#fdf3d0; background:rgba(217,164,65,.18); }
 
-  /* done panel */
-  .bigbtn{ border:none; border-radius:999px; padding:16px; cursor:pointer; width:100%;
-    background:linear-gradient(180deg,#e5b95c,#c99634); color:#2a1e08; font-size:17px;
-    letter-spacing:.3em; text-indent:.3em; font-family:"Songti SC","STSong",Georgia,serif;
-    box-shadow:0 8px 22px rgba(217,164,65,.3); }
-  .bigbtn:active{ transform:scale(.98); }
+  /* date postmarks */
+  .paper .stamp-row{ margin-top:2px; position:relative; }
+  .chips{ display:flex; gap:18px; padding:6px 0 4px; }
+  .chip{ width:78px; height:78px; border-radius:50%; cursor:pointer; background:transparent;
+    border:2px solid rgba(96,74,40,.45); color:rgba(84,64,34,.75);
+    box-shadow:inset 0 0 0 3px var(--paper), inset 0 0 0 5px rgba(96,74,40,.30);
+    font-family:"Songti SC","STSong",Georgia,serif; font-size:13.5px; letter-spacing:.12em; text-indent:.12em;
+    transform:rotate(-5deg);
+    transition:transform .5s cubic-bezier(.22,1.5,.36,1), color .3s, border-color .3s, box-shadow .3s; }
+  .chip#dateXmas{ transform:rotate(4deg); }
+  .chip.on{ color:var(--red); border-color:rgba(158,36,54,.8); font-weight:700;
+    box-shadow:inset 0 0 0 3px var(--paper), inset 0 0 0 5px rgba(158,36,54,.55);
+    transform:rotate(-3deg) scale(1.09); }
+  .chip#dateXmas.on{ transform:rotate(2deg) scale(1.09); }
+  .chip:active{ transform:scale(.94); }
+
+  /* done step: the wax-seal button */
+  #panel-done{ align-items:center; padding-top:8px; }
+  #sealBtn{ width:136px; height:136px; border-radius:50%; border:none; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    background:radial-gradient(circle at 36% 30%, #c2495f 0%, var(--red) 55%, #6f1626 100%);
+    color:#f7e8d5; font-family:"Songti SC","STSong",Georgia,serif;
+    box-shadow:0 16px 36px rgba(158,36,54,.42), inset 0 3px 9px rgba(255,255,255,.35),
+      inset 0 -7px 13px rgba(0,0,0,.38), 0 0 0 7px rgba(158,36,54,.10);
+    animation:sealGlow 3.4s ease-in-out infinite;
+    transition:transform .45s cubic-bezier(.22,1.5,.36,1); }
+  #sealBtn .seal-star{ font-size:21px; color:var(--gold-soft); line-height:1;
+    text-shadow:0 1px 3px rgba(0,0,0,.4); }
+  #sealBtn .seal-word{ font-size:16.5px; letter-spacing:.22em; text-indent:.22em; }
+  @keyframes sealGlow{
+    0%,100%{ box-shadow:0 16px 36px rgba(158,36,54,.42), inset 0 3px 9px rgba(255,255,255,.35), inset 0 -7px 13px rgba(0,0,0,.38), 0 0 0 7px rgba(158,36,54,.10) }
+    50%{ box-shadow:0 16px 36px rgba(158,36,54,.42), inset 0 3px 9px rgba(255,255,255,.35), inset 0 -7px 13px rgba(0,0,0,.38), 0 0 0 12px rgba(158,36,54,.05), 0 0 30px rgba(158,36,54,.30) } }
+  #sealBtn:active{ transform:scale(.94); }
   .note{ font-size:11.5px; line-height:1.7; color:rgba(247,241,227,.45); text-align:center; }
 
-  /* music button */
+  /* music button: a small brass disc */
   #musicBtn{ position:fixed; top:14px; right:14px; width:46px; height:46px; border-radius:50%;
     border:1px solid rgba(217,164,65,.5); background:rgba(6,13,24,.55); cursor:pointer; z-index:40;
-    display:flex; align-items:center; justify-content:center; }
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .35s cubic-bezier(.22,1.4,.36,1); }
+  #musicBtn:active{ transform:scale(.9); }
   #musicBtn .disc{ width:24px; height:24px; border-radius:50%;
     background:radial-gradient(circle, #d9a441 0 22%, #1c2739 23% 60%, #0d1522 61% 100%); opacity:.45; }
   #musicBtn.on .disc{ opacity:1; animation:spin 3.2s linear infinite; }
   @keyframes spin{ to{ transform:rotate(360deg) } }
 
-  /* ---- ritual overlay ---- */
+  /* ---- ritual overlay (unchanged ceremony) ---- */
   #ritual{ position:fixed; inset:0; z-index:50; display:none; flex-direction:column; align-items:center;
     justify-content:center; padding:20px 16px 30px;
     background:radial-gradient(120% 90% at 50% 0%, var(--night2) 0%, var(--night) 55%, #060d18 100%); }
@@ -143,8 +243,24 @@
   .ghostbtn{ border:none; background:transparent; color:rgba(247,241,227,.5); font-size:13px;
     letter-spacing:.3em; padding:8px; cursor:pointer; font-family:inherit; }
 
+  /* landscape: card on the left, desk tools on the right */
+  @media (orientation:landscape) and (max-height:600px){
+    body{ flex-direction:row; flex-wrap:wrap; justify-content:center; align-content:center;
+      column-gap:36px; padding:12px 22px; }
+    h1{ position:absolute; top:8px; left:22px; margin:0; font-size:14px; z-index:2; }
+    #stageWrap{ margin-top:24px; }
+    #stage{ width:min(30vw, 43vh); }
+    #to{ margin-top:10px; }
+    #deskCol{ width:min(47vw,440px); margin-top:0; max-height:96vh; overflow-y:auto; padding:2px 2px 10px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    #snow{ display:none; }
+    *{ animation-duration:.01s !important; animation-iteration-count:1 !important; transition-duration:.01s !important; }
+  }
+
   /* screenshot staging */
-  html.shot-preview #tabs, html.shot-preview .panel, html.shot-preview h1{ display:none; }
+  html.shot-preview #tabs, html.shot-preview .panel, html.shot-preview h1, html.shot-preview #snow{ display:none; }
   html.shot-preview #stage{ width:min(94vw, 62vh); }
 </style>
 <script>
@@ -153,51 +269,60 @@
 </script>
 </head>
 <body>
+  <div id="snow"></div>
   <h1>做一张圣诞卡</h1>
 
-  <div id="stage">
-    <div id="cardShadow"></div>
-    <div id="gl"></div>
-    <div id="grain"></div>
+  <div id="stageWrap">
+    <div id="lampGlow"></div>
+    <div id="stage">
+      <div id="cardShadow"></div>
+      <div id="gl"></div>
+      <div id="grain"></div>
+    </div>
+    <div id="to"></div>
   </div>
-  <div id="to"></div>
 
-  <nav id="tabs">
-    <button data-tab="cover" class="on">封面</button>
-    <button data-tab="text">文字</button>
-    <button data-tab="done">完成</button>
-  </nav>
+  <div id="deskCol">
+    <nav id="tabs">
+      <span id="threadFill"></span>
+      <button data-tab="cover" class="on"><span class="dot">1</span><span class="step-name">选封面</span></button>
+      <button data-tab="text"><span class="dot">2</span><span class="step-name">写心意</span></button>
+      <button data-tab="done"><span class="dot">3</span><span class="step-name">封缄</span></button>
+    </nav>
 
-  <section class="panel on" id="panel-cover">
-    <div class="slots" id="coverSlots"></div>
-  </section>
+    <section class="panel on" id="panel-cover">
+      <div class="slots" id="coverSlots"></div>
+    </section>
 
-  <section class="panel" id="panel-text">
-    <div>
-      <label>收件人</label>
-      <input id="fTo" maxlength="12" placeholder="比如：小雪" autocomplete="off">
-    </div>
-    <div>
-      <label>想说的话</label>
-      <textarea id="fMsg" maxlength="160" placeholder="写下你的祝福"></textarea>
-    </div>
-    <div>
-      <label>落款</label>
-      <input id="fFrom" maxlength="12" placeholder="你的名字" autocomplete="off">
-    </div>
-    <div>
-      <label>日期</label>
-      <div class="chips">
-        <button class="chip" id="dateToday">今天</button>
-        <button class="chip on" id="dateXmas">圣诞节</button>
+    <section class="panel" id="panel-text">
+      <div class="paper">
+        <div class="field">
+          <label>收件人</label>
+          <input id="fTo" maxlength="12" placeholder="比如：小雪" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>想说的话</label>
+          <textarea id="fMsg" maxlength="160" placeholder="写下你的祝福"></textarea>
+        </div>
+        <div class="field">
+          <label>落款</label>
+          <input id="fFrom" maxlength="12" placeholder="你的名字" autocomplete="off">
+        </div>
+        <div class="stamp-row">
+          <label>日期</label>
+          <div class="chips">
+            <button class="chip" id="dateToday">今天</button>
+            <button class="chip on" id="dateXmas">圣诞节</button>
+          </div>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="panel" id="panel-done">
-    <button class="bigbtn" id="sealBtn">装进信封</button>
-    <div class="note">封上火漆，生成只属于你们俩的链接。</div>
-  </section>
+    <section class="panel" id="panel-done">
+      <button id="sealBtn"><span class="seal-star">★</span><span class="seal-word">装进信封</span></button>
+      <div class="note">封上火漆，生成只属于你们俩的链接。</div>
+    </section>
+  </div>
 
   <button id="musicBtn" aria-label="音乐开关"><span class="disc"></span></button>
   <audio id="bgm" src="assets/last-christmas.mp3" loop preload="auto"></audio>
@@ -522,6 +647,36 @@
     }
   }, 120);
   setTimeout(function(){ window.__shotReady = true; }, 9000);
+})();
+</script>
+<script>
+/* presentation only: faint snow + gold-thread progress (no data flow touched) */
+(function(){
+  "use strict";
+  var snow = document.getElementById('snow');
+  if (snow){
+    for (var i = 0; i < 26; i++){
+      var f = document.createElement('i');
+      var s = (1.6 + Math.random() * 2.6).toFixed(1);
+      f.style.left = (Math.random() * 100).toFixed(2) + '%';
+      f.style.width = s + 'px'; f.style.height = s + 'px';
+      f.style.animationDuration = (10 + Math.random() * 9).toFixed(1) + 's';
+      f.style.animationDelay = (-Math.random() * 18).toFixed(1) + 's';
+      snow.appendChild(f);
+    }
+  }
+  var btns = Array.prototype.slice.call(document.querySelectorAll('#tabs button'));
+  var fill = document.getElementById('threadFill');
+  function updateSteps(){
+    var idx = 0;
+    btns.forEach(function(b, i){ if (b.classList.contains('on')) idx = i; });
+    btns.forEach(function(b, i){ b.classList.toggle('done', i < idx); });
+    if (fill) fill.style.width = (idx * 33.333) + '%';
+  }
+  btns.forEach(function(b){
+    new MutationObserver(updateSteps).observe(b, { attributes:true, attributeFilter:['class'] });
+  });
+  updateSteps();
 })();
 </script>
 </body>

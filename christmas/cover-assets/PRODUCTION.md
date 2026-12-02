@@ -92,3 +92,29 @@ l3 局部坐标写回 glows.js，c1（39）/c2（59）条目原值保留。
 - c3：木屋门与左窗被树遮去一部分（树在左前），构图上成立。
 - c5：满月为双层纸圆叠合的质感，近看略像两张金纸；远看为满月。
 - c4：树上红盘实际多于检出的 7 枚（部分被归入灯泡点），不影响灯序可用点数。
+
+## Per-cover interiors (2026-12-02, card fix round)
+
+The left-page diorama is per-cover since this round (previously every
+cover opened onto the c2 fireplace interior). c2 keeps the original
+interior at the assets root (i1..i3); the others live in ic1/, ic3/,
+ic4/, ic5/ with the same three-layer layout (i1 wall+window, i2 fire
+furniture, i3 foreground), baked by bake_interiors.py with the exact
+cover-1 pipeline. Sources: icN/src-i1..i3.png (AI paper-cut layers,
+1120x2240, pure white background).
+
+Engines (card-engine.js + the inline copies in card-weather /
+card-lamp / card-sign) hold an INTERIORS table keyed by cv: asset dir,
+flame / candle / extra-candle anchors, window-glass rect (indoor
+snow), frost rect + moon cut-out, garland breath points. Anchors are
+MEASURED from the source art (warm-blob centroids via
+/tmp/measure_anchors.py at build time), never guessed from prompts;
+buildInterior() rebuilds the diorama on every setCover, and the flame
+egg, the weather reply's fire control and the fire light all follow
+the table entry (INT).
+
+Cover spill fix (same round): cover layer colour + shadow textures
+are multiplied by the arch outline at load (texArch, canvas
+destination-in, inset 0.045 in layer-local coords) and the depth mask
+is DoubleSide, so layer art cannot parallax outside the arch window
+at any tilt / mid-open angle.
