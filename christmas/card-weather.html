@@ -2314,7 +2314,10 @@
     // them (and the fire light, which hangs off the left page)
     // until the hinge has actually cracked open.
     var pv = ang.v < -0.03;
-    if (leftPage.visible !== pv){ leftPage.visible = pv; rightPage.visible = pv; }
+    if (leftPage.visible !== pv){ leftPage.visible = pv; rightPage.visible = pv;
+      spine.visible = pv; }  // spine strip belongs to the open spread too:
+    // left visible while shut, at full tilt it leaks through the arch
+    // window past the layer stack's edge as a blank beige bar
     hinge.rotation.y = ang.v;
     camera.position.set(0, 0, cam.v);
     shiftGroup.position.x = shX.v;
