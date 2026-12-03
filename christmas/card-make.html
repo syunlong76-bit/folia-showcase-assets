@@ -100,13 +100,9 @@
   @keyframes panelIn{ from{ opacity:0; transform:translateY(16px) } to{ opacity:1; transform:translateY(0) } }
 
   /* cover step: a rail of little paper cards */
-  .slots{ display:flex; gap:14px; overflow-x:auto; overflow-y:hidden; padding:18px 8px 12px;
-    scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; scrollbar-width:none;
-    -webkit-mask-image:linear-gradient(90deg,#000 0 90%,rgba(0,0,0,.25) 97%,transparent 100%);
-    mask-image:linear-gradient(90deg,#000 0 90%,rgba(0,0,0,.25) 97%,transparent 100%); }
-  .slots::-webkit-scrollbar{ display:none; }
-  .slot{ flex:0 0 98px; aspect-ratio:7.5/10.5; border-radius:4px; position:relative; cursor:pointer;
-    scroll-snap-align:center; background:#fdfaf1;
+  .slots{ display:flex; gap:8px; overflow:visible; padding:18px 2px 12px; }
+  .slot{ flex:1 1 0; min-width:0; aspect-ratio:7.5/10.5; border-radius:4px; position:relative; cursor:pointer;
+    background:#fdfaf1;
     border:1px solid rgba(30,22,10,.35);
     box-shadow:0 10px 22px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.6);
     transform:rotate(var(--tilt,0deg));
@@ -115,8 +111,8 @@
   .slot:nth-child(3){ --tilt:-1.2deg } .slot:nth-child(4){ --tilt:2deg } .slot:nth-child(5){ --tilt:-1.8deg }
   .slot img,.slot canvas{ position:absolute; inset:3px; width:calc(100% - 6px); height:calc(100% - 6px);
     object-fit:cover; display:block; border-radius:2px; }
-  .slot .tag{ position:absolute; left:3px; right:3px; bottom:3px; padding:4px 0; text-align:center;
-    font-size:10.5px; letter-spacing:.14em; background:rgba(247,241,227,.93); color:#4a3a22;
+  .slot .tag{ position:absolute; left:3px; right:3px; bottom:3px; padding:3px 0; text-align:center;
+    font-size:9px; letter-spacing:.05em; white-space:nowrap; background:rgba(247,241,227,.93); color:#4a3a22;
     border-top:1px solid rgba(120,90,40,.18); }
   .slot.sel{ transform:rotate(0deg) translateY(-9px) scale(1.05); z-index:2;
     box-shadow:0 20px 32px rgba(0,0,0,.5), 0 0 0 2px var(--gold), 0 0 22px rgba(217,164,65,.35),

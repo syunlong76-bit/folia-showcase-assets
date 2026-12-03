@@ -58,7 +58,7 @@
       for (var i = 0; i < cbs.length; i++) cbs[i]();
     }
     img.onload = function(){
-      var cap = kind === 'shadow' ? 288 : kind === 'flat' ? 704 : TEXW;
+      var cap = kind === 'shadow' ? 288 : kind === 'flat' ? 704 : Math.max(TEXW, 1344);
       if (img.width > cap){
         var sc = cap / img.width;
         var cv = document.createElement('canvas');
@@ -140,22 +140,22 @@
     'cover-assets/c3/l3-shadow.png': [0.0759,0.083,0.8964,0.9353],
     'cover-assets/c3/l4-rgba.png': [0.0,0.5929,1.0,1.0],
     'cover-assets/c3/l4-shadow.png': [0.0,0.5969,1.0,1.0],
-    'cover-assets/c4/l1-rgba.png': [0.0,0.0,1.0,0.5688],
-    'cover-assets/c4/l1-shadow.png': [0.0,0.017,0.9938,0.5808],
+    'cover-assets/c4/l1-rgba.png': [0.0,0.0,0.8333,0.5688],
+    'cover-assets/c4/l1-shadow.png': [0.0,0.017,0.8282,0.5808],
     'cover-assets/c4/l2-rgba.png': [0.2652,0.3344,0.742,0.6732],
     'cover-assets/c4/l2-shadow.png': [0.2429,0.3397,0.7348,0.6893],
     'cover-assets/c4/l3-rgba.png': [0.0,0.2629,1.0,0.7853],
     'cover-assets/c4/l3-shadow.png': [0.0,0.2661,1.0,0.7826],
     'cover-assets/c4/l4-rgba.png': [0.0,0.4911,1.0,1.0],
     'cover-assets/c4/l4-shadow.png': [0.0,0.4946,1.0,1.0],
-    'cover-assets/c5/l1-rgba.png': [0.0,0.1893,1.0,0.6518],
-    'cover-assets/c5/l1-shadow.png': [0.0,0.1929,1.0,0.6661],
-    'cover-assets/c5/l2-rgba.png': [0.0,0.2304,1.0,1.0],
-    'cover-assets/c5/l2-shadow.png': [0.0,0.2366,1.0,0.892],
+    'cover-assets/c5/l1-rgba.png': [0.1667,0.1893,1.0,0.6518],
+    'cover-assets/c5/l1-shadow.png': [0.1667,0.1929,1.0,0.6661],
+    'cover-assets/c5/l2-rgba.png': [0.0,0.2304,0.8333,1.0],
+    'cover-assets/c5/l2-shadow.png': [0.0,0.2366,0.8333,0.892],
     'cover-assets/c5/l3-rgba.png': [0.1536,0.0839,0.8455,0.9214],
     'cover-assets/c5/l3-shadow.png': [0.1286,0.0893,0.8393,0.9353],
-    'cover-assets/c5/l4-rgba.png': [0.0,0.0741,1.0,0.9304],
-    'cover-assets/c5/l4-shadow.png': [0.0,0.0781,1.0,0.9438],
+    'cover-assets/c5/l4-rgba.png': [0.0,0.0741,0.8333,0.9304],
+    'cover-assets/c5/l4-shadow.png': [0.0,0.0781,0.8333,0.9438],
     'cover-assets/i1-rgba.png': [0.0938,0.1201,0.883,0.9085],
     'cover-assets/i1-shadow.png': [0.0714,0.1246,0.875,0.9214],
     'cover-assets/i2-rgba.png': [0.0,0.4946,1.0,0.9991],
@@ -186,8 +186,8 @@
     'cover-assets/ic5/i2-shadow.png': [0.0,0.4955,1.0,1.0],
     'cover-assets/ic5/i3-rgba.png': [0.0,0.0,1.0,1.0],
     'cover-assets/ic5/i3-shadow.png': [0.0,0.0018,1.0,1.0],
-    'cover-assets/l1-rgba.png': [0.0,0.0,1.0,1.0],
-    'cover-assets/l1-shadow.png': [0.0,0.0004,1.0,1.0],
+    'cover-assets/l1-rgba.png': [0.0,0.0,0.8333,1.0],
+    'cover-assets/l1-shadow.png': [0.0,0.0004,0.8333,1.0],
     'cover-assets/l2-rgba.png': [0.0,0.5129,1.0,0.946],
     'cover-assets/l2-shadow.png': [0.0,0.5179,1.0,0.9603],
     'cover-assets/l2b-rgba.png': [0.0,0.4768,1.0,1.0],
@@ -1324,18 +1324,30 @@
     for (var li = 0; li < lines.length; li++){
       if (lines[li]) g.fillText(lines[li], 92, 384 + li * step);
     }
-    drawSeal(g, 678, 1186);
+    drawSeal(g, 700, 1120);
     // Signature block: From + date only. The greeting line at the
     // top already carries the recipient's name, so the "To" line
-    // that used to sit here read as a duplicated letterhead. From
-    // is drawn larger and darker so the handwriting stays legible
-    // at card size, and the date gets the same treatment.
-    g.fillStyle = '#2f2313';
-    g.font = '76px ' + hand;
-    g.fillText('From ' + fromName, 592, 1372);
-    g.font = '52px ' + hand;
-    g.fillStyle = '#47351d';
-    g.fillText(cardDateStr(), 606, 1464);
+    // that used to sit here read as a duplicated letterhead. Sized
+    // by final presentation: on the open card at phone width the
+    // letter page renders ~165 CSS px wide, so the block is drawn
+    // at 148/104px on the 1000px canvas (glyphs land ~15-25px on
+    // screen), right-aligned to x=950 with shrink-to-fit for long
+    // names, in near-black brown for contrast on the cream paper.
+    g.fillStyle = '#241806';
+    var fromLabel = 'From ' + fromName;
+    var fromSize = 148;
+    g.font = fromSize + 'px ' + hand;
+    var fromW = g.measureText(fromLabel).width;
+    if (fromW > 880){
+      fromSize = Math.floor(fromSize * 880 / fromW);
+      g.font = fromSize + 'px ' + hand;
+      fromW = g.measureText(fromLabel).width;
+    }
+    g.fillText(fromLabel, 950 - fromW, 1452);
+    g.font = '104px ' + hand;
+    g.fillStyle = '#2e1f0d';
+    var dateLabel = cardDateStr();
+    g.fillText(dateLabel, 950 - g.measureText(dateLabel).width, 1596);
     letterTex.needsUpdate = true;
   }
   drawLetter();
