@@ -184,6 +184,11 @@
     var tex = new THREE.Texture();
     if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
+    // Mirrored wrap: the layer bleed (trimmedPlaneGeo) samples
+    // past the art edge at tilt; folding the art back on itself
+    // reads as continued scenery, where clamp-to-edge smeared
+    // the edge column into hard horizontal stripes.
+    tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;
     tex.userData.cached = true;
     ent = { tex: tex, ready: false, cbs: onReady ? [onReady] : [], set: setKey || 'base' };
     texCache[key] = ent;
@@ -260,7 +265,7 @@
   // layer planes are trimmed to the box (UV sub-rect, art untouched)
   // so transparent margins stop rasterising every frame.
   var TRIM = {
-    'cover-assets/c2/l1-rgba.png': [0.0,0.0156,1.0,0.5754],
+    'cover-assets/c2/l1-rgba.png': [0.0,0.0156,1.0,1.0],
     'cover-assets/c2/l1-shadow.png': [0.0,0.0219,1.0,0.5906],
     'cover-assets/c2/l2-rgba.png': [0.0,0.0629,0.8964,1.0],
     'cover-assets/c2/l2-shadow.png': [0.0857,0.0692,0.8929,0.9397],
@@ -270,7 +275,7 @@
     'cover-assets/c2/l4-shadow.png': [0.0,0.5701,1.0,1.0],
     'cover-assets/c3/l1-rgba.png': [0.0,0.0116,1.0,0.9286],
     'cover-assets/c3/l1-shadow.png': [0.0,0.1237,1.0,0.7545],
-    'cover-assets/c3/l2-rgba.png': [0.0134,0.1045,0.983,0.8536],
+    'cover-assets/c3/l2-rgba.png': [0.0,0.1045,1.0,1.0],
     'cover-assets/c3/l2-shadow.png': [0.0,0.1094,0.9812,0.8679],
     'cover-assets/c3/l3-rgba.png': [0.0964,0.0446,0.9054,0.9188],
     'cover-assets/c3/l3-shadow.png': [0.0759,0.083,0.8964,0.9353],
@@ -286,7 +291,7 @@
     'cover-assets/c4/l4-shadow.png': [0.0,0.4946,1.0,1.0],
     'cover-assets/c5/l1-rgba.png': [0.0,0.1893,1.0,0.6518],
     'cover-assets/c5/l1-shadow.png': [0.0,0.1929,1.0,0.6661],
-    'cover-assets/c5/l2-rgba.png': [0.0,0.2304,1.0,0.8777],
+    'cover-assets/c5/l2-rgba.png': [0.0,0.2304,1.0,1.0],
     'cover-assets/c5/l2-shadow.png': [0.0,0.2366,1.0,0.892],
     'cover-assets/c5/l3-rgba.png': [0.1536,0.0839,0.8455,0.9214],
     'cover-assets/c5/l3-shadow.png': [0.1286,0.0893,0.8393,0.9353],
@@ -417,17 +422,12 @@
     p.lineTo(-3.25, -5.7);
     return p;
   }
-  // Back plate: a rectangle oversized past the arch on every side
-  // (+1.3, same margin as the layer bleed). At full tilt the sight
-  // line through the window travels tan(0.55) x (1.45 - -0.35)
-  // ~= 1.10 sideways before it reaches this depth; an arch-exact
-  // plate lets it slip past the plate's edge and out of the scene
-  // entirely (the deep-blue bars at the window's side and bottom).
-  // The depth mask still hides everything outside the arch at rest.
-  var backShape = new THREE.Shape();
-  backShape.moveTo(-4.55, -7.0); backShape.lineTo(4.55, -7.0);
-  backShape.lineTo(4.55, 7.0); backShape.lineTo(-4.55, 7.0);
-  backShape.closePath();
+  // Back plate: the board's own silhouette (rounded rect
+  // 7.5x12.9). The oversized rectangle this replaces showed
+  // around the board as a hard dark frame; window coverage
+  // at tilt is carried by the layers' mirrored bleed, and
+  // the window area sits well inside this silhouette.
+  var backShape = roundedRect(new THREE.Shape(), 7.5, 12.9, 0.55);
   var backGeo = new THREE.ShapeGeometry(backShape);
   var back = new THREE.Mesh(backGeo, new THREE.MeshStandardMaterial({
     map: skyTex, bumpMap: skyTex, bumpScale: 0.15, roughness: 1.0, metalness: 0 }));
@@ -1454,12 +1454,12 @@
     }
     drawSeal(g, 678, 1186);
     // Signature block: From + date only (see card-engine.js note).
-    g.fillStyle = '#3a2e1e';
-    g.font = '60px ' + hand;
-    g.fillText('From ' + (D.from || ''), 600, 1362);
-    g.font = '44px ' + hand;
-    g.fillStyle = '#5d4a28';
-    g.fillText(String(D.d || '2026.12.25').replace(/-/g, '.'), 612, 1448);
+    g.fillStyle = '#2f2313';
+    g.font = '76px ' + hand;
+    g.fillText('From ' + (D.from || ''), 592, 1372);
+    g.font = '52px ' + hand;
+    g.fillStyle = '#47351d';
+    g.fillText(String(D.d || '2026.12.25').replace(/-/g, '.'), 606, 1464);
     letterTex.needsUpdate = true;
   }
   drawLetter();
@@ -1506,6 +1506,11 @@
   function setOpen(o, vel){
     if (o) flushLetter();
     isOpen = o;
+    // Canonical end pose: every open/close settles to the same
+    // tilt, so a reopen never inherits the last drag's lean
+    // (two opens used to frame differently, wide vs narrow).
+    tiltT.rx = o ? 0 : -0.05;
+    tiltT.ry = o ? 0 : 0.10;
     ang.t = o ? -Math.PI : 0;
     if (typeof vel === 'number') ang.vel = THREE.MathUtils.clamp(vel, -9, 9);
     cam.t = o ? distOpen : distClosed;
