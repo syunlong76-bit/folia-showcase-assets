@@ -1660,7 +1660,7 @@
     });
     // initiator + latest signing date, above the postmark strip
     if (D.from){
-      g.fillStyle = '#40300f';
+      g.fillStyle = '#3d2c10';
       var sFrom = 'From ' + D.from;
       var sSize = 68;
       g.font = sSize + 'px ' + hand;
@@ -1676,7 +1676,7 @@
     D.signs.forEach(function(s){ if (s.d) lastD = s.d; });
     if (lastD){
       g.font = '58px ' + hand;
-      g.fillStyle = '#57431f';
+      g.fillStyle = '#5d4520';
       var sDate = lastD.replace(/-/g, '.');
       g.fillText(sDate, 950 - g.measureText(sDate).width, 1540);
     }

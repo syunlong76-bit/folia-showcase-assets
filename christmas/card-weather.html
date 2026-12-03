@@ -1473,11 +1473,11 @@
     }
     drawSeal(g, 700, 1100);
     // Signature block: From + date only (see card-engine.js note).
-    // Rebalanced in fix6: 82/74px in warm ink browns, block moved
-    // up under the seal (right-aligned to x=950, shrink-to-fit).
-    g.fillStyle = '#40300f';
+    // Graded as one set in fix6b (see card-engine.js note):
+    // From 84px #3d2c10 at 1308, date 74px #5d4520 at 1422.
+    g.fillStyle = '#3d2c10';
     var fromLabel = 'From ' + (D.from || '');
-    var fromSize = 82;
+    var fromSize = 84;
     g.font = fromSize + 'px ' + hand;
     var fromW = g.measureText(fromLabel).width;
     if (fromW > 880){
@@ -1485,11 +1485,11 @@
       g.font = fromSize + 'px ' + hand;
       fromW = g.measureText(fromLabel).width;
     }
-    g.fillText(fromLabel, 950 - fromW, 1345);
+    g.fillText(fromLabel, 950 - fromW, 1308);
     g.font = '74px ' + hand;
-    g.fillStyle = '#57431f';
+    g.fillStyle = '#5d4520';
     var dateLabel = String(D.d || '2026.12.25').replace(/-/g, '.');
-    g.fillText(dateLabel, 950 - g.measureText(dateLabel).width, 1465);
+    g.fillText(dateLabel, 950 - g.measureText(dateLabel).width, 1422);
     letterTex.needsUpdate = true;
   }
   drawLetter();

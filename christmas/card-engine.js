@@ -1351,11 +1351,14 @@
     // legible but shouted over the letter; 82/74px in warm ink
     // browns stays readable at final presentation (the page renders
     // ~165 CSS px wide on a phone, so glyphs land ~12-14px) without
-    // dwarfing the text, and the block sits closer under the seal
-    // so the page's lower half no longer hangs empty.
-    g.fillStyle = '#40300f';
+    // dwarfing the text. Visual-workflow pass (fix6b): ink graded as
+    // one set (body #463a2a / From #3d2c10 84px / date #5d4520 74px)
+    // and From pulled to a 1308 baseline (date 1422) so seal -> From
+    // -> date read as one anchored block; the seal stays at y=1100
+    // because it must clear a full 7-line body.
+    g.fillStyle = '#3d2c10';
     var fromLabel = 'From ' + fromName;
-    var fromSize = 82;
+    var fromSize = 84;
     g.font = fromSize + 'px ' + hand;
     var fromW = g.measureText(fromLabel).width;
     if (fromW > 880){
@@ -1363,11 +1366,11 @@
       g.font = fromSize + 'px ' + hand;
       fromW = g.measureText(fromLabel).width;
     }
-    g.fillText(fromLabel, 950 - fromW, 1345);
+    g.fillText(fromLabel, 950 - fromW, 1308);
     g.font = '74px ' + hand;
-    g.fillStyle = '#57431f';
+    g.fillStyle = '#5d4520';
     var dateLabel = cardDateStr();
-    g.fillText(dateLabel, 950 - g.measureText(dateLabel).width, 1465);
+    g.fillText(dateLabel, 950 - g.measureText(dateLabel).width, 1422);
     letterTex.needsUpdate = true;
   }
   drawLetter();
