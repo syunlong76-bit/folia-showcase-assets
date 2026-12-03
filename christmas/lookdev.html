@@ -164,7 +164,7 @@
          the dark. ---- */
       scene.add(new THREE.HemisphereLight(0x3a5a94, 0x33222a, 0.62));   // (lookdev R3 light pass) bluer sky, violet-brown ground, lifted so shaded facades keep their colour
       var moonLight = new THREE.DirectionalLight(0xd7e5ff, 0.50);   // (lookdev R3 light pass) snow modelling + shadow depth
-      moonLight.position.set(-16, 22, -8);
+      moonLight.position.set(-15.4, 15.3, -14.3);   // (lookdev R4) azimuth matched to the disc, elevation 36 deg
       moonLight.castShadow = true;
       moonLight.shadow.mapSize.set(1024, 1024);
       moonLight.shadow.camera.left = -27;
@@ -1334,7 +1334,23 @@
         x.fillStyle = 'rgba(40,16,4,0.26)'; x.fillRect(0, 0, w, h * 0.08);
       });
       var LD_SAMPLE_KINDS = { shop: true, restaurant: true, hotel: true };
-      var LD_PLZ_TEX = LD_SNOW_TEX.clone(); LD_PLZ_TEX.needsUpdate = true; LD_PLZ_TEX.repeat.set(2.5, 2.5);
+      var LD_PLZ_TEX = ldCanvas(1024, 1024, function (x, w, h) {
+        x.fillStyle = '#c2cfe2'; x.fillRect(0, 0, w, h);
+        var rnd = ldRand(314);
+        ldBlotches(x, 1024, 70, ['rgba(214,226,242,0.20)', 'rgba(150,168,196,0.18)', 'rgba(178,194,218,0.16)'], 50, 170, rnd);
+        [356, 504].forEach(function (rr) {
+          x.beginPath(); x.arc(512, 512, rr, 0, 7);
+          x.strokeStyle = 'rgba(84,98,124,0.12)'; x.lineWidth = 13; x.stroke();
+          x.beginPath(); x.arc(512, 512, rr, 0, 7);
+          x.strokeStyle = 'rgba(226,234,246,0.10)'; x.lineWidth = 5; x.stroke();
+        });
+        for (var a0 = 0; a0 < Math.PI * 2; a0 += 0.3) { if (rnd() < 0.35) continue;
+          x.beginPath(); x.arc(512, 512, 428, a0, a0 + 0.2); x.strokeStyle = 'rgba(110,124,152,' + (0.05 + rnd() * 0.05) + ')'; x.lineWidth = 11; x.stroke(); }
+        var cg = x.createRadialGradient(512, 512, 8, 512, 512, 150);
+        cg.addColorStop(0, 'rgba(116,124,146,0.12)'); cg.addColorStop(1, 'rgba(116,124,146,0)');
+        x.fillStyle = cg; x.fillRect(0, 0, w, h);
+        for (var i = 0; i < 2400; i++) { x.fillStyle = rnd() < 0.6 ? 'rgba(255,255,255,0.38)' : 'rgba(158,178,206,0.30)'; x.fillRect(rnd() * 1024, rnd() * 1024, 1.6, 1.6); }
+      });
       /* (lookdev) distant snow-ridge silhouettes: two rings, jagged
          tops, snow-lit crowns fading to blue-violet bodies, fog does
          the layering (the Leavenworth backdrop the town spec always
@@ -1389,6 +1405,352 @@
       })();
       window.__ldApplyShingle = function (mat) { mat.map = LD_SHINGLE_TEX; mat.bumpMap = LD_SHINGLE_TEX; mat.bumpScale = 0.25; mat.needsUpdate = true; };
       /* ================= end (lookdev) block ================= */
+      /* ================= (lookdev R4) ROUND-4 SAMPLE REPAIRS =================
+         Miller's round-3 verdict, item by item (see notes.md,
+         样板第二轮). Lookdev-only; index.html never sees this. */
+      /* ---- stone (item 5): low-frequency stone canvas + a damp,
+         moss-footed variant for the pedestal ---- */
+      var LD_STONE_TEX = ldCanvas(512, 512, function (x, w, h) {
+        x.fillStyle = '#c6ccd7'; x.fillRect(0, 0, w, h);
+        var rnd = ldRand(421);
+        ldBlotches(x, 512, 80, ['rgba(168,176,190,0.25)', 'rgba(226,231,240,0.22)', 'rgba(140,150,168,0.20)'], 40, 150, rnd);
+        ldBlotches(x, 512, 50, ['rgba(120,130,148,0.16)', 'rgba(238,242,248,0.16)'], 10, 40, rnd);
+        for (var i = 0; i < 22; i++) {
+          x.fillStyle = 'rgba(105,112,128,' + (0.05 + rnd() * 0.06) + ')';
+          var sx = rnd() * 512; x.fillRect(sx, rnd() * 160, 2 + rnd() * 6, 120 + rnd() * 260);
+        }
+        for (var j = 0; j < 1600; j++) { x.fillStyle = rnd() < 0.6 ? 'rgba(90,98,115,0.13)' : 'rgba(255,255,255,0.13)'; x.fillRect(rnd() * 512, rnd() * 512, 1.4, 1.4); }
+      });
+      var LD_PED_TEX = ldCanvas(256, 256, function (x, w, h) {
+        x.fillStyle = '#878d99'; x.fillRect(0, 0, w, h);
+        var rnd = ldRand(97);
+        ldBlotches(x, 256, 46, ['rgba(110,116,128,0.30)', 'rgba(168,174,186,0.24)', 'rgba(96,102,114,0.26)'], 24, 90, rnd);
+        for (var j = 0; j < 700; j++) { x.fillStyle = 'rgba(70,76,88,0.16)'; x.fillRect(rnd() * 256, rnd() * 256, 1.3, 1.3); }
+        var mg = x.createLinearGradient(0, h, 0, h * 0.55);
+        mg.addColorStop(0, 'rgba(74,86,52,0.55)'); mg.addColorStop(0.6, 'rgba(84,94,58,0.22)'); mg.addColorStop(1, 'rgba(84,94,58,0)');
+        x.fillStyle = mg; x.fillRect(0, 0, w, h);
+        ldBlotches(x, 256, 16, ['rgba(88,102,60,0.30)', 'rgba(60,70,44,0.30)'], 8, 30, rnd);
+      });
+      window.__ldStoneMat = function () { return new THREE.MeshStandardMaterial({ map: LD_STONE_TEX, bumpMap: LD_STONE_TEX, bumpScale: 0.12, color: 0xd8dce4, roughness: 0.92 }); };
+      window.__ldPedMat = function () { return new THREE.MeshStandardMaterial({ map: LD_PED_TEX, bumpMap: LD_PED_TEX, bumpScale: 0.18, color: 0xc9ccd2, roughness: 1 }); };
+      /* ---- eroded snow slab (items 1/7): a sculpted patch whose
+         alpha rim is eaten by noise — never a clean geometric
+         edge, never a floating dome ---- */
+      function ldErodeAlpha(seed, ring) {
+        var c = document.createElement('canvas'); c.width = c.height = 256;
+        var x = c.getContext('2d'); var rnd = ldRand(seed);
+        x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
+        x.globalCompositeOperation = 'destination-out';
+        for (var i = 0; i < 260; i++) {
+          var a = rnd() * Math.PI * 2, rr = 106 + rnd() * 28;
+          var gx = 128 + Math.cos(a) * rr, gy = 128 + Math.sin(a) * rr, gr = 5 + rnd() * 17;
+          var g = x.createRadialGradient(gx, gy, 0, gx, gy, gr);
+          g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+          x.fillStyle = g; x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.fill();
+        }
+        if (ring) {
+          x.beginPath(); x.arc(128, 128, 74, 0, 7); x.fillStyle = 'rgba(0,0,0,1)'; x.fill();
+          for (var j = 0; j < 160; j++) {
+            var a2 = rnd() * Math.PI * 2, rr2 = 74 + (rnd() - 0.5) * 22;
+            var hx = 128 + Math.cos(a2) * rr2, hy = 128 + Math.sin(a2) * rr2, hr = 4 + rnd() * 10;
+            var g2 = x.createRadialGradient(hx, hy, 0, hx, hy, hr);
+            g2.addColorStop(0, 'rgba(0,0,0,0.9)'); g2.addColorStop(1, 'rgba(0,0,0,0)');
+            x.fillStyle = g2; x.beginPath(); x.arc(hx, hy, hr, 0, 7); x.fill();
+          }
+        }
+        return new THREE.CanvasTexture(c);
+      }
+      window.__ldSlab = function (parent, px, py, pz, r, thick, seed, ry) {
+        var geo = new THREE.PlaneGeometry(r * 2, r * 2, 16, 16);
+        geo.rotateX(-Math.PI / 2);
+        var pos = geo.attributes.position; var rnd = ldRand(seed);
+        var ph = rnd() * 9, ph2 = rnd() * 9;
+        for (var i = 0; i < pos.count; i++) {
+          var vx = pos.getX(i), vz = pos.getZ(i);
+          var d = Math.min(1, Math.sqrt(vx * vx + vz * vz) / r);
+          var ang = Math.atan2(vz, vx);
+          var n = Math.sin(ang * 3 + ph) * 0.5 + Math.sin(ang * 7 + ph2) * 0.35 + Math.sin(ang * 13 + ph * 2.7) * 0.2;
+          var lift = thick * Math.pow(Math.max(0, 1 - d * d), 0.7) * (1 + n * 0.16) - d * d * thick * 0.22;
+          pos.setY(i, Math.max(-thick * 0.25, lift));
+        }
+        geo.computeVertexNormals();
+        var m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xe9eff8, roughness: 0.96, alphaMap: ldErodeAlpha(seed, false), alphaTest: 0.40 }));
+        m.position.set(px, py, pz); if (ry) m.rotation.y = ry;
+        m.receiveShadow = true;
+        parent.add(m); return m;
+      };
+      /* ---- snowman (item 1): settled snow hugging the hat crown
+         and brim — thin, off-centre, eroded; not a plastic cap ---- */
+      window.__ldSnowmanHat = function (g) {
+        var grp = new THREE.Group();
+        window.__ldSlab(grp, 0.015, 2.488, 0.01, 0.30, 0.034, 1234, 0.7);
+        var bg = new THREE.RingGeometry(0.255, 0.445, 26); bg.rotateX(-Math.PI / 2);
+        var bp = bg.attributes.position; var brnd = ldRand(77);
+        for (var i = 0; i < bp.count; i++) bp.setY(i, (brnd() - 0.5) * 0.008);
+        bg.computeVertexNormals();
+        var bm = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: 0xe9eff8, roughness: 0.96, alphaMap: ldErodeAlpha(555, true), alphaTest: 0.40, side: THREE.DoubleSide }));
+        bm.position.y = 2.208; bm.receiveShadow = true;
+        grp.add(bm);
+        g.add(grp);
+        return grp;
+      };
+      /* ---- roads (item 2): the ring road wears ploughed snow ---- */
+      window.__ldRoadTex = function () {
+        return ldCanvas(1024, 1024, function (x, w, h) {
+          x.fillStyle = '#aebdd4'; x.fillRect(0, 0, w, h);
+          var rnd = ldRand(2024);
+          ldBlotches(x, 1024, 60, ['rgba(200,214,234,0.20)', 'rgba(140,158,186,0.18)'], 60, 200, rnd);
+          x.beginPath(); x.arc(512, 512, 512, 0, 7); x.arc(512, 512, 391, 0, 7, true);
+          x.fillStyle = 'rgba(96,112,140,0.36)'; x.fill();
+          [425, 478].forEach(function (rr) {
+            for (var a0 = 0; a0 < Math.PI * 2; a0 += 0.22) {
+              if (rnd() < 0.30) continue;
+              x.beginPath(); x.arc(512, 512, rr, a0, a0 + 0.17);
+              x.strokeStyle = 'rgba(52,64,88,' + (0.22 + rnd() * 0.14) + ')'; x.lineWidth = 21; x.stroke();
+            }
+          });
+          ldBlotches(x, 1024, 40, ['rgba(190,204,226,0.25)'], 20, 70, rnd);
+          for (var i = 0; i < 2200; i++) { x.fillStyle = rnd() < 0.6 ? 'rgba(255,255,255,0.35)' : 'rgba(160,180,208,0.30)'; x.fillRect(rnd() * 1024, rnd() * 1024, 1.6, 1.6); }
+        });
+      };
+      window.__ldRoad2Mat = function () {
+        var t = ldCanvas(256, 512, function (x, w, h) {
+          x.fillStyle = '#a9bbd6'; x.fillRect(0, 0, w, h);
+          var rnd = ldRand(818);
+          ldBlotches(x, 256, 30, ['rgba(196,210,232,0.22)', 'rgba(140,158,186,0.18)'], 20, 70, rnd);
+          [70, 186].forEach(function (tx) {
+            for (var yy = 8; yy < h; yy += 26) { if (rnd() < 0.3) continue;
+              var g = x.createRadialGradient(tx, yy, 2, tx, yy, 17);
+              g.addColorStop(0, 'rgba(52,64,88,0.42)'); g.addColorStop(1, 'rgba(52,64,88,0)');
+              x.fillStyle = g; x.fillRect(tx - 17, yy - 17, 34, 34);
+            }
+          });
+          for (var i = 0; i < 700; i++) { x.fillStyle = 'rgba(255,255,255,0.32)'; x.fillRect(rnd() * 256, rnd() * 512, 1.4, 1.4); }
+        });
+        return new THREE.MeshStandardMaterial({ map: t, roughness: 1 });
+      };
+      /* snow-drift apron feathering a ground disc rim (item 2/7) */
+      window.__ldApronRing = function (rIn, rOut, y, solidAtOuter) {
+        var cv = document.createElement('canvas'); cv.width = cv.height = 512;
+        var x = cv.getContext('2d');
+        var fIn = rIn / rOut;
+        var g = x.createRadialGradient(256, 256, 0, 256, 256, 256);
+        if (solidAtOuter) { g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(Math.max(0, fIn - 0.012), 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,1)'); }
+        else { g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(Math.min(1, fIn + 0.008), 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); }
+        x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+        var m = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 72).rotateX(-Math.PI / 2),
+          new THREE.MeshStandardMaterial({ color: 0xd7e2f0, roughness: 1, alphaMap: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+        m.position.y = y; m.receiveShadow = true; m.renderOrder = 1;
+        return m;
+      };
+      /* ---- the plaza tree, rebuilt solid (item 8 — Miller's own
+         order this round, superseding his earlier rule that the
+         tree must not be replaced; that rule bound us, not him).
+         The particle pool stays untouched as the tree's light and
+         the lyric system's only particle source; this gives the
+         light a real tree to live on: trunk, a dark inner core
+         for depth, and ~84 instanced needle-spray branch cards on
+         the same profile curve the ribbon and ornaments use, so
+         every existing egg (star, wave, ribbons, baubles) still
+         sits correctly on the foliage. ---- */
+      window.__ldTreeSolid = function () {
+        if (window.__ldTreeDone) return; window.__ldTreeDone = true;
+        var grp = new THREE.Group();
+        var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.34, 1.7, 9), new THREE.MeshStandardMaterial({ color: 0x4a3421, roughness: 1 }));
+        trunk.position.y = 0.85; trunk.castShadow = true; grp.add(trunk);
+        var core = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 2.20, 6.9, 11), new THREE.MeshStandardMaterial({ color: 0x223a29, roughness: 1 }));
+        core.position.y = 4.65; grp.add(core);
+        var needleTex = ldCanvas(256, 256, function (x, w, h) {
+          x.clearRect(0, 0, w, h);
+          var rnd = ldRand(2027);
+          x.lineCap = 'round';
+          // (R4 round-2) silhouette underlay first: three soft dark
+          // mounds give the card body, so mip-averaged alpha stays
+          // above the cutout threshold at distance and the branch
+          // reads as foliage mass, not vanishing strokes
+          [[128, 148, 132], [86, 182, 92], [170, 182, 92], [128, 208, 100]].forEach(function (m) {
+            var ug = x.createRadialGradient(m[0], m[1], 4, m[0], m[1], m[2]);
+            ug.addColorStop(0, 'rgba(24,44,30,0.62)'); ug.addColorStop(0.7, 'rgba(24,44,30,0.38)'); ug.addColorStop(1, 'rgba(24,44,30,0)');
+            x.fillStyle = ug; x.fillRect(0, 0, w, h);
+          });
+          for (var i = 0; i < 1400; i++) {
+            var a = (rnd() - 0.5) * 2.1, len = 90 + rnd() * 150;
+            var bx = 128 + (rnd() - 0.5) * 26, by = 252;
+            var ex = bx + Math.sin(a) * len, ey = by - Math.cos(a) * len;
+            var cxp = bx + Math.sin(a) * len * 0.5 + (rnd() - 0.5) * 14, cyp = by - Math.cos(a) * len * 0.5;
+            var gr = 44 + rnd() * 54;
+            x.strokeStyle = 'rgba(' + (gr * 0.55 | 0) + ',' + (gr + 26 | 0) + ',' + (gr * 0.62 | 0) + ',' + (0.75 + rnd() * 0.25) + ')';
+            x.lineWidth = 2.0 + rnd() * 1.8;
+            x.beginPath(); x.moveTo(bx, by); x.quadraticCurveTo(cxp, cyp, ex, ey); x.stroke();
+          }
+          for (var j = 0; j < 130; j++) {
+            var a2 = (rnd() - 0.5) * 1.9, len2 = 120 + rnd() * 120;
+            var sx = 128 + (rnd() - 0.5) * 30, sy = 252;
+            x.strokeStyle = 'rgba(168,196,170,' + (0.25 + rnd() * 0.3) + ')';
+            x.lineWidth = 1.1 + rnd();
+            x.beginPath(); x.moveTo(sx, sy);
+            x.quadraticCurveTo(sx + Math.sin(a2) * len2 * 0.5, sy - Math.cos(a2) * len2 * 0.5, sx + Math.sin(a2) * len2, sy - Math.cos(a2) * len2); x.stroke();
+          }
+          x.strokeStyle = 'rgba(74,52,33,0.9)'; x.lineWidth = 5;
+          x.beginPath(); x.moveTo(128, 256); x.quadraticCurveTo(126, 190, 130, 128); x.stroke();
+        });
+        function fanGeo() {
+          var p1 = new THREE.PlaneGeometry(1, 1); p1.translate(0, 0.5, 0);
+          var p2 = p1.clone(); p2.rotateY(Math.PI / 2);
+          var g1 = p1.toNonIndexed(), g2 = p2.toNonIndexed();
+          var pos = new Float32Array((g1.attributes.position.count + g2.attributes.position.count) * 3);
+          var nor = new Float32Array(pos.length), uv = new Float32Array((g1.attributes.position.count + g2.attributes.position.count) * 2);
+          pos.set(g1.attributes.position.array, 0); pos.set(g2.attributes.position.array, g1.attributes.position.count * 3);
+          nor.set(g1.attributes.normal.array, 0); nor.set(g2.attributes.normal.array, g1.attributes.normal.count * 3);
+          uv.set(g1.attributes.uv.array, 0); uv.set(g2.attributes.uv.array, g1.attributes.uv.count * 2);
+          var geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+          geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+          geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+          return geo;
+        }
+        var folM = new THREE.MeshStandardMaterial({ map: needleTex, alphaTest: 0.28, side: THREE.DoubleSide, roughness: 0.95, color: 0xdfe9df });
+        var rndT = ldRand(555), spec = [];
+        for (var ti = 0; ti < 13; ti++) {
+          var ty = 1.25 + ti * 0.60, tfr = ti / 12, cnt = Math.round(11 - tfr * 4);
+          for (var bi = 0; bi < cnt; bi++) spec.push({ y: ty, a: (bi / cnt) * Math.PI * 2 + ti * 2.4 + (rndT() - 0.5) * 0.5, j: rndT() });
+        }
+        var im = new THREE.InstancedMesh(fanGeo(), folM, spec.length);
+        var M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), Eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+        spec.forEach(function (s, ii) {
+          var folR = TREE_R * Math.pow(Math.max(0.03, 1 - s.y / TREE_H), 0.82);
+          var L = folR * 1.0 + 0.35 + s.j * 0.25, r0 = folR * 0.16;
+          V.set(Math.cos(s.a) * r0, s.y + (s.j - 0.5) * 0.13, Math.sin(s.a) * r0);
+          Eu.set(1.96 + (s.j - 0.5) * 0.22, Math.PI / 2 - s.a, 0, 'YXZ'); Qt.setFromEuler(Eu);
+          Sc.set(L * 1.05, L, L * 1.05);
+          M.compose(V, Qt, Sc); im.setMatrixAt(ii, M);
+        });
+        im.instanceMatrix.needsUpdate = true;
+        im.castShadow = false; im.frustumCulled = false;   // cards must not cast: radial tier planes print graphic wedge fans on the plaza (round-4 wide-shot finding); the soft blob grounds the tree
+        grp.add(im);
+        scene.add(grp);
+        window.__ldTreeGrp = grp;
+      };
+      /* ---- orbit dust (item 8, second half): the light motes
+         circle the tree on helical bands instead of drifting ---- */
+      window.__ldOrbitDust = function () {
+        if (window.__ldDustDone) return; window.__ldDustDone = true;
+        var N = 460, pos = new Float32Array(N * 3), aDat = new Float32Array(N * 4);
+        var rnd = ldRand(909);
+        for (var i = 0; i < N; i++) {
+          var y = 0.5 + Math.pow(rnd(), 0.8) * 8.1;
+          var folR = TREE_R * Math.pow(Math.max(0.03, 1 - y / TREE_H), 0.82);
+          var r = folR + 0.5 + rnd() * 0.95, ang = rnd() * Math.PI * 2;
+          pos[i * 3] = Math.cos(ang) * r; pos[i * 3 + 1] = y; pos[i * 3 + 2] = Math.sin(ang) * r;
+          aDat[i * 4] = ang; aDat[i * 4 + 1] = r; aDat[i * 4 + 2] = 0.05 + rnd() * 0.075; aDat[i * 4 + 3] = rnd();
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('aDat', new THREE.BufferAttribute(aDat, 4));
+        var uni = { uTime: { value: 0 } };
+        var mat = new THREE.ShaderMaterial({
+          uniforms: uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          vertexShader: [
+            'attribute vec4 aDat; uniform float uTime; varying float vPh;',
+            'void main(){',
+            '  float ang = aDat.x + uTime * aDat.z;',
+            '  vec3 p = vec3(cos(ang) * aDat.y, position.y + sin(uTime * 0.55 + aDat.w * 39.0) * 0.13, sin(ang) * aDat.y);',
+            '  vPh = aDat.w;',
+            '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+            '  gl_PointSize = (1.1 + aDat.w * 1.1) * (120.0 / -mv.z);',
+            '  gl_Position = projectionMatrix * mv;',
+            '}'
+          ].join('\\n'),
+          fragmentShader: [
+            'varying float vPh;',
+            'void main(){',
+            '  float d = length(gl_PointCoord - 0.5);',
+            '  float a = smoothstep(0.5, 0.05, d) * (0.35 + vPh * 0.4);',
+            '  vec3 col = mix(vec3(1.0, 0.78, 0.45), vec3(1.0, 0.92, 0.75), vPh);',
+            '  gl_FragColor = vec4(col, a);',
+            '}'
+          ].join('\\n')
+        });
+        var pts = new THREE.Points(geo, mat);
+        pts.frustumCulled = false; pts.renderOrder = 6;
+        scene.add(pts);
+        var t0 = performance.now();
+        (function spin() { uni.uTime.value = (performance.now() - t0) / 1000; requestAnimationFrame(spin); })();
+      };
+      /* ---- falling-snow landing flats the base scene never
+         registered (item 7): statue head/shoulders + pedestal
+         top (found via the caps' own base-point userData, retried
+         while the statue GLB is still landing) and the picket
+         ring's top rail ---- */
+      window.__ldFlats = function () {
+        if (window.__ldFlatsDone) return;
+        var found = false, v = new THREE.Vector3();
+        scene.traverse(function (o) {
+          if (o.isMesh && o.userData && o.userData.bp) {
+            found = true;
+            o.getWorldPosition(v);
+            snowTargets.flats.push({ x: v.x, z: v.z, y: v.y + 0.04, r: 0.17 });
+            if (o.parent) { var pv = new THREE.Vector3(); o.parent.getWorldPosition(pv); snowTargets.flats.push({ x: pv.x, z: pv.z, y: pv.y + 1.26, r: 0.55 }); }
+          }
+        });
+        if (!found) { if ((window.__ldFlatsTry = (window.__ldFlatsTry || 0) + 1) < 6) setTimeout(window.__ldFlats, 2500); return; }
+        window.__ldFlatsDone = true;
+        for (var k = 0; k < 12; k++) {
+          var a = (k / 12) * Math.PI * 2 + 0.35;
+          snowTargets.flats.push({ x: Math.cos(a) * 4.05, z: Math.sin(a) * 4.05, y: 0.97, r: 0.55 });
+        }
+      };
+      /* ---- string-light truth kit (item 3, Miller's 23:53
+         addendum): the strings must READ as real lights.
+         (a) a static warm stain baked under an eave run — the
+         light a real string leaves on the wall it hangs on.
+         Zero animation; a flat gradient card hugging the wall. ---- */
+      var LD_GLOW_TEX = (function () {
+        var c = document.createElement('canvas'); c.width = 256; c.height = 128;
+        var x = c.getContext('2d');
+        x.save(); x.translate(128, 6); x.scale(1, 0.46);
+        var g = x.createRadialGradient(0, 0, 6, 0, 0, 132);
+        g.addColorStop(0, 'rgba(255,178,98,0.34)');
+        g.addColorStop(0.55, 'rgba(255,158,80,0.16)');
+        g.addColorStop(1, 'rgba(255,150,70,0)');
+        x.fillStyle = g; x.beginPath(); x.arc(0, 0, 132, 0, 7); x.fill();
+        x.restore();
+        return new THREE.CanvasTexture(c);
+      })();
+      window.__ldEaveGlow = function (cx, cz, ry, lx, y, lz, len) {
+        var w = localToWorld(cx, cz, ry, lx, lz);
+        var m = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.3),
+          new THREE.MeshBasicMaterial({ map: LD_GLOW_TEX, transparent: true, depthWrite: false, fog: true }));
+        m.position.set(w[0], y, w[1]);
+        m.rotation.y = ry;
+        m.renderOrder = 3;
+        scene.add(m);
+        return m;
+      };
+      /* (b) wire + sockets for EVERY recorded string run: the
+         cable rides 7.5 cm above the bulb line, a small dark
+         socket hangs from it onto each bulb. Static geometry,
+         built once — no time term anywhere (build1212 rules). */
+      window.__ldWireSockets = function () {
+        if (window.__ldWireDone) return; window.__ldWireDone = true;
+        var runs = window.__ldWireRuns || [];
+        if (!runs.length) return;
+        var lp = [], total = 0;
+        runs.forEach(function (run) { total += run.length; for (var i = 0; i + 1 < run.length; i++) { var a = run[i].p, b = run[i + 1].p; lp.push(a[0], a[1] + 0.075, a[2], b[0], b[1] + 0.075, b[2]); } });
+        var lg = new THREE.BufferGeometry();
+        lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lp), 3));
+        var wire = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x14161a, transparent: true, opacity: 0.85 }));
+        wire.frustumCulled = false;
+        scene.add(wire);
+        var im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.020, 0.027, 0.08, 6), new THREE.MeshStandardMaterial({ color: 0x1c1e24, roughness: 0.85 }), total);
+        var M = new THREE.Matrix4(), k = 0;
+        runs.forEach(function (run) { run.forEach(function (pt) { M.makeTranslation(pt.p[0], pt.p[1] + 0.055, pt.p[2]); im.setMatrixAt(k++, M); }); });
+        im.instanceMatrix.needsUpdate = true;
+        im.frustumCulled = false;
+        scene.add(im);
+      };
+      /* ================= end (lookdev R4) block ================= */
+
 
       /* ---------------- snow ground: undulating field, flat plaza heart ---------------- */
       (function buildGround() {
@@ -1897,6 +2259,7 @@
             c: col
           });
         }
+        if (LOOKDEV) (window.__ldWireRuns = window.__ldWireRuns || []).push(stringPts.slice(stringPts.length - (n + 1)));   // (lookdev R4) wire + socket record (item 3)
       }
       function stringLineLocal(cx, cz, ry, lx1, y1, lz1, lx2, y2, lz2, sag, col, step) {
         var a = localToWorld(cx, cz, ry, lx1, lz1), b = localToWorld(cx, cz, ry, lx2, lz2);
@@ -1913,7 +2276,8 @@
         var idx = new Uint32Array(n * ni);
         for (var i = 0; i < n; i++) {
           var P = stringPts[i].p, C = stringPts[i].c;
-          var r = Math.min(C[0], 1.0), g = Math.min(C[1], 1.0), b = Math.min(C[2], 1.0);
+          var jb = 0.84 + snowHash(P[0], P[1], P[2], 3.7) * 0.16, jh = 0.94 + snowHash(P[0], P[1], P[2], 9.2) * 0.10;
+          var r = Math.min(C[0] * jb * jh, 1.0), g = Math.min(C[1] * jb, 1.0), b = Math.min(C[2] * jb / jh, 1.0);   // (lookdev R4) per-bulb static variation: real bulbs differ slightly; still clamped <= 1.0, no time term (item 3)
           for (var v = 0; v < nv; v++) {
             var o = (i * nv + v) * 3;
             pos[o] = tp.getX(v) + P[0]; pos[o + 1] = tp.getY(v) + P[1]; pos[o + 2] = tp.getZ(v) + P[2];
@@ -2324,8 +2688,8 @@
             var cL = new THREE.Vector3(a.x, a.y, a.z).applyMatrix4(rel);
             var rL = Math.max(a.r * rScale, 0.01);
             E.set((rnd() - 0.5) * 0.4, rnd() * 6.28, (rnd() - 0.5) * 0.4); Q.setFromEuler(E);
-            V.set(cL.x, cL.y + rL * 0.10, cL.z);
-            S.set(rL * 1.15, Math.max(rL * 0.50, 0.008), rL * 1.15);
+            V.set(cL.x, cL.y + rL * 0.16, cL.z);
+            S.set(rL * 0.88 * ((ai % 5 === 4) ? 0 : 1), Math.max(rL * 0.40, 0.008), rL * 0.88 * ((ai % 5 === 4) ? 0 : 1));   // (lookdev R4) smaller patches + every fifth anchor left bare: gaps of dark foliage between snow (item 4)
             M.compose(V, Q, S);
             im.setMatrixAt(ai, M);
           });
@@ -2696,10 +3060,16 @@
         // bulbs (far ring skipped — fog eats them anyway)
         if (!cfg.noCast) {
           var eY = eaveY + 0.12, rY = ridgeY + 0.10, eD = halfD * 1.02, rW = halfW * 0.82, eW = halfW * 0.98;
-          stringLineLocal(cfg.x, cfg.z, cfg.ry, -eW, eY, eD, eW, eY, eD, 0.03, STRING_WARM, 0.3);
-          stringLineLocal(cfg.x, cfg.z, cfg.ry, -rW, rY, 0, rW, rY, 0, 0, STRING_WARM, 0.3);
-          stringLineLocal(cfg.x, cfg.z, cfg.ry, -eW, eY, eD, -rW, rY, 0, 0, STRING_WARM, 0.3);
-          stringLineLocal(cfg.x, cfg.z, cfg.ry, eW, eY, eD, rW, rY, 0, 0, STRING_WARM, 0.3);
+          stringLineLocal(cfg.x, cfg.z, cfg.ry, -eW, eY, eD, 0, eY, eD, 0.13, STRING_WARM, 0.3);
+          stringLineLocal(cfg.x, cfg.z, cfg.ry, 0, eY, eD, eW, eY, eD, 0.13, STRING_WARM, 0.3);
+          stringLineLocal(cfg.x, cfg.z, cfg.ry, -rW, rY, 0, rW, rY, 0, 0.05, STRING_WARM, 0.3);
+          stringLineLocal(cfg.x, cfg.z, cfg.ry, -eW, eY, eD, -rW, rY, 0, 0.04, STRING_WARM, 0.3);
+          stringLineLocal(cfg.x, cfg.z, cfg.ry, eW, eY, eD, rW, rY, 0, 0.04, STRING_WARM, 0.3);
+          stringLineLocal(cfg.x, cfg.z, cfg.ry, -eW, eY, -eD, 0, eY, -eD, 0.13, STRING_WARM, 0.3);
+          stringLineLocal(cfg.x, cfg.z, cfg.ry, 0, eY, -eD, eW, eY, -eD, 0.13, STRING_WARM, 0.3);
+          stringLineLocal(cfg.x, cfg.z, cfg.ry, -eW, eY, -eD, -rW, rY, 0, 0.04, STRING_WARM, 0.3);
+          stringLineLocal(cfg.x, cfg.z, cfg.ry, eW, eY, -eD, rW, rY, 0, 0.04, STRING_WARM, 0.3);   // (lookdev R4) whole perimeter, eaves in two sagging swags each (item 3)
+          if (window.__ldEaveGlow) { window.__ldEaveGlow(cfg.x, cfg.z, cfg.ry, 0, eY - 0.55, halfD + 0.03, eW * 2.0); window.__ldEaveGlow(cfg.x, cfg.z, cfg.ry + Math.PI, 0, eY - 0.55, halfD + 0.03, eW * 2.0); }   // (lookdev R4) baked light stain under both eaves (item 3)
         }
         // (opt2-7) every house answers a tap: the doorway glow
         // swells and the porch light (where fitted) breathes up
@@ -2718,6 +3088,7 @@
       function placePine(src, x, z, h, rot) {
         var p = normalizeHeight(src.clone(true), h);
         setShadows(p);
+        if (LOOKDEV) { var tinted = new Map(); p.traverse(function (o) { if (!o.isMesh) return; var ms = Array.isArray(o.material) ? o.material : [o.material]; var out = ms.map(function (m) { if (m && m.color && m.name !== 'Snow' && !/trunk|bark|wood/i.test(m.name || '')) { if (!tinted.has(m)) { var c2 = m.clone(); c2.color.multiplyScalar(0.5); c2.roughness = 1; tinted.set(m, c2); } return tinted.get(m); } return m; }); o.material = Array.isArray(o.material) ? out : out[0]; }); }   // (lookdev R4) deep-green foliage (item 4)
         p.position.set(x, 0, z); p.rotation.y = rot;
         scene.add(p);
         contactShadow(x, z, 1.8, 1.8, 0.5);
@@ -2760,7 +3131,7 @@
         contactShadow(x, z, 1.3, 1.3, 0.55);
         warmPool(x, z, 3.0, 0.30);
         var lampGlow = glowSpr(x, 3.05, z, 1.7, 1.6, 1.05, 0.5, 0.32);
-        snowCap(scene, x, 3.40, z, 0.21, 0.075, 0.21);   // (opt4-1) was a flat cylinder disc on the lamp crown
+        // (lookdev R4) lamp-crown snow REMOVED (item 6): the dome could not sit on the small lamp cap; the crown stays bare iron
         // (opt2) a Christmas wreath on every lamp post, hung toward
         // the plaza — the reference street's green rings with their
         // red berries, in the scene's own low-poly language
@@ -2777,7 +3148,7 @@
           berry.position.set(x + Math.sin(wDir) * 0.22 + Math.cos(wDir) * bp[0], bp[1], z + Math.cos(wDir) * 0.22 - Math.sin(wDir) * bp[0]);
           scene.add(berry);
         });
-        snowTargets.flats.push({ x: x, z: z, y: 3.44, r: 0.2 });
+        // (lookdev R4) no landing flat on the lamp crown either (item 6)
         if (withLight) {
           var pl = new THREE.PointLight(0xffb45c, 14, 13, 2);
           pl.position.set(x, 3.05, z);
@@ -3066,7 +3437,7 @@
         brim.position.y = 2.18; g.add(brim);
         var top = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.3, 20), hatM);
         top.position.y = 2.34; g.add(top);
-        var hatSnow = snowCap(g, 0, 2.52, 0, 0.2, 0.045, 0.2, 0, { live: true });
+        var hatSnow = window.__ldSnowmanHat ? window.__ldSnowmanHat(g) : snowCap(g, 0, 2.52, 0, 0.2, 0.045, 0.2, 0, { live: true });   // (lookdev R4) settled slab + brim ring, not a plastic dome (item 1)
         var scarfM = new THREE.MeshStandardMaterial({ color: 0x9e2436, roughness: 0.95 });
         var scarf = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.09, 10, 22), scarfM);
         scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.64; g.add(scarf);
@@ -4142,11 +4513,12 @@
          builds immediately instead of waiting on the network ---- */
         /* ring road around the plaza + south street */
         (function buildRoads() {
-          var roadM = new THREE.MeshStandardMaterial({ color: 0x39445c, roughness: 1 });
+          var roadM = new THREE.MeshStandardMaterial({ map: window.__ldRoadTex ? window.__ldRoadTex() : null, color: 0xffffff, roughness: 1 });   // (lookdev R4) ploughed snow, not bare asphalt (item 2)
           var ring = new THREE.Mesh(new THREE.RingGeometry(9.7, 12.7, 72).rotateX(-Math.PI / 2), roadM);
           ring.position.y = 0.008; ring.receiveShadow = true;
           scene.add(ring);
-          var south = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 19).rotateX(-Math.PI / 2), roadM);
+          if (window.__ldApronRing) { scene.add(window.__ldApronRing(9.02, 9.72, 0.011, true)); scene.add(window.__ldApronRing(12.68, 13.42, 0.011, false)); }   // (lookdev R4) drift aprons feather both rims (item 2)
+          var south = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 19).rotateX(-Math.PI / 2), window.__ldRoad2Mat ? window.__ldRoad2Mat() : roadM);   // (lookdev R4)
           south.position.set(-18.6, 0.009, 23.0); south.rotation.y = 0.05; south.receiveShadow = true;
           scene.add(south);
         })();
@@ -4166,7 +4538,7 @@
           // casts none). Sized to the trunk + presents cluster
           // rather than the whole crown, and its opacity now
           // follows the crown's presence in the main loop.
-          treeBlobShadow = contactShadow(0, 0, 5.2, 5.2, 0.38);
+          treeBlobShadow = contactShadow(0, 0, 3.0, 3.0, 0.30);   // (lookdev R4) trunk + presents cluster only: the 5.2 m disc was the false cone shadow (item 2)
         })();
 
         /* ==========================================================
@@ -4611,16 +4983,22 @@
             }
           }
           /* string lights: storefront line, balcony rail, roof edges */
-          stringLineLocal(cfg.x, cfg.z, cfg.ry, -w * 0.42, 2.04, d / 2 + 0.14, w * 0.42, 2.04, d / 2 + 0.14, 0.05, STRING_WARM);
+          stringLineLocal(cfg.x, cfg.z, cfg.ry, -w * 0.42, 2.04, d / 2 + 0.14, w * 0.42, 2.04, d / 2 + 0.14, 0.10, STRING_WARM);   // (lookdev R4) real sag (item 3)
           if (cfg.balcony) stringLineLocal(cfg.x, cfg.z, cfg.ry, -w * 0.36, groundH + floorH + 0.5, d / 2 + 0.78, w * 0.36, groundH + floorH + 0.5, d / 2 + 0.78, 0.06, STRING_WARM);
           if (cfg.gableFront) {
             stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.12, wallTop + 0.02, d / 2 + 0.3, 0, ridgeY + 0.1, d / 2 + 0.3, 0.03, STRING_WARM);
             stringLineLocal(cfg.x, cfg.z, cfg.ry, 0, ridgeY + 0.1, d / 2 + 0.3, w / 2 + 0.12, wallTop + 0.02, d / 2 + 0.3, 0.03, STRING_WARM);
-            stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.18, wallTop + 0.05, -d / 2, -w / 2 - 0.18, wallTop + 0.05, d / 2, 0.04, STRING_WARM);
-            stringLineLocal(cfg.x, cfg.z, cfg.ry, w / 2 + 0.18, wallTop + 0.05, -d / 2, w / 2 + 0.18, wallTop + 0.05, d / 2, 0.04, STRING_WARM);
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.18, wallTop + 0.05, -d / 2, -w / 2 - 0.18, wallTop + 0.05, 0, 0.11, STRING_WARM);
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.18, wallTop + 0.05, 0, -w / 2 - 0.18, wallTop + 0.05, d / 2, 0.11, STRING_WARM);   // (lookdev R4) sagging swags (item 3)
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, w / 2 + 0.18, wallTop + 0.05, -d / 2, w / 2 + 0.18, wallTop + 0.05, 0, 0.11, STRING_WARM);
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, w / 2 + 0.18, wallTop + 0.05, 0, w / 2 + 0.18, wallTop + 0.05, d / 2, 0.11, STRING_WARM);   // (lookdev R4) sagging swags (item 3)
           } else {
-            stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.2, wallTop + 0.05, d / 2 + 0.3, w / 2 + 0.2, wallTop + 0.05, d / 2 + 0.3, 0.05, STRING_WARM);
-            stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.2, wallTop + 0.05, -d / 2 - 0.3, w / 2 + 0.2, wallTop + 0.05, -d / 2 - 0.3, 0.05, STRING_WARM);
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.2, wallTop + 0.05, d / 2 + 0.3, -w / 6, wallTop + 0.05, d / 2 + 0.3, 0.12, STRING_WARM);
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 6, wallTop + 0.05, d / 2 + 0.3, w / 6, wallTop + 0.05, d / 2 + 0.3, 0.12, STRING_WARM);
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, w / 6, wallTop + 0.05, d / 2 + 0.3, w / 2 + 0.2, wallTop + 0.05, d / 2 + 0.3, 0.12, STRING_WARM);   // (lookdev R4) three sagging swags (item 3)
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.2, wallTop + 0.05, -d / 2 - 0.3, -w / 6, wallTop + 0.05, -d / 2 - 0.3, 0.12, STRING_WARM);
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 6, wallTop + 0.05, -d / 2 - 0.3, w / 6, wallTop + 0.05, -d / 2 - 0.3, 0.12, STRING_WARM);
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, w / 6, wallTop + 0.05, -d / 2 - 0.3, w / 2 + 0.2, wallTop + 0.05, -d / 2 - 0.3, 0.12, STRING_WARM);   // (lookdev R4) three sagging swags (item 3)
             stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2, ridgeY + 0.14, 0, w / 2, ridgeY + 0.14, 0, 0.03, STRING_WARM);
           }
           g.position.set(cfg.x, 0, cfg.z);
@@ -4824,10 +5202,17 @@
           wallLamp(g, 1.15, 1.95, 3.12);
           // string lights: both eaves + the front gable slopes
           var CX = 15.2, CZ = -3.4, CRY = -Math.PI / 2;
-          stringLineLocal(CX, CZ, CRY, -naveW / 2 - 0.18, naveWall + 0.05, -naveD / 2, -naveW / 2 - 0.18, naveWall + 0.05, naveD / 2, 0.05, STRING_WARM);
-          stringLineLocal(CX, CZ, CRY, naveW / 2 + 0.18, naveWall + 0.05, -naveD / 2, naveW / 2 + 0.18, naveWall + 0.05, naveD / 2, 0.05, STRING_WARM);
+          stringLineLocal(CX, CZ, CRY, -naveW / 2 - 0.18, naveWall + 0.05, -naveD / 2, -naveW / 2 - 0.18, naveWall + 0.05, 0, 0.12, STRING_WARM);
+          stringLineLocal(CX, CZ, CRY, -naveW / 2 - 0.18, naveWall + 0.05, 0, -naveW / 2 - 0.18, naveWall + 0.05, naveD / 2, 0.12, STRING_WARM);   // (lookdev R4) sagging swags (item 3)
+          stringLineLocal(CX, CZ, CRY, naveW / 2 + 0.18, naveWall + 0.05, -naveD / 2, naveW / 2 + 0.18, naveWall + 0.05, 0, 0.12, STRING_WARM);
+          stringLineLocal(CX, CZ, CRY, naveW / 2 + 0.18, naveWall + 0.05, 0, naveW / 2 + 0.18, naveWall + 0.05, naveD / 2, 0.12, STRING_WARM);   // (lookdev R4) sagging swags (item 3)
           stringLineLocal(CX, CZ, CRY, -naveW / 2 - 0.1, naveWall + 0.02, naveD / 2 + 0.28, 0, naveRidge + 0.1, naveD / 2 + 0.28, 0.03, STRING_WARM);
           stringLineLocal(CX, CZ, CRY, 0, naveRidge + 0.1, naveD / 2 + 0.28, naveW / 2 + 0.1, naveWall + 0.02, naveD / 2 + 0.28, 0.03, STRING_WARM);
+          stringLineLocal(CX, CZ, CRY, -naveW / 2 - 0.1, naveWall + 0.02, -naveD / 2 - 0.28, 0, naveWall + 0.02, -naveD / 2 - 0.28, 0.12, STRING_WARM);
+          stringLineLocal(CX, CZ, CRY, 0, naveWall + 0.02, -naveD / 2 - 0.28, naveW / 2 + 0.1, naveWall + 0.02, -naveD / 2 - 0.28, 0.12, STRING_WARM);
+          stringLineLocal(CX, CZ, CRY, -naveW / 2 - 0.1, naveWall + 0.02, -naveD / 2 - 0.28, 0, naveRidge + 0.1, -naveD / 2 - 0.28, 0.03, STRING_WARM);
+          stringLineLocal(CX, CZ, CRY, 0, naveRidge + 0.1, -naveD / 2 - 0.28, naveW / 2 + 0.1, naveWall + 0.02, -naveD / 2 - 0.28, 0.03, STRING_WARM);   // (lookdev R4) chapel back: swagged eave + slopes (item 3)
+          if (window.__ldEaveGlow) { window.__ldEaveGlow(CX, CZ, CRY, 0, naveWall - 0.45, naveD / 2 + 0.03, naveW + 0.2); window.__ldEaveGlow(CX, CZ, CRY + Math.PI, 0, naveWall - 0.45, naveD / 2 + 0.03, naveW + 0.2); }   // (lookdev R4) chapel light stains (item 3)
           g.position.set(CX, 0, CZ);
           g.rotation.y = CRY;
           scene.add(g);
@@ -4843,7 +5228,7 @@
            quietly settles back over the next seconds). ---- */
         (function buildStatue() {
           var g = new THREE.Group();
-          var stoneM = stdMat(0x6a7180, 1);
+          var stoneM = window.__ldPedMat ? window.__ldPedMat() : stdMat(0x6a7180, 1);   // (lookdev R4) pedestal stone + moss foot (item 5)
           var pedB = new GeoBatch(stoneM);
           pedB.box(1.75, 0.24, 1.75, 0, 0.12, 0);
           pedB.box(1.38, 0.26, 1.38, 0, 0.37, 0);
@@ -4877,7 +5262,7 @@
           }
           new THREE.GLTFLoader().load('assets/angel-statue.glb', function (gltf) {
             gltf.scene.updateMatrixWorld(true);
-            var stoneM = stdMat(0xcdd1d8, 0.88);   // pale stone: the plaza pocket is backlit, a mid-grey read as black
+            var stoneM = window.__ldStoneMat ? window.__ldStoneMat() : stdMat(0xcdd1d8, 0.88);   // (lookdev R4) real stone texture (item 5)   // pale stone: the plaza pocket is backlit, a mid-grey read as black
             var kept = [];
             gltf.scene.traverse(function (o) {
               if (!o.isMesh) return;
@@ -5312,9 +5697,9 @@
         var c = document.createElement('canvas'); c.width = c.height = S;
         var x = c.getContext('2d');
         var g = x.createRadialGradient(216, 208, 20, 256, 256, 250);
-        g.addColorStop(0, '#e6eefb');
-        g.addColorStop(0.55, '#c3d2e8');
-        g.addColorStop(0.85, '#9db1cc');
+        g.addColorStop(0, '#f4f8fd');
+        g.addColorStop(0.55, '#cfdcee');
+        g.addColorStop(0.85, '#b3c3da');
         g.addColorStop(0.985, '#8499b8');
         g.addColorStop(1, 'rgba(132,153,184,0)');
         x.fillStyle = g;
@@ -5323,7 +5708,7 @@
         x.beginPath(); x.arc(256, 256, 244, 0, Math.PI * 2); x.clip();
         // highland speckle: thousands of faint grains
         var mrnd = mulberry32(777);
-        for (var sp = 0; sp < 2600; sp++) {
+        for (var sp = 0; sp < 3400; sp++) {
           var sa = mrnd() * Math.PI * 2, sr = Math.sqrt(mrnd()) * 240;
           x.fillStyle = mrnd() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(90,110,145,0.05)';
           x.beginPath(); x.arc(256 + Math.cos(sa) * sr, 256 + Math.sin(sa) * sr, 0.6 + mrnd() * 1.8, 0, Math.PI * 2); x.fill();
@@ -5336,7 +5721,7 @@
             var ba = mrnd() * Math.PI * 2, bd = mrnd() * m[2] * 0.55, br = m[2] * (0.45 + mrnd() * 0.45);
             var bx = m[0] + Math.cos(ba) * bd, by = m[1] + Math.sin(ba) * bd;
             var mg = x.createRadialGradient(bx, by, 1, bx, by, br);
-            mg.addColorStop(0, 'rgba(122,144,178,0.30)');
+            mg.addColorStop(0, 'rgba(102,126,166,0.55)');
             mg.addColorStop(1, 'rgba(122,144,178,0)');
             x.fillStyle = mg;
             x.beginPath(); x.arc(bx, by, br, 0, Math.PI * 2); x.fill();
@@ -5344,13 +5729,13 @@
         });
         // craters: a darker bowl, a bright rim catching light
         // from the upper left
-        for (var ci = 0; ci < 26; ci++) {
+        for (var ci = 0; ci < 48; ci++) {
           var ca = mrnd() * Math.PI * 2, cd = Math.sqrt(mrnd()) * 218;
           var cxp = 256 + Math.cos(ca) * cd, cyp = 256 + Math.sin(ca) * cd;
           var cr = 3 + mrnd() * mrnd() * 13;
-          x.fillStyle = 'rgba(96,116,152,0.28)';
+          x.fillStyle = 'rgba(88,108,146,0.42)';
           x.beginPath(); x.arc(cxp, cyp, cr, 0, Math.PI * 2); x.fill();
-          x.strokeStyle = 'rgba(240,246,255,0.30)';
+          x.strokeStyle = 'rgba(240,246,255,0.45)';
           x.lineWidth = Math.max(1, cr * 0.16);
           x.beginPath(); x.arc(cxp, cyp, cr * 0.92, Math.PI * 0.9, Math.PI * 1.7); x.stroke();
         }
@@ -5364,15 +5749,15 @@
         // terminator: lower-right shade, light from upper left
         var tg = x.createLinearGradient(90, 70, 500, 480);
         tg.addColorStop(0.52, 'rgba(58,76,116,0)');
-        tg.addColorStop(1, 'rgba(58,76,116,0.36)');
+        tg.addColorStop(1, 'rgba(58,76,116,0.15)');   // (lookdev R4) a full moon keeps only a whisper of terminator
         x.fillStyle = tg; x.fillRect(0, 0, S, S);
         x.restore();
         return new THREE.CanvasTexture(c);
       }
-      var moonPos = new THREE.Vector3(-63, 20, -58);   // azimuth between the default view axis and the light's own azimuth, ~13° up: inside the default framing, upper left
+      var moonPos = new THREE.Vector3(-58, 37, -54);   // (lookdev R4) raised to ~25 deg on the key light azimuth: the moon you see is the moon that lights (items 2+10)   // azimuth between the default view axis and the light's own azimuth, ~13° up: inside the default framing, upper left
       var moonDisc = new THREE.Mesh(
         new THREE.CircleGeometry(4.2, 40),
-        new THREE.MeshBasicMaterial({ map: moonTexture(), transparent: true, fog: false, depthWrite: false, color: 0xbfcfe8 })
+        new THREE.MeshBasicMaterial({ map: moonTexture(), transparent: true, fog: false, depthWrite: false, color: 0xe9effa })   // (lookdev R4) stop multiplying the moon texture into the blue dark
       );
       moonDisc.position.copy(moonPos);
       moonDisc.lookAt(0, 3, 0);
@@ -9791,7 +10176,7 @@
         if (treeBlobShadow) {
           var morphP = sharedU.uFly.value * (1 - sharedU.uReturn.value);
           var presenceP = 1 - lyrBorrowFrac * morphP * 0.9 - spreadCur * 0.55;
-          treeBlobShadow.material.opacity = 0.38 * Math.max(0.3, presenceP);
+          treeBlobShadow.material.opacity = 0.30 * Math.max(0.3, presenceP);   // (lookdev R4) follows the shrunk blob
         }
 
         // (opt1) the star breathes slowly and shallowly — a candle,
@@ -9874,6 +10259,10 @@
         // snow cap/slab into one mesh per parent
         if (townReady && !snowFinalized) { snowFinalized = true; finalizeSnow(); }
         if (townReady && !window.__ldPineSnowDone) { window.__ldPineSnowDone = true; if (window.__ldInstallPineSnow) window.__ldInstallPineSnow(); }
+        if (townReady && !window.__LD2) { window.__LD2 = { scene: scene, camera: camera, renderer: renderer, moon: moonLight }; }
+        if (townReady && !window.__ldR4Done) { window.__ldR4Done = true; if (window.__ldTreeSolid) window.__ldTreeSolid(); if (window.__ldOrbitDust) window.__ldOrbitDust(); if (window.__ldFlats) window.__ldFlats(); if (window.__ldWireSockets) window.__ldWireSockets(); }
+        if (townReady && Q.get('cam') && !window.__ldCamDone) { window.__ldCamDone = true; var cp = Q.get('cam').split(',').map(Number); flyTo({ theta: cp[0], phi: cp[1], radius: cp[2], target: new THREE.Vector3(cp[3], cp[4], cp[5]) }, 0.5, 'user'); }   // (lookdev R4) screenshot-harness camera via ?cam=theta,phi,radius,tx,ty,tz
+        if (townReady && Q.get('rot') === '1' && !window.__ldRotDone) { window.__ldRotDone = true; scene.traverse(function (o) { if (o.isGroup && o.position && Math.abs(o.position.x + 8.2) < 0.2 && Math.abs(o.position.z + 6.4) < 0.2) o.rotation.y += Math.PI; }); }   // (lookdev R4) harness: cabin turned to show its back
         if (townReady && Q.get('matcap') === '1' && !window.__ldMatcapDone) { window.__ldMatcapDone = true; scene.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0x737373 }); renderer.setClearColor(0x000000, 1); if (scene.fog) scene.fog.density = 0; scene.traverse(function (o) { if (o.isPoints || o.isSprite || o.isLine) { o.visible = false; return; } if (o.isMesh && o.material && o.material.transparent) { o.visible = false; return; } if (o.isMesh) { var bb2 = new THREE.Box3().setFromObject(o); var sz2 = new THREE.Vector3(); bb2.getSize(sz2); if (Math.max(sz2.x, sz2.y, sz2.z) > 55) o.visible = false; } }); }
         tickInteractives(perfNow);
         tickPeople(perfNow, dt);
