@@ -1445,7 +1445,94 @@
         x.fillStyle = mg; x.fillRect(0, 0, w, h);
         ldBlotches(x, 256, 16, ['rgba(88,102,60,0.30)', 'rgba(60,70,44,0.30)'], 8, 30, rnd);
       });
-      window.__ldStoneMat = function () { var t2 = LD_STONE_TEX.clone(); t2.repeat.set(3, 3); t2.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t2, bumpMap: t2, bumpScale: 0.50, roughnessMap: t2, color: 0xd8dce4, roughness: 0.94 }); };   // (lookdev R6+R9) grain at third scale + deeper relief: R6's 2x2/0.30 still read as flat facet fills in the statue8 crop (item 5)
+      var LD_STONE_TRI_TEX = ldCanvas(512, 512, function (x, w, h) {
+        // (lookdev R10) triplanar-tuned stone: the UV-era canvas carries
+        // 9000 sub-pixel dots that alias into TV static when magnified by
+        // planar projection, so this canvas keeps the same weathering
+        // language at controlled frequencies — low-freq blotches/streaks,
+        // mid-freq grain (2-3.5px), sparse pits.
+        x.fillStyle = '#c6ccd7'; x.fillRect(0, 0, w, h);
+        var rnd = ldRand(421);
+        ldBlotches(x, 512, 80, ['rgba(168,176,190,0.28)', 'rgba(226,231,240,0.24)', 'rgba(140,150,168,0.22)'], 40, 150, rnd);
+        ldBlotches(x, 512, 60, ['rgba(118,128,146,0.22)', 'rgba(238,242,248,0.20)'], 8, 38, rnd);
+        for (var i = 0; i < 34; i++) {
+          x.fillStyle = 'rgba(100,107,124,' + (0.08 + rnd() * 0.08) + ')';
+          var sx = rnd() * 512; x.fillRect(sx, rnd() * 160, 2 + rnd() * 6, 120 + rnd() * 260);
+        }
+        for (var j = 0; j < 5200; j++) { var gs = 2 + rnd() * 1.6; x.fillStyle = rnd() < 0.58 ? 'rgba(84,92,110,' + (0.10 + rnd() * 0.13) + ')' : 'rgba(255,255,255,' + (0.08 + rnd() * 0.10) + ')'; x.fillRect(rnd() * 512, rnd() * 512, gs, gs); }
+        for (var p = 0; p < 240; p++) {
+          var px = rnd() * 512, py = rnd() * 512, pr = 1 + rnd() * 1.8;
+          x.fillStyle = 'rgba(70,78,94,' + (0.16 + rnd() * 0.16) + ')';
+          x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
+        }
+        for (var q = 0; q < 90; q++) { x.fillStyle = 'rgba(240,244,250,' + (0.07 + rnd() * 0.08) + ')'; x.fillRect(rnd() * 512, rnd() * 512, 2 + rnd() * 3, 1.4); }
+      });
+      window.__ldStoneMat = function () {
+        // (lookdev R10) TRIPLANAR stone: the angel GLB's UVs are degenerate
+        // (54.6% of figure faces have zero UV area = 52.1% of the surface),
+        // so UV sampling can only ever print one flat texel per face. The
+        // stone canvas is projected from object-space position on three
+        // planes instead; the model's UVs are never sampled. Diagnosis in
+        // notes.md (statue special section).
+        var m = new THREE.MeshStandardMaterial({ color: 0xd8dce4, roughness: 0.94 });
+        m.onBeforeCompile = function (sh) {
+          sh.uniforms.ldStoneTex = { value: LD_STONE_TRI_TEX };
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\n        varying vec3 vLdPos;\n        varying vec3 vLdNrm;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n        vLdPos = position;\n        vLdNrm = normal;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', `#include <common>
+        varying vec3 vLdPos;
+        varying vec3 vLdNrm;
+        uniform sampler2D ldStoneTex;
+        vec3 ldStoneTri(vec3 p, vec3 n, float sc) {
+          vec3 an = abs(n);
+          vec3 w = an * an * an;
+          w /= (w.x + w.y + w.z);
+          return texture2D(ldStoneTex, p.zy * sc).rgb * w.x
+               + texture2D(ldStoneTex, p.xz * sc).rgb * w.y
+               + texture2D(ldStoneTex, p.xy * sc).rgb * w.z;
+        }
+        vec3 ldStoneTriLod(vec3 p, vec3 n, float sc, float lod) {
+          vec3 an = abs(n);
+          vec3 w = an * an * an;
+          w /= (w.x + w.y + w.z);
+          return textureLod(ldStoneTex, p.zy * sc, lod).rgb * w.x
+               + textureLod(ldStoneTex, p.xz * sc, lod).rgb * w.y
+               + textureLod(ldStoneTex, p.xy * sc, lod).rgb * w.z;
+        }
+        vec3 ldPerturb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy) {
+          vec3 vSigmaX = dFdx(surf_pos);
+          vec3 vSigmaY = dFdy(surf_pos);
+          vec3 R1 = cross(vSigmaY, surf_norm);
+          vec3 R2 = cross(surf_norm, vSigmaX);
+          float fDet = dot(vSigmaX, R1);
+          fDet *= (float(gl_FrontFacing) * 2.0 - 1.0);
+          vec3 vGrad = sign(fDet) * (dHdxy.x * R1 + dHdxy.y * R2);
+          return normalize(abs(fDet) * surf_norm - vGrad);
+        }`)
+            .replace('#include <map_fragment>', `
+        vec3 ldNrmO = normalize(vLdNrm);
+        vec3 ldTex = ldStoneTri(vLdPos, ldNrmO, 1.05) * 0.88 + ldStoneTri(vLdPos, ldNrmO, 2.8) * 0.12;
+        float ldLum = dot(ldTex, vec3(0.3333));
+        vec3 ldRatio = ldTex / vec3(0.776, 0.800, 0.843);
+        diffuseColor.rgb *= 1.0 + (ldRatio - 1.0) * 1.35;
+        float ldH = dot(ldStoneTriLod(vLdPos, ldNrmO, 1.05, 2.5), vec3(0.3333));`)
+            .replace('#include <roughnessmap_fragment>', `
+        float roughnessFactor = roughness;
+        roughnessFactor = clamp(roughnessFactor + (0.62 - ldLum) * 0.18, 0.68, 1.0);`)
+            .replace('#include <normal_fragment_maps>', `
+        {
+          // (R10) bump height comes from a LOD-blurred sample: the raw
+          // texture's screen derivatives are far too hot at close range
+          // (per-pixel normal jitter + blotch iso-line whorls, bisected
+          // in round7), the blurred height gives soft relief only.
+          vec2 ldD = vec2(dFdx(ldH), dFdy(ldH)) * 0.5;
+          normal = ldPerturb(-vViewPosition, normal, ldD);
+        }`);
+        };
+        return m;
+      };   // (lookdev R10) triplanar stone (item 5)
       window.__ldPedMat = function () { return new THREE.MeshStandardMaterial({ map: LD_PED_TEX, bumpMap: LD_PED_TEX, bumpScale: 0.34, roughnessMap: LD_PED_TEX, color: 0xc9ccd2, roughness: 1 }); };   // (lookdev R6) relief + roughness variation (item 5)
       /* ---- eroded snow slab (items 1/7): a sculpted patch whose
          alpha rim is eaten by noise — never a clean geometric
