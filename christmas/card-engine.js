@@ -192,14 +192,29 @@
     'cover-assets/l4-rgba.png': [0.0,0.6491,1.0,0.9777],
     'cover-assets/l4-shadow.png': [0.0,0.654,1.0,0.9942]
   };
-  function trimmedPlaneGeo(w, h, url){
+  // bleed (world units): the plane is grown past the art's alpha
+  // box and the UVs run off the texture edge (clamp-to-edge smears
+  // the border pixels outward). At full tilt the sight line through
+  // the arch window travels tan(tilt) x (mask z - layer z) sideways
+  // before it reaches a layer -- 0.89 for l1 at ry=0.55, 1.19 on the
+  // combined ry+rx diagonal -- so a layer trimmed exactly to its
+  // art leaves a bare strip of back plate inside the window. 1.3 of
+  // bleed covers the diagonal with headroom; the depth mask still
+  // hides the smear at rest, so nothing about the flat view changes.
+  function trimmedPlaneGeo(w, h, url, bleed){
     var b = TRIM[url];
-    if (!b) return { geo: new THREE.PlaneGeometry(w, h), dx: 0, dy: 0 };
+    bleed = bleed || 0;
+    if (!b && !bleed) return { geo: new THREE.PlaneGeometry(w, h), dx: 0, dy: 0 };
     var pad = 0.02;
-    var x0 = Math.max(0, b[0] - pad), y0 = Math.max(0, b[1] - pad);
-    var x1 = Math.min(1, b[2] + pad), y1 = Math.min(1, b[3] + pad);
+    var bx = bleed / w, by = bleed / h;
+    var x0 = (b ? b[0] - pad : 0) - bx, y0 = (b ? b[1] - pad : 0) - by;
+    var x1 = (b ? b[2] + pad : 1) + bx, y1 = (b ? b[3] + pad : 1) + by;
+    if (!bleed){
+      x0 = Math.max(0, x0); y0 = Math.max(0, y0);
+      x1 = Math.min(1, x1); y1 = Math.min(1, y1);
+    }
     var bw = x1 - x0, bh = y1 - y0;
-    if (bw > 0.985 && bh > 0.985)
+    if (bw > 0.985 && bh > 0.985 && !bleed)
       return { geo: new THREE.PlaneGeometry(w, h), dx: 0, dy: 0 };
     var geo = new THREE.PlaneGeometry(w * bw, h * bh);
     var uv = geo.attributes.uv;
@@ -255,7 +270,18 @@
     p.lineTo(-3.25, -5.7);
     return p;
   }
-  var backGeo = new THREE.ShapeGeometry(archPath(new THREE.Shape()));
+  // Back plate: a rectangle oversized past the arch on every side
+  // (+1.3, same margin as the layer bleed). At full tilt the sight
+  // line through the window travels tan(0.55) x (1.45 - -0.35)
+  // ~= 1.10 sideways before it reaches this depth; an arch-exact
+  // plate lets it slip past the plate's edge and out of the scene
+  // entirely (the deep-blue bars at the window's side and bottom).
+  // The depth mask still hides everything outside the arch at rest.
+  var backShape = new THREE.Shape();
+  backShape.moveTo(-4.55, -7.0); backShape.lineTo(4.55, -7.0);
+  backShape.lineTo(4.55, 7.0); backShape.lineTo(-4.55, 7.0);
+  backShape.closePath();
+  var backGeo = new THREE.ShapeGeometry(backShape);
   var back = new THREE.Mesh(backGeo, new THREE.MeshStandardMaterial({
     map: skyTex, bumpMap: skyTex, bumpScale: 0.15, roughness: 1.0, metalness: 0 }));
   back.position.z = -0.35;
@@ -365,7 +391,7 @@
       { n:'l1', x: 0.00, y:-0.50, z:0.00, s:1.00, shadow:false },
       { n:'l2', x:-0.20, y:-0.42, z:0.38, s:1.00, shadow:true  },
       { n:'l3', x: 1.70, y:-0.80, z:0.85, s:0.50, shadow:true  },
-      { n:'l4', x: 0.00, y:-0.45, z:1.35, s:1.00, shadow:true  } ] }
+      { n:'l4', x:-0.08, y:-1.00, z:1.35, s:0.94, shadow:true  } ] }
   };
   function normCv(v){ v = parseInt(v, 10); return (v >= 1 && v <= 5) ? v : 1; }
   function cvFromParams(names){
@@ -424,7 +450,7 @@
         var shMat = new THREE.MeshBasicMaterial({
           map: tex(shUrl, false, dec, 'shadow', 'cov' + myCv),
           transparent:true, depthWrite:false });
-        var shp = trimmedPlaneGeo(6.5*L.s, 13*L.s, shUrl);
+        var shp = trimmedPlaneGeo(6.5*L.s, 13*L.s, shUrl, L.s >= 0.9 ? 1.3 : 0);
         var sh = new THREE.Mesh(shp.geo, shMat);
         sh.position.set(L.x + shp.dx, L.y + shp.dy, L.z - 0.20);
         sh.renderOrder = L.z*10 - 1;
@@ -438,7 +464,7 @@
         normalScale: new THREE.Vector2(1.0, 1.0),
         transparent:true, depthWrite:false, alphaTest:0.015,
         roughness:0.94, metalness:0.0 });
-      var cp = trimmedPlaneGeo(6.5*L.s, 13*L.s, rgbaUrl);
+      var cp = trimmedPlaneGeo(6.5*L.s, 13*L.s, rgbaUrl, L.s >= 0.9 ? 1.3 : 0);
       var m = new THREE.Mesh(cp.geo, mat);
       m.position.set(L.x + cp.dx, L.y + cp.dy, L.z);
       m.renderOrder = L.z*10;
@@ -1191,8 +1217,8 @@
     g.fillStyle = '#f4f1e6';
     g.beginPath(); g.ellipse(70, 122, 56, 12, 0, Math.PI, 0); g.fill();
     g.restore();
-    g.font = '21px Georgia, serif';
-    g.fillStyle = '#8a6f45';
+    g.font = '25px Georgia, serif';
+    g.fillStyle = '#6d5732';
     g.textAlign = 'center';
     g.fillText('25 DEC', w/2, h - 22);
     g.textAlign = 'left';
@@ -1299,13 +1325,17 @@
       if (lines[li]) g.fillText(lines[li], 92, 384 + li * step);
     }
     drawSeal(g, 678, 1186);
-    g.fillStyle = '#463a2a';
-    g.font = '52px ' + hand;
-    g.fillText('To ' + toName, 606, 1330);
-    g.fillText('From ' + fromName, 606, 1414);
-    g.font = '37px ' + hand;
-    g.fillStyle = '#77643f';
-    g.fillText(cardDateStr(), 618, 1484);
+    // Signature block: From + date only. The greeting line at the
+    // top already carries the recipient's name, so the "To" line
+    // that used to sit here read as a duplicated letterhead. From
+    // is drawn larger and darker so the handwriting stays legible
+    // at card size, and the date gets the same treatment.
+    g.fillStyle = '#3a2e1e';
+    g.font = '60px ' + hand;
+    g.fillText('From ' + fromName, 600, 1362);
+    g.font = '44px ' + hand;
+    g.fillStyle = '#5d4a28';
+    g.fillText(cardDateStr(), 612, 1448);
     letterTex.needsUpdate = true;
   }
   drawLetter();
@@ -1337,8 +1367,12 @@
 
   // ================= STATE: tilt + open/close springs =================
   var tan19 = Math.tan(THREE.MathUtils.degToRad(19));
-  var distClosed = Math.max(13.9/(2*tan19), 8.6/(2*tan19*(W/H))) + 1.5;
-  var distOpen = Math.max(13.9/(2*tan19), 16.6/(2*tan19*(W/H))) + 1.5;
+  var distClosed = 0, distOpen = 0;
+  function fitDists(){
+    distClosed = Math.max(13.9/(2*tan19), 8.6/(2*tan19*(W/H))) + 1.5;
+    distOpen = Math.max(13.9/(2*tan19), 16.6/(2*tan19*(W/H))) + 1.5;
+  }
+  fitDists();
   function spring(v, t){ return { v: v, t: t, vel: 0 }; }
   var tiltT = { rx: -0.05, ry: 0.10 }, tiltC = { rx: -0.05, ry: 0.10 }, tiltV = { rx: 0, ry: 0 };
   var ang = spring(0, 0);              // hinge angle: 0 closed -> -PI open
@@ -1480,6 +1514,32 @@
     }
   };
 
+  // Fit follows the holder: rotation, browser chrome showing or
+  // hiding, split view -- camera aspect and both framing distances
+  // are recomputed by the same rule at every size, so the first
+  // reveal, a reopen and a post-rotation view all frame the card
+  // identically (before this, size was read once at init and any
+  // later viewport change left the card cropped or shrunk).
+  function onResize(){
+    var nw = holder.clientWidth, nh = holder.clientHeight;
+    if (!nw || !nh || (nw === W && nh === H)) return;
+    W = nw; H = nh;
+    renderer.setSize(W, H);
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+    fitDists();
+    fxPx = (H * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(19)));
+    [starPts, snowBack, snowFront].forEach(function(p){
+      if (p) p.material.uniforms.uPx.value = fxPx; });
+    if (winSnowMat) winSnowMat.uniforms.uPx.value = fxPx;
+    if (!(typeof gst !== 'undefined' && gst && gst.cover)){
+      cam.t = isOpen ? distOpen : distClosed;
+      if (pose) snapAll();
+    }
+  }
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', function(){ setTimeout(onResize, 60); });
+
   var clock = new THREE.Clock();
   var fxT = 0;
   function stepSpring(s, dt, stiff, damp){
@@ -1535,6 +1595,16 @@
       spine.visible = pv; }  // spine strip belongs to the open spread too:
     // left visible while shut, at full tilt it leaks through the arch
     // window past the layer stack's edge as a blank beige bar
+    // As the cover lands (last eighth of the swing) ease its
+    // tunnel offset home: at rest open, an un-eased cover floats
+    // ~2.5 units behind the left page and parallaxes out from
+    // behind the page's edge as a grey sliver when the open book
+    // is tilted. Settled, the liner rests 0.2 behind the page
+    // board and the sliver is gone; closed framing is untouched
+    // (the ease is a pure function of the hinge angle).
+    var ofrac = THREE.MathUtils.clamp(-ang.v / Math.PI, 0, 1);
+    var gtt = THREE.MathUtils.clamp((ofrac - 0.88) / 0.12, 0, 1);
+    coverInner.position.z = 0.72 - 2.04 * (gtt * gtt * (3 - 2 * gtt));
     hinge.rotation.y = ang.v;
     camera.position.set(0, 0, cam.v);
     shiftGroup.position.x = shX.v;

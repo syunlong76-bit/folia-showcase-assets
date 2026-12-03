@@ -35,6 +35,7 @@
   #grain{ position:absolute; inset:0; pointer-events:none; opacity:.5; mix-blend-mode:multiply;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.5 0 0 0 0 0.42 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
   #to{ margin-top:3.2vh; color:#e8dfc9; font-size:15px; letter-spacing:.55em; text-indent:.55em;
+  #to .to-word{ letter-spacing:.06em; }
     opacity:0; text-shadow:0 1px 8px rgba(0,0,0,.5); white-space:nowrap; transition:opacity .8s ease; }
   #to.show{ opacity:.92; }
   #hint{ margin-top:1.1vh; color:rgba(232,223,201,.38); font-size:11px; letter-spacing:.3em; text-indent:.3em;
@@ -138,7 +139,9 @@
       to: data.to, msg: data.msg, from: data.from, cv: data.cv,
       dateOpt: data.d === 't' ? 'today' : 'xmas' } };
     document.getElementById('envTo').textContent = 'To ' + data.to;
-    document.getElementById('to').textContent = 'To ' + data.to;
+    var toEl0 = document.getElementById('to');
+    toEl0.innerHTML = '<span class="to-word">To</span> ';
+    toEl0.appendChild(document.createTextNode(data.to));
   })();
 </script>
 <script src="assets/three.min.js"></script>
@@ -165,8 +168,23 @@
   }
   musicBtn.addEventListener('click', function(e){ e.stopPropagation(); setMusic(!musicOn); });
 
+  var unsealWanted = false;
   function unseal(){
     if (opened) return;
+    if (!window.__ready){
+      // The card behind the envelope is still loading its textures.
+      // Keep the envelope up until the card can appear whole --
+      // animating it away on a fixed timer used to leave ~3s of
+      // empty stage under a floating title on slow networks.
+      if (!unsealWanted){
+        unsealWanted = true;
+        document.querySelector('.veil-tip').textContent = '正 在 准 备 · 请 稍 候';
+        var iv = setInterval(function(){
+          if (window.__ready){ clearInterval(iv); unseal(); }
+        }, 150);
+      }
+      return;
+    }
     opened = true;
     if (musicOn) bgm.play().catch(function(){});
     sealStamp.classList.add('broken');
