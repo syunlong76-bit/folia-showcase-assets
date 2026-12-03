@@ -362,10 +362,29 @@
     var bw = x1 - x0, bh = y1 - y0;
     if (bw > 0.985 && bh > 0.985 && !bleed)
       return { geo: new THREE.PlaneGeometry(w, h), dx: 0, dy: 0 };
-    var geo = new THREE.PlaneGeometry(w * bw, h * bh);
+    var geo = new THREE.PlaneGeometry(w * bw, h * bh, bleed ? 24 : 1, bleed ? 24 : 1);
     var uv = geo.attributes.uv;
+    // Bleed sampling (fix6): past the art's alpha box the sight line
+    // at tilt runs off the texture edge, and mirrored wrap folds the
+    // edge art back into the window as a visible symmetric strip --
+    // the bands the walkthroughs kept finding on cv5's right edge
+    // (l1's pine, folded at u=1) and c4's arch top. Extending the
+    // canvases (round 3) only moved the fold to the extension's own
+    // edge. So compress the out-of-box UV range by BLEED_K: the bleed
+    // zone now reads the box's outer art stretched (~3.3x) instead of
+    // a mirror fold, and the sampled range stays within ~0.06 of the
+    // box on every layer whatever its canvas margins are.
+    var BK = bleed ? 0.30 : 1;
+    var ax0 = b ? b[0] : 0, ax1 = b ? b[2] : 1;
+    var ay0 = b ? (1 - b[3]) : 0, ay1 = b ? (1 - b[1]) : 1;
+    function compUV(u, lo, hi){
+      if (u < lo) return lo + (u - lo) * BK;
+      if (u > hi) return hi + (u - hi) * BK;
+      return u;
+    }
     for (var i = 0; i < uv.count; i++)
-      uv.setXY(i, x0 + uv.getX(i) * bw, (1 - y1) + uv.getY(i) * bh);
+      uv.setXY(i, compUV(x0 + uv.getX(i) * bw, ax0, ax1),
+                  compUV((1 - y1) + uv.getY(i) * bh, ay0, ay1));
     return { geo: geo,
              dx: ((x0 + x1) / 2 - 0.5) * w,
              dy: (0.5 - (y0 + y1) / 2) * h };
@@ -1452,13 +1471,13 @@
       g.fillText('—— 回信' + (R.from ? ' · ' + R.from : ''), 92, signY);
       window.__letterReply = { lines: rLines, signY: signY };
     }
-    drawSeal(g, 700, 1120);
+    drawSeal(g, 700, 1100);
     // Signature block: From + date only (see card-engine.js note).
-    // Sized by final presentation (148/104px on the 1000px canvas,
-    // right-aligned to x=950, shrink-to-fit, near-black brown).
-    g.fillStyle = '#241806';
+    // Rebalanced in fix6: 82/74px in warm ink browns, block moved
+    // up under the seal (right-aligned to x=950, shrink-to-fit).
+    g.fillStyle = '#40300f';
     var fromLabel = 'From ' + (D.from || '');
-    var fromSize = 148;
+    var fromSize = 82;
     g.font = fromSize + 'px ' + hand;
     var fromW = g.measureText(fromLabel).width;
     if (fromW > 880){
@@ -1466,11 +1485,11 @@
       g.font = fromSize + 'px ' + hand;
       fromW = g.measureText(fromLabel).width;
     }
-    g.fillText(fromLabel, 950 - fromW, 1452);
-    g.font = '104px ' + hand;
-    g.fillStyle = '#2e1f0d';
+    g.fillText(fromLabel, 950 - fromW, 1345);
+    g.font = '74px ' + hand;
+    g.fillStyle = '#57431f';
     var dateLabel = String(D.d || '2026.12.25').replace(/-/g, '.');
-    g.fillText(dateLabel, 950 - g.measureText(dateLabel).width, 1596);
+    g.fillText(dateLabel, 950 - g.measureText(dateLabel).width, 1465);
     letterTex.needsUpdate = true;
   }
   drawLetter();
@@ -1570,14 +1589,17 @@
     }
     holder.addEventListener('pointerdown', function(e){
       preheatTextures();
-      gst = { x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY,
+      if (gst) return;
+      gst = { id: e.pointerId, ptype: e.pointerType,
+              x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY,
               moved: 0, t0: performance.now(), cover: false,
               tilt0: { rx: tiltT.rx, ry: tiltT.ry },
               grabX: 0, baseAng: ang.v, lastT: performance.now(), vel: ang.vel };
     });
     window.addEventListener('pointermove', function(e){
       if (!gst) return;
-      if (e.buttons === 0 && !gst.cover){ gst = null; return; }
+      if (e.pointerId !== gst.id) return;
+      if (e.buttons === 0 && !gst.cover && gst.ptype === 'mouse'){ gst = null; return; }
       var dx = e.clientX - gst.px, dy = e.clientY - gst.py;
       gst.px = e.clientX; gst.py = e.clientY;
       gst.moved += Math.abs(dx) + Math.abs(dy);
@@ -1610,12 +1632,12 @@
       if (g.cover){
         if (performance.now() - g.lastT > 90) g.vel *= 0.25;
         setOpen(ang.v + g.vel * 0.18 < -Math.PI / 2, g.vel);
-      } else if (commit && g.moved < 7 && performance.now() - g.t0 < 500){
+      } else if (commit && Math.hypot(g.px - g.x0, g.py - g.y0) < 10 && performance.now() - g.t0 < 600){
         setOpen(!isOpen);
       }
     }
-    window.addEventListener('pointerup', function(){ gEnd(true); });
-    window.addEventListener('pointercancel', function(){ gEnd(false); });
+    window.addEventListener('pointerup', function(e){ if (gst && e.pointerId !== gst.id) return; gEnd(true); });
+    window.addEventListener('pointercancel', function(e){ if (gst && e.pointerId !== gst.id) return; gEnd(false); });
     window.__openDebug = function(){
       return { ang: Math.round(ang.v * 1000) / 1000,
                vel: Math.round(ang.vel * 1000) / 1000,

@@ -60,6 +60,9 @@
     box-shadow:inset 0 0 0 1px rgba(120,90,40,.28), inset 0 2px 0 rgba(255,255,255,.65);
     transition:opacity .7s ease; }
   #stageVeil.gone{ opacity:0; }
+  #stageThumb{ position:absolute; inset:0; z-index:6; width:100%; height:100%; object-fit:cover;
+    border-radius:6px; pointer-events:none; transition:opacity .6s ease; }
+  #stageThumb.gone{ opacity:0; }
   #grain{ position:fixed; inset:0; z-index:2; pointer-events:none; opacity:.5; mix-blend-mode:multiply;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.5 0 0 0 0 0.42 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
   #to{ margin-top:2.2vh; color:#e8dfc9; font-size:14px; letter-spacing:.55em; text-indent:.55em; }
@@ -287,6 +290,7 @@
       <div id="cardShadow"></div>
       <div id="gl"></div>
       <div id="stageVeil"></div>
+      <img id="stageThumb" alt="">
     </div>
     <div id="to"></div>
   </div>
@@ -448,17 +452,23 @@
     data.cv = cv;
     if (window.CardAPI) CardAPI.setCover(cv);
     window.__makeCover = cv;
-    // The selection frame moves only when the stage has actually
-    // swapped to the new cover (the engine swaps atomically once
-    // the new layer group is ready); until then the old frame
-    // stays on the old slot, so frame and stage never disagree.
+    // Instant feedback (fix6): the frame moves at once and the stage
+    // shows the new cover's pre-rendered still immediately; when the
+    // engine's atomic swap lands, the still cross-fades out. (Round 2
+    // made the frame wait for the swap because the stage kept showing
+    // the old cover for seconds -- frame and picture disagreed, and
+    // the wait read as a dead click. The still removes the wait
+    // without the disagreement.)
+    applySel(cv);
+    var st = document.getElementById('stageThumb');
+    if (st){ st.src = THUMB_DATA[cv]; st.classList.remove('gone'); }
     pendingSel = cv;
     if (selTimer) clearInterval(selTimer);
     selTimer = setInterval(function(){
       if (pendingSel !== cv){ clearInterval(selTimer); selTimer = 0; return; }
       if (window.CardAPI && CardAPI.coverReady()){
         clearInterval(selTimer); selTimer = 0;
-        applySel(cv);
+        if (st) st.classList.add('gone');
       }
     }, 120);
   }
@@ -481,6 +491,11 @@
       slotEls.push(d);
     })(cvi);
   }
+  // First paint (fix6): the stage shows the current cover's still
+  // from the first frame instead of the blank paper veil; the veil
+  // hook below fades it out once the live render is ready.
+  var stageThumbEl = document.getElementById('stageThumb');
+  if (stageThumbEl) stageThumbEl.src = THUMB_DATA[data.cv || 1];
 
   /* music */
   var bgm = document.getElementById('bgm'), musicBtn = document.getElementById('musicBtn');
@@ -663,6 +678,8 @@
       clearInterval(waitReady);
       var sv = document.getElementById('stageVeil');
       if (sv) sv.classList.add('gone');
+      var stv = document.getElementById('stageThumb');
+      if (stv) stv.classList.add('gone');
       if (shot === 'editor'){ applyDemo(); activateTab('text'); }
       else if (shot === 'preview'){ applyDemo(); CardAPI.setOpen(true); }
       else if (shot === 'sealed'){ applyDemo(); forceSealed(); }
