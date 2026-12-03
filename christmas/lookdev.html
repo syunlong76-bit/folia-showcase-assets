@@ -937,7 +937,7 @@
            02:31 the wave AMPLITUDE is raised one size (see
            ribbonTick) and the loose end moves to the top,
            lifted clear of the crown instead of tucked in. */
-        var turns = 3.7, y0 = 1.15, y1 = 8.42, seg = 408, halfW = 0.034;
+        var turns = 3.7, y0 = 1.15, y1 = 8.42, seg = 408, halfW = 0.030;   // (lookdev R6) a touch narrower (items 4/7)
         var posArr = [], idxArr = [], uvArr = [], baseArr = [], radArr = [], tanArr = [], phArr = [], ampArr = [];
         function profR(y) { return TREE_R * Math.pow(Math.max(0.02, 1 - y / TREE_H), 0.82) * 1.06 + 0.30; }
         for (var i = 0; i <= seg; i++) {
@@ -984,9 +984,10 @@
         g.setIndex(idxArr);
         g.computeVertexNormals();
         var m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
-          color: 0xe7d8b0, metalness: 0.0, roughness: 0.85,
+          color: 0xe7d8b0, metalness: 0.0, roughness: 0.9,
           emissive: 0x40300f, emissiveIntensity: 0.30,
-          transparent: true, opacity: 0.85, side: THREE.DoubleSide
+          alphaMap: (function () { var cv = document.createElement('canvas'); cv.width = 1; cv.height = 64; var cx2 = cv.getContext('2d'); var gr2 = cx2.createLinearGradient(0, 0, 0, 64); gr2.addColorStop(0, '#000000'); gr2.addColorStop(0.32, '#ffffff'); gr2.addColorStop(0.68, '#ffffff'); gr2.addColorStop(1, '#000000'); cx2.fillStyle = gr2; cx2.fillRect(0, 0, 1, 64); return new THREE.CanvasTexture(cv); })(),   // (lookdev R6) silk edges feather to nothing across the band (uv.y runs side to side): the hard plate edge that sliced the foliage is gone (items 4/7)
+          transparent: true, opacity: 0.82, side: THREE.DoubleSide
         }));
         scene.add(m);
         var posAttr = g.attributes.position;
@@ -1135,6 +1136,7 @@
             if (pi === ballIdx) { m = m.clone(); m.color.set(0xffffff); m.roughness = 0.32; m.metalness = 0.2; }
             return new THREE.InstancedMesh(p.geo, m, 132);
           });
+          parts.forEach(function (p, pi) { if (pi === ballIdx && window.__ldSmoothBall) p.geo = window.__ldSmoothBall(p.geo); });   // (lookdev R7) the ball shades smooth, no facets (item 4)
           var baubleCols = [0xc22430, 0xd9a441, 0xb8c4d4, 0x2f6e4f];
           var mats = collectMats(132, 1.71, function (i) {
             var s = 0.72 + Math.random() * 0.6;
@@ -1201,7 +1203,7 @@
         // and snow (pale, soft, irregular) is told apart at a
         // glance. Pure colour (MeshBasic) — no new lights.
         var bulbs = new THREE.InstancedMesh(
-          new THREE.SphereGeometry(0.042, 10, 8),
+          new THREE.SphereGeometry(0.042, 16, 12),   // (lookdev R7) smoother strand bulbs (item 4)
           new THREE.MeshBasicMaterial({ color: 0xffffff }), 150);
         var bulbCols = [0xffb340, 0xff4438, 0xffb340, 0x38d165, 0xfff1c9, 0x4d8dff, 0xffb340, 0xff4438];
         for (var bi3 = 0; bi3 < 150; bi3++) {
@@ -1413,26 +1415,38 @@
       var LD_STONE_TEX = ldCanvas(512, 512, function (x, w, h) {
         x.fillStyle = '#c6ccd7'; x.fillRect(0, 0, w, h);
         var rnd = ldRand(421);
-        ldBlotches(x, 512, 80, ['rgba(168,176,190,0.25)', 'rgba(226,231,240,0.22)', 'rgba(140,150,168,0.20)'], 40, 150, rnd);
-        ldBlotches(x, 512, 50, ['rgba(120,130,148,0.16)', 'rgba(238,242,248,0.16)'], 10, 40, rnd);
-        for (var i = 0; i < 22; i++) {
-          x.fillStyle = 'rgba(105,112,128,' + (0.05 + rnd() * 0.06) + ')';
+        ldBlotches(x, 512, 80, ['rgba(168,176,190,0.28)', 'rgba(226,231,240,0.24)', 'rgba(140,150,168,0.22)'], 40, 150, rnd);
+        ldBlotches(x, 512, 60, ['rgba(118,128,146,0.22)', 'rgba(238,242,248,0.20)'], 8, 38, rnd);
+        for (var i = 0; i < 40; i++) {   // weathering streaks, stronger than R4
+          x.fillStyle = 'rgba(100,107,124,' + (0.12 + rnd() * 0.12) + ')';
           var sx = rnd() * 512; x.fillRect(sx, rnd() * 160, 2 + rnd() * 6, 120 + rnd() * 260);
         }
-        for (var j = 0; j < 1600; j++) { x.fillStyle = rnd() < 0.6 ? 'rgba(90,98,115,0.13)' : 'rgba(255,255,255,0.13)'; x.fillRect(rnd() * 512, rnd() * 512, 1.4, 1.4); }
+        for (var j = 0; j < 9000; j++) { x.fillStyle = rnd() < 0.58 ? 'rgba(84,92,110,' + (0.22 + rnd() * 0.30) + ')' : 'rgba(255,255,255,' + (0.18 + rnd() * 0.22) + ')'; x.fillRect(rnd() * 512, rnd() * 512, 1.5, 1.5); }   // (lookdev R6+R9) stone grain: the R6 dose still read flat in the statue8 crop (facet fills dominated), so density/contrast went up again (item 5)
+        for (var p = 0; p < 300; p++) {   // (lookdev R6) pitting: tiny dark pores, some clustered
+          var px = rnd() * 512, py = rnd() * 512, pr = 0.7 + rnd() * 1.6;
+          x.fillStyle = 'rgba(70,78,94,' + (0.30 + rnd() * 0.25) + ')';
+          x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
+          if (rnd() < 0.4) { x.beginPath(); x.arc(px + (rnd() - 0.5) * 9, py + (rnd() - 0.5) * 9, pr * 0.7, 0, 7); x.fill(); }
+        }
+        for (var q = 0; q < 130; q++) { x.fillStyle = 'rgba(240,244,250,' + (0.10 + rnd() * 0.12) + ')'; x.fillRect(rnd() * 512, rnd() * 512, 2 + rnd() * 3, 1.2); }   // pale mineral flecks
       });
       var LD_PED_TEX = ldCanvas(256, 256, function (x, w, h) {
         x.fillStyle = '#878d99'; x.fillRect(0, 0, w, h);
         var rnd = ldRand(97);
         ldBlotches(x, 256, 46, ['rgba(110,116,128,0.30)', 'rgba(168,174,186,0.24)', 'rgba(96,102,114,0.26)'], 24, 90, rnd);
-        for (var j = 0; j < 700; j++) { x.fillStyle = 'rgba(70,76,88,0.16)'; x.fillRect(rnd() * 256, rnd() * 256, 1.3, 1.3); }
+        for (var j = 0; j < 2600; j++) { x.fillStyle = rnd() < 0.6 ? 'rgba(64,70,84,' + (0.16 + rnd() * 0.14) + ')' : 'rgba(230,234,242,' + (0.12 + rnd() * 0.12) + ')'; x.fillRect(rnd() * 256, rnd() * 256, 1.3, 1.3); }   // (lookdev R6) grain lift, same as the figure (item 5)
+        for (var p = 0; p < 130; p++) { var px = rnd() * 256, py = rnd() * 256; x.fillStyle = 'rgba(56,62,74,' + (0.20 + rnd() * 0.18) + ')'; x.beginPath(); x.arc(px, py, 0.6 + rnd() * 1.3, 0, 7); x.fill(); }
+        [0.36, 0.68].forEach(function (fy) {   // (lookdev R6) block joints: a shadow line with a lit lip under it (item 5)
+          x.fillStyle = 'rgba(48,54,66,0.42)'; x.fillRect(0, h * fy, w, 2);
+          x.fillStyle = 'rgba(226,231,240,0.20)'; x.fillRect(0, h * fy + 2, w, 1);
+        });
         var mg = x.createLinearGradient(0, h, 0, h * 0.55);
         mg.addColorStop(0, 'rgba(74,86,52,0.55)'); mg.addColorStop(0.6, 'rgba(84,94,58,0.22)'); mg.addColorStop(1, 'rgba(84,94,58,0)');
         x.fillStyle = mg; x.fillRect(0, 0, w, h);
         ldBlotches(x, 256, 16, ['rgba(88,102,60,0.30)', 'rgba(60,70,44,0.30)'], 8, 30, rnd);
       });
-      window.__ldStoneMat = function () { return new THREE.MeshStandardMaterial({ map: LD_STONE_TEX, bumpMap: LD_STONE_TEX, bumpScale: 0.12, color: 0xd8dce4, roughness: 0.92 }); };
-      window.__ldPedMat = function () { return new THREE.MeshStandardMaterial({ map: LD_PED_TEX, bumpMap: LD_PED_TEX, bumpScale: 0.18, color: 0xc9ccd2, roughness: 1 }); };
+      window.__ldStoneMat = function () { var t2 = LD_STONE_TEX.clone(); t2.repeat.set(3, 3); t2.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t2, bumpMap: t2, bumpScale: 0.50, roughnessMap: t2, color: 0xd8dce4, roughness: 0.94 }); };   // (lookdev R6+R9) grain at third scale + deeper relief: R6's 2x2/0.30 still read as flat facet fills in the statue8 crop (item 5)
+      window.__ldPedMat = function () { return new THREE.MeshStandardMaterial({ map: LD_PED_TEX, bumpMap: LD_PED_TEX, bumpScale: 0.34, roughnessMap: LD_PED_TEX, color: 0xc9ccd2, roughness: 1 }); };   // (lookdev R6) relief + roughness variation (item 5)
       /* ---- eroded snow slab (items 1/7): a sculpted patch whose
          alpha rim is eaten by noise — never a clean geometric
          edge, never a floating dome ---- */
@@ -1660,7 +1674,7 @@
             '  gl_PointSize = (1.1 + aDat.w * 1.1) * (120.0 / -mv.z);',
             '  gl_Position = projectionMatrix * mv;',
             '}'
-          ].join('\\n'),
+          ].join('\n'),
           fragmentShader: [
             'varying float vPh;',
             'void main(){',
@@ -1669,7 +1683,7 @@
             '  vec3 col = mix(vec3(1.0, 0.78, 0.45), vec3(1.0, 0.92, 0.75), vPh);',
             '  gl_FragColor = vec4(col, a);',
             '}'
-          ].join('\\n')
+          ].join('\n')
         });
         var pts = new THREE.Points(geo, mat);
         pts.frustumCulled = false; pts.renderOrder = 6;
@@ -1708,18 +1722,30 @@
       var LD_GLOW_TEX = (function () {
         var c = document.createElement('canvas'); c.width = 256; c.height = 128;
         var x = c.getContext('2d');
-        x.save(); x.translate(128, 6); x.scale(1, 0.46);
-        var g = x.createRadialGradient(0, 0, 6, 0, 0, 132);
-        g.addColorStop(0, 'rgba(255,178,98,0.34)');
-        g.addColorStop(0.55, 'rgba(255,158,80,0.16)');
+        var g = x.createRadialGradient(128, 40, 4, 128, 40, 118);
+        g.addColorStop(0, 'rgba(255,176,96,0.30)');
+        g.addColorStop(0.5, 'rgba(255,158,80,0.13)');
         g.addColorStop(1, 'rgba(255,150,70,0)');
-        x.fillStyle = g; x.beginPath(); x.arc(0, 0, 132, 0, 7); x.fill();
-        x.restore();
+        x.fillStyle = g; x.fillRect(0, 0, 256, 128);
+        // (lookdev R6) erase to zero at ALL four borders: the R4 card
+        // still held alpha at its top edge and read as a pale band
+        // with a hard rim. A light wash must die before the card
+        // ends, in every direction. (item 3)
+        x.globalCompositeOperation = 'destination-out';
+        var et = x.createLinearGradient(0, 0, 0, 40); et.addColorStop(0, 'rgba(0,0,0,1)'); et.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = et; x.fillRect(0, 0, 256, 40);
+        var eb = x.createLinearGradient(0, 128, 0, 82); eb.addColorStop(0, 'rgba(0,0,0,1)'); eb.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = eb; x.fillRect(0, 82, 256, 46);
+        var el = x.createLinearGradient(0, 0, 44, 0); el.addColorStop(0, 'rgba(0,0,0,1)'); el.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = el; x.fillRect(0, 0, 44, 128);
+        var er = x.createLinearGradient(256, 0, 212, 0); er.addColorStop(0, 'rgba(0,0,0,1)'); er.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = er; x.fillRect(212, 0, 44, 128);
+        x.globalCompositeOperation = 'source-over';
         return new THREE.CanvasTexture(c);
       })();
       window.__ldEaveGlow = function (cx, cz, ry, lx, y, lz, len) {
         var w = localToWorld(cx, cz, ry, lx, lz);
-        var m = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.3),
+        var m = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.7),   // (lookdev R6) taller wash card; its alpha is zero at every border now, so the extra height only softens the falloff (item 3)
           new THREE.MeshBasicMaterial({ map: LD_GLOW_TEX, transparent: true, depthWrite: false, fog: true }));
         m.position.set(w[0], y, w[1]);
         m.rotation.y = ry;
@@ -1750,6 +1776,233 @@
         scene.add(im);
       };
       /* ================= end (lookdev R4) block ================= */
+      /* ================= (lookdev R6) ROUND-6 / THIRD REFINEMENT =================
+         Driven line-by-line by the independent round-5 walkthrough
+         verdicts (notes.md, 主聊天走查 round5). Lookdev-only. */
+      /* ---- helpers for real-geometry foliage ---- */
+      function ldPartFromGeo(geo, matrix, cBase, cTip, hRef) {
+        var ng = geo.index ? geo.toNonIndexed() : geo;
+        var p0 = ng.attributes.position;
+        var col = new Float32Array(p0.count * 3);
+        var cb = new THREE.Color(cBase), ct = new THREE.Color(cTip), tmp = new THREE.Color();
+        for (var i = 0; i < p0.count; i++) {
+          var t = hRef > 0 ? Math.max(0, Math.min(1, p0.getY(i) / hRef)) : 0.5;
+          tmp.copy(cb).lerp(ct, t);
+          col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
+        }
+        if (matrix) ng.applyMatrix4(matrix);
+        return { pos: ng.attributes.position.array, nor: ng.attributes.normal.array, col: col };
+      }
+      function ldMergeParts(parts) {
+        var nv = 0; parts.forEach(function (p) { nv += p.pos.length; });
+        var pos = new Float32Array(nv), nor = new Float32Array(nv), col = new Float32Array(nv);
+        var o = 0;
+        parts.forEach(function (p) { pos.set(p.pos, o); nor.set(p.nor, o); col.set(p.col, o); o += p.pos.length; });
+        var g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        return g;
+      }
+      /* one needle tuft: 15 sprayed thin cones + 5 upright heart
+         needles, vertex-gradient dark base -> pale tip. No alpha
+         texture anywhere — at close range there is no fan card,
+         no radial stripe print, no cutout edge to find. */
+      function ldTuftGeo(seed) {
+        var rnd = ldRand(seed), parts = [];
+        var M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3();
+        for (var i = 0; i < 26; i++) {   // (lookdev R8) denser spray
+          var az = rnd() * Math.PI * 2;
+          var pol = (38 + rnd() * 70) * Math.PI / 180;   // (lookdev R8) wider cone of directions: a cloud, not a burst
+          var len = 0.20 + rnd() * 0.16, rad = 0.017 + rnd() * 0.010;   // (lookdev R8) shorter, thicker needles
+          D.set(Math.sin(pol) * Math.cos(az), Math.cos(pol), Math.sin(pol) * Math.sin(az)).normalize();
+          Q.setFromUnitVectors(UP, D);
+          M.compose(new THREE.Vector3(D.x * 0.03, D.y * 0.03, D.z * 0.03), Q, new THREE.Vector3(1, 1, 1));
+          var cg = new THREE.ConeGeometry(rad, len, 4, 1, true);
+          cg.translate(0, len / 2, 0);
+          parts.push(ldPartFromGeo(cg, M, 0x223a24, 0x6f945f, len));   // (lookdev R8) brighter needle gradient (the R6 tuft read too dark under moonlight)
+        }
+        for (var j = 0; j < 7; j++) {   // (lookdev R8)
+          var az2 = rnd() * Math.PI * 2, pol2 = (18 + rnd() * 30) * Math.PI / 180;
+          var len2 = 0.16 + rnd() * 0.12;   // (lookdev R8) shorter heart needles
+          D.set(Math.sin(pol2) * Math.cos(az2), Math.cos(pol2), Math.sin(pol2) * Math.sin(az2)).normalize();
+          Q.setFromUnitVectors(UP, D);
+          M.compose(new THREE.Vector3(0, 0.02, 0), Q, new THREE.Vector3(1, 1, 1));
+          var cg2 = new THREE.ConeGeometry(0.012, len2, 4, 1, true);
+          cg2.translate(0, len2 / 2, 0);
+          parts.push(ldPartFromGeo(cg2, M, 0x223a24, 0x5d8452, len2));   // (lookdev R8)
+        }
+        return ldMergeParts(parts);
+      }
+      /* ---- the plaza tree, third body (items 4/8): trunk + dark
+         core as before, then drooping branch sticks on the same
+         profile curve, each carrying four instanced needle tufts
+         along its length. The particle pool, ribbon, ornaments,
+         star and every egg keep their exact places and radii. ---- */
+      window.__ldTreeSolid = function () {
+        if (window.__ldTreeDone) return; window.__ldTreeDone = true;
+        var grp = new THREE.Group();
+        var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.34, 1.7, 9), new THREE.MeshStandardMaterial({ color: 0x4a3421, roughness: 1 }));
+        trunk.position.y = 0.85; trunk.castShadow = true; grp.add(trunk);
+        var core = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 2.20, 6.9, 11), new THREE.MeshStandardMaterial({ color: 0x223a29, roughness: 1 }));
+        core.position.y = 4.65; grp.add(core);
+        var rndT = ldRand(555), tiers = [];
+        for (var ti = 0; ti < 13; ti++) {
+          var ty = 1.25 + ti * 0.60, tfr = ti / 12, cnt = Math.round(11 - tfr * 4);
+          for (var bi = 0; bi < cnt; bi++) tiers.push({ y: ty, tfr: tfr, a: (bi / cnt) * Math.PI * 2 + ti * 2.4 + (rndT() - 0.5) * 0.5, j: rndT(), j2: rndT() });
+        }
+        var stickParts = [], tuftXforms = [];
+        tiers.forEach(function (s) {
+          var folR = TREE_R * Math.pow(Math.max(0.03, 1 - s.y / TREE_H), 0.82);
+          var r0 = folR * 0.14, rTip = folR * 0.98 + 0.08;   // (lookdev R8) bushier tufts carry the silhouette; sticks end a touch sooner
+          var droop = (0.14 + s.j * 0.13) * (1.12 - s.tfr * 0.45);
+          var ca = Math.cos(s.a), sa = Math.sin(s.a);
+          var B = new THREE.Vector3(ca * r0, s.y, sa * r0);
+          var T = new THREE.Vector3(ca * rTip, s.y - droop, sa * rTip);
+          var Md = B.clone().lerp(T, 0.5); Md.y += 0.05;
+          [[B, Md, 0.030, 0.020], [Md, T, 0.020, 0.010]].forEach(function (sg) {
+            var dir = sg[1].clone().sub(sg[0]); var len = dir.length();
+            var cg = new THREE.CylinderGeometry(sg[3], sg[2], len, 5, 1, true);
+            cg.translate(0, len / 2, 0);
+            var q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+            var m = new THREE.Matrix4().compose(sg[0], q, new THREE.Vector3(1, 1, 1));
+            stickParts.push(ldPartFromGeo(cg, m, 0x3a2a1a, 0x4a3623, len));
+          });
+          [0.26, 0.45, 0.63, 0.80, 0.95].forEach(function (f, fi) {   // (lookdev R8) five tufts per branch, starting nearer the trunk so the dark core stops showing through
+            var u = 1 - f;
+            var p = new THREE.Vector3(
+              u * u * B.x + 2 * u * f * Md.x + f * f * T.x,
+              u * u * B.y + 2 * u * f * Md.y + f * f * T.y,
+              u * u * B.z + 2 * u * f * Md.z + f * f * T.z);
+            var tan = Md.clone().sub(B).multiplyScalar(2 * u).add(T.clone().sub(Md).multiplyScalar(2 * f)).normalize();
+            tuftXforms.push({ p: p, tan: tan, s: (0.95 + s.j2 * 0.35) * (1.18 - s.tfr * 0.32), roll: s.j * 6.28 + fi * 1.7, shade: 0.82 + ((s.j * 7 + fi * 0.37) % 1) * 0.38 });   // (lookdev R8)
+          });
+        });
+        var stickMesh = new THREE.Mesh(ldMergeParts(stickParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+        stickMesh.castShadow = true; grp.add(stickMesh);
+        var im = new THREE.InstancedMesh(ldTuftGeo(777), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), tuftXforms.length);
+        var M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), Qr = new THREE.Quaternion(), Sc = new THREE.Vector3(), UPv = new THREE.Vector3(0, 1, 0), colI = new THREE.Color();
+        tuftXforms.forEach(function (xf, ii) {
+          Qt.setFromUnitVectors(UPv, xf.tan.clone().add(new THREE.Vector3(0, -0.35, 0)).normalize());
+          Qr.setFromAxisAngle(xf.tan, xf.roll);
+          Qt.premultiply(Qr);
+          Sc.set(xf.s, xf.s, xf.s);
+          M.compose(xf.p, Qt, Sc); im.setMatrixAt(ii, M);
+          colI.setScalar(xf.shade); im.setColorAt(ii, colI);
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.castShadow = false; im.frustumCulled = false;
+        grp.add(im);
+        scene.add(grp);
+        window.__ldTreeGrp = grp;
+        window.__ldTreeStats = { branches: tiers.length, tufts: tuftXforms.length };
+      };
+      /* ---- snowman hat, third take (item 1): snow that hugs the
+         hat. Crown = a lathe cap domed on top and skirted a
+         breath down the crown's side; brim = a ring ending AT
+         the brim edge, tipped down over it. All irregularity is
+         jittered INTO the geometry (seeded, static) — no alpha
+         map, so no square plate outline and no dark spots where
+         erosion holes showed the black hat through. ---- */
+      window.__ldSnowmanHat = function (g) {
+        var grp = new THREE.Group();
+        var snowM2 = new THREE.MeshStandardMaterial({ color: 0xe9eff8, roughness: 0.96 });
+        var pts = [];
+        [[0.260, -0.058], [0.263, -0.020], [0.254, 0.0], [0.236, 0.012], [0.200, 0.022], [0.147, 0.029], [0.074, 0.033], [0.0, 0.038]].forEach(function (pr) { pts.push(new THREE.Vector2(pr[0], pr[1])); });   // (lookdev R9) profile REVERSED skirt-first: the R6 order (crown-top first) wound the lathe faces inward, computeVertexNormals pointed into the hat and the dome was backface-culled — the snowman8 readback shows the bare dark crown top. Radii +5% so the skirt clears the crown wall.
+        var cg = new THREE.LatheGeometry(pts, 30);
+        var cp = cg.attributes.position; var crnd = ldRand(4321);
+        var rimPh = crnd() * 9, rimPh2 = crnd() * 9;
+        for (var i = 0; i < cp.count; i++) {
+          var vx = cp.getX(i), vy = cp.getY(i), vz = cp.getZ(i);
+          if (vy < 0.004) {
+            var ang = Math.atan2(vz, vx);
+            var n = Math.sin(ang * 3 + rimPh) * 0.5 + Math.sin(ang * 7 + rimPh2) * 0.35 + Math.sin(ang * 11 + rimPh * 2.3) * 0.2;
+            var rr = Math.sqrt(vx * vx + vz * vz);
+            if (rr > 0.01) { var nr = rr * (1 + n * 0.045); cp.setX(i, Math.cos(ang) * nr); cp.setZ(i, Math.sin(ang) * nr); }
+            cp.setY(i, vy + n * 0.006);
+          }
+        }
+        cg.computeVertexNormals();
+        var crown = new THREE.Mesh(cg, snowM2);
+        crown.position.y = 2.492; crown.receiveShadow = true;
+        grp.add(crown);
+        var bg = new THREE.RingGeometry(0.246, 0.404, 30, 1); bg.rotateX(-Math.PI / 2);
+        var bp = bg.attributes.position; var brnd = ldRand(9182);
+        var bPh = brnd() * 9, bPh2 = brnd() * 9;
+        for (var j = 0; j < bp.count; j++) {
+          var bx = bp.getX(j), bz = bp.getZ(j);
+          var br = Math.sqrt(bx * bx + bz * bz), bang = Math.atan2(bz, bx);
+          var bn = Math.sin(bang * 4 + bPh) * 0.5 + Math.sin(bang * 9 + bPh2) * 0.35 + Math.sin(bang * 15 + bPh * 1.7) * 0.2;
+          if (br > 0.38) { var nbr = br * (1 + bn * 0.030); bp.setX(j, Math.cos(bang) * nbr); bp.setZ(j, Math.sin(bang) * nbr); bp.setY(j, -0.006 - (br - 0.38) * 0.35 + bn * 0.003); }
+          else if (br < 0.26) bp.setY(j, 0.004);
+          else bp.setY(j, bn * 0.0025);
+        }
+        bg.computeVertexNormals();
+        var brimM = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: 0xe9eff8, roughness: 0.96, side: THREE.DoubleSide }));
+        brimM.position.y = 2.209; brimM.receiveShadow = true;
+        grp.add(brimM);
+        g.add(grp);
+        return grp;
+      };
+      /* ---- wire + sockets, rebuildable (item 3): GLB houses
+         record their string runs when their files land, which
+         can be after the first wire pass — so the pass rebuilds
+         whenever the recorded run count changes, and a checker
+         re-runs it for the first ~35 s. window.__ldWireBuiltCount
+         exposes the covered run count for verification. ---- */
+      window.__ldWireSockets = function () {
+        var runs = window.__ldWireRuns || [];
+        if (!runs.length) return;
+        if (window.__ldWireBuiltCount === runs.length && window.__ldWireGroup) return;
+        if (window.__ldWireGroup) { scene.remove(window.__ldWireGroup); window.__ldWireGroup.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }
+        var grp = new THREE.Group();
+        var lp = [], total = 0;
+        runs.forEach(function (run) { total += run.length; for (var i = 0; i + 1 < run.length; i++) { var a = run[i].p, b = run[i + 1].p; lp.push(a[0], a[1] + 0.075, a[2], b[0], b[1] + 0.075, b[2]); } });
+        var lg = new THREE.BufferGeometry();
+        lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lp), 3));
+        var wire = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x14161a, transparent: true, opacity: 0.85 }));
+        wire.frustumCulled = false;
+        grp.add(wire);
+        var im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.020, 0.027, 0.08, 6), new THREE.MeshStandardMaterial({ color: 0x1c1e24, roughness: 0.85 }), total);
+        var M = new THREE.Matrix4(), k = 0;
+        runs.forEach(function (run) { run.forEach(function (pt) { M.makeTranslation(pt.p[0], pt.p[1] + 0.055, pt.p[2]); im.setMatrixAt(k++, M); }); });
+        im.instanceMatrix.needsUpdate = true;
+        im.frustumCulled = false;
+        grp.add(im);
+        scene.add(grp);
+        window.__ldWireGroup = grp;
+        window.__ldWireBuiltCount = runs.length;
+      };
+      (function () { var n = 0; (function chk() { if (window.__ldWireSockets) window.__ldWireSockets(); if (++n < 14) setTimeout(chk, 2500); })(); })();
+      /* ================= end (lookdev R6) block ================= */
+      /* ================= (lookdev R7) ORNAMENT SMOOTHING =================
+         The bauble GLB's ball reads faceted at close range: weld
+         its normals by position so the sphere shades smooth (the
+         cap/hook parts keep their own hard edges). */
+      window.__ldSmoothBall = function (geo) {
+        var g = geo.index ? geo.toNonIndexed() : geo;
+        var p = g.attributes.position, n = g.attributes.normal;
+        if (!n) { g.computeVertexNormals(); n = g.attributes.normal; }
+        var map = new Map(), acc = [];
+        function key(i) { return Math.round(p.getX(i) * 500) + '_' + Math.round(p.getY(i) * 500) + '_' + Math.round(p.getZ(i) * 500); }
+        for (var i = 0; i < p.count; i++) {
+          var k = key(i);
+          if (!map.has(k)) { map.set(k, acc.length); acc.push([0, 0, 0]); }
+          var a = acc[map.get(k)];
+          a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i);
+        }
+        for (var j = 0; j < p.count; j++) {
+          var a2 = acc[map.get(key(j))];
+          var l = Math.sqrt(a2[0] * a2[0] + a2[1] * a2[1] + a2[2] * a2[2]) || 1;
+          n.setXYZ(j, a2[0] / l, a2[1] / l, a2[2] / l);
+        }
+        n.needsUpdate = true;
+        return g;
+      };
+      /* ================= end (lookdev R7) block ================= */
+
+
 
 
       /* ---------------- snow ground: undulating field, flat plaza heart ---------------- */
@@ -2276,13 +2529,14 @@
         var idx = new Uint32Array(n * ni);
         for (var i = 0; i < n; i++) {
           var P = stringPts[i].p, C = stringPts[i].c;
-          var jb = 0.84 + snowHash(P[0], P[1], P[2], 3.7) * 0.16, jh = 0.94 + snowHash(P[0], P[1], P[2], 9.2) * 0.10;
-          var r = Math.min(C[0] * jb * jh, 1.0), g = Math.min(C[1] * jb, 1.0), b = Math.min(C[2] * jb / jh, 1.0);   // (lookdev R4) per-bulb static variation: real bulbs differ slightly; still clamped <= 1.0, no time term (item 3)
+          var jb = 0.74 + snowHash(P[0], P[1], P[2], 3.7) * 0.26, jh = 0.88 + snowHash(P[0], P[1], P[2], 9.2) * 0.22, js = 0.92 + snowHash(P[0], P[1], P[2], 5.1) * 0.16;
+          var r = Math.min(C[0] * jb * jh, 1.0), g = Math.min(C[1] * jb, 1.0), b = Math.min(C[2] * jb / jh, 1.0);   // (lookdev R6) wider static spread — brightness 0.74-1.00, hue 0.88-1.10, size 0.92-1.08: a real string is visibly uneven bulb to bulb; still clamped <= 1.0, no time term (item 3)
           for (var v = 0; v < nv; v++) {
             var o = (i * nv + v) * 3;
-            pos[o] = tp.getX(v) + P[0]; pos[o + 1] = tp.getY(v) + P[1]; pos[o + 2] = tp.getZ(v) + P[2];
+            pos[o] = tp.getX(v) * js + P[0]; pos[o + 1] = tp.getY(v) * js + P[1]; pos[o + 2] = tp.getZ(v) * js + P[2];
             nor[o] = tn.getX(v); nor[o + 1] = tn.getY(v); nor[o + 2] = tn.getZ(v);
-            col[o] = r; col[o + 1] = g; col[o + 2] = b;
+            var glow = 0.86 + 0.22 * (1 - tn.getY(v) * tn.getY(v));   // (lookdev R6) baked translucency: brightest at the filament equator, dimmer at crown and tip — the gradient lives INSIDE each bulb, so it stops reading as a flat matte ball (item 3)
+            col[o] = Math.min(r * glow, 1.0); col[o + 1] = Math.min(g * glow, 1.0); col[o + 2] = Math.min(b * glow, 1.0);
           }
           for (var k = 0; k < ni; k++) idx[i * ni + k] = ti.getX(k) + i * nv;
         }
@@ -2584,7 +2838,7 @@
         // in and out, the base inset is irregular, and a baked
         // vertex-colour AO (0.70 at the contact rim -> 1.0 on
         // top) grounds the sheet on the roof
-        var g = new THREE.BoxGeometry(w, h, d, 8, 1, 6);
+        var g = new THREE.BoxGeometry(w, h, d, 20, 1, 12);   // (lookdev R6) finer edge tessellation: at 8x6 the eave slump stepped in wide scallops (items 5/7)
         var p = g.attributes.position;
         var cols = new Float32Array(p.count * 3);
         for (var i = 0; i < p.count; i++) {
@@ -2592,8 +2846,8 @@
           var nTop = snowNoise3(vx * 1.4 + seed, 0.7, vz * 1.4, seed);
           if (vy > 0) {
             var ex = Math.pow(Math.abs(vx) / (w / 2), 6), ez = Math.pow(Math.abs(vz) / (d / 2), 6);
-            var slumpMod = 0.45 + snowNoise3(vx * 0.9 + seed * 2.3, 3.1, vz * 0.9, seed) * 1.1;
-            var edge = ex * 0.45 * slumpMod + ez * 0.30 * (1.55 - slumpMod * 0.5);
+            var slumpMod = 0.45 + snowNoise3(vx * 1.9 + seed * 2.3, 3.1, vz * 1.9, seed) * 1.1;   // (lookdev R6) slump noise at finer frequency: erosion grain, not scallop lobes
+            var edge = ex * 0.30 * slumpMod + ez * 0.22 * (1.55 - slumpMod * 0.5);   // (lookdev R6) shallower slump overall
             p.setY(i, vy + (nTop - 0.5) * h * 0.8 - edge * h);
             if (ex > 0.55) p.setX(i, vx * (1 + (snowNoise3(vz * 2.2, seed, 6.6, seed) - 0.5) * 0.05));
             if (ez > 0.55) p.setZ(i, vz * (1 + (snowNoise3(vx * 2.2, seed, 9.2, seed) - 0.5) * 0.05));
@@ -2995,17 +3249,15 @@
           var SEG = 3;
           for (var sgi = 0; sgi < SEG; sgi++) {
             var fm = (sgi + 0.5) / SEG;
-            var segLen = slopeLen / SEG * 1.16;   // overlap, so no gap opens at a seam
+            var segLen = slopeLen / SEG * 1.30;   // (lookdev R6) deeper overlap: segment seams stop printing through the sheet (item 5)
             var segY = ridgeY + 0.05 + (eaveY - ridgeY) * fm + (srand() - 0.5) * 0.02;
             var segZ = sgn2 * halfD * fm + sgn2 * (srand() - 0.5) * 0.03;
             var inset = 0.94 + srand() * 0.05;
             snowSlab(g, halfW * 1.78 * inset, 0.09, segLen, 0, segY, segZ, sgn2 * pitch + (srand() - 0.5) * 0.02, 0, 0);
           }
-          var nBlob = 4 + ((srand() * 3) | 0);
-          for (var bi = 0; bi < nBlob; bi++) {
-            var bx = -halfW * 0.85 + (2 * halfW * 0.85) * (bi + 0.5) / nBlob + (srand() - 0.5) * 0.2;
-            snowCap(g, bx, eaveY - 0.01, sgn2 * (halfD + 0.03), 0.16 + srand() * 0.16, 0.05 + srand() * 0.04, 0.13 + srand() * 0.08);
-          }
+          snowCap(g, 0, eaveY - 0.005, sgn2 * (halfD + 0.02), halfW * 0.86, 0.055 + srand() * 0.02, 0.15 + srand() * 0.03);   // (lookdev R6) ONE continuous eave roll — the old row of separate droop domes is what printed the scalloped lower edge (item 5)
+          snowCap(g, -halfW * 0.62, eaveY - 0.012, sgn2 * (halfD + 0.04), 0.20, 0.05, 0.13);
+          snowCap(g, halfW * 0.55, eaveY - 0.014, sgn2 * (halfD + 0.03), 0.16, 0.045, 0.12);
         });
         [-0.55, 0, 0.55].forEach(function (f) {
           var w = localToWorld(cfg.x, cfg.z, cfg.ry, f * halfW * 1.5, 0);
@@ -5697,9 +5949,9 @@
         var c = document.createElement('canvas'); c.width = c.height = S;
         var x = c.getContext('2d');
         var g = x.createRadialGradient(216, 208, 20, 256, 256, 250);
-        g.addColorStop(0, '#f4f8fd');
-        g.addColorStop(0.55, '#cfdcee');
-        g.addColorStop(0.85, '#b3c3da');
+        g.addColorStop(0, '#c3d2e6');   // (lookdev R6+R9) darker base: the R6 dose still blew to a white disc in the moon8 readback — the halo sells the glow, the disc itself must sit at photographic-moon luminance (item 10)
+        g.addColorStop(0.55, '#a7bbd2');   // (lookdev R9)
+        g.addColorStop(0.85, '#8298b4');   // (lookdev R9)
         g.addColorStop(0.985, '#8499b8');
         g.addColorStop(1, 'rgba(132,153,184,0)');
         x.fillStyle = g;
@@ -5721,7 +5973,7 @@
             var ba = mrnd() * Math.PI * 2, bd = mrnd() * m[2] * 0.55, br = m[2] * (0.45 + mrnd() * 0.45);
             var bx = m[0] + Math.cos(ba) * bd, by = m[1] + Math.sin(ba) * bd;
             var mg = x.createRadialGradient(bx, by, 1, bx, by, br);
-            mg.addColorStop(0, 'rgba(102,126,166,0.55)');
+            mg.addColorStop(0, 'rgba(66,86,124,0.74)');   // (lookdev R9) deeper maria cores (item 10)
             mg.addColorStop(1, 'rgba(122,144,178,0)');
             x.fillStyle = mg;
             x.beginPath(); x.arc(bx, by, br, 0, Math.PI * 2); x.fill();
@@ -5733,7 +5985,7 @@
           var ca = mrnd() * Math.PI * 2, cd = Math.sqrt(mrnd()) * 218;
           var cxp = 256 + Math.cos(ca) * cd, cyp = 256 + Math.sin(ca) * cd;
           var cr = 3 + mrnd() * mrnd() * 13;
-          x.fillStyle = 'rgba(88,108,146,0.42)';
+          x.fillStyle = 'rgba(62,82,118,0.62)';   // (lookdev R9) deeper crater bowls (item 10)
           x.beginPath(); x.arc(cxp, cyp, cr, 0, Math.PI * 2); x.fill();
           x.strokeStyle = 'rgba(240,246,255,0.45)';
           x.lineWidth = Math.max(1, cr * 0.16);
@@ -5757,7 +6009,7 @@
       var moonPos = new THREE.Vector3(-58, 37, -54);   // (lookdev R4) raised to ~25 deg on the key light azimuth: the moon you see is the moon that lights (items 2+10)   // azimuth between the default view axis and the light's own azimuth, ~13° up: inside the default framing, upper left
       var moonDisc = new THREE.Mesh(
         new THREE.CircleGeometry(4.2, 40),
-        new THREE.MeshBasicMaterial({ map: moonTexture(), transparent: true, fog: false, depthWrite: false, color: 0xe9effa })   // (lookdev R4) stop multiplying the moon texture into the blue dark
+        new THREE.MeshBasicMaterial({ map: moonTexture(), transparent: true, fog: false, depthWrite: false, color: 0xc9d6ea })   // (lookdev R9) multiplier down with the darker texture (item 10)
       );
       moonDisc.position.copy(moonPos);
       moonDisc.lookAt(0, 3, 0);
