@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>皮影 · 和谐验证帧 v1</title>
+<style>
+  html,body{margin:0;padding:0;background:#0d0805;height:100%;overflow:hidden}
+  #wall{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(120% 90% at 50% 42%, #241407 0%, #150c04 55%, #070302 100%)}
+  #stage{position:relative;width:1600px;height:1000px;flex:none;transform-origin:center center;
+    background:#1a0f06;overflow:hidden;box-shadow:0 0 120px rgba(0,0,0,.85)}
+  .layer{position:absolute;inset:0;width:1600px;height:1000px;pointer-events:none}
+  .layer img{width:100%;height:100%;display:block}
+  /* 场景密度分级：远压剪影+雾，中景压暗，近景只做暗框 */
+  #far{filter:brightness(.40) saturate(.72) sepia(.28) blur(1.3px)}
+  #hazeFar{position:absolute;inset:0;background:linear-gradient(180deg, rgba(64,38,14,.42) 0%, rgba(46,26,10,.18) 45%, rgba(30,16,6,.30) 100%)}
+  #moonL{opacity:.42;filter:brightness(.88) saturate(.8) sepia(.2)}
+  #waterL{filter:brightness(.47) saturate(.78) sepia(.22)}
+  #midL{filter:brightness(.46) saturate(.8) sepia(.24)}
+  #nearL{filter:brightness(.30) saturate(.66) sepia(.3)}
+  /* 人物 */
+  .char{position:absolute;transform-origin:0 0}
+  .char .glow{position:absolute;border-radius:50%;filter:blur(30px);background:radial-gradient(closest-side, rgba(255,178,92,.34), rgba(255,150,60,.10) 60%, transparent 72%)}
+  .char .parts{position:absolute;inset:0;filter:saturate(1.04) brightness(1.05) sepia(.13) drop-shadow(0 0 16px rgba(255,176,92,.30))}
+  .grp{position:absolute;left:0;top:0}
+  .part{position:absolute;background-size:100% 100%;background-repeat:no-repeat}
+  .char svg.rods{position:absolute;inset:0;overflow:visible}
+  .gshadow{position:absolute;border-radius:50%;background:radial-gradient(closest-side, rgba(0,0,0,.5), transparent 70%);filter:blur(6px)}
+  /* 光 */
+  #backGlow{position:absolute;left:0;top:0;width:1600px;height:1000px;mix-blend-mode:screen;
+    background:radial-gradient(560px 430px at 47% 41%, rgba(255,186,102,.5), rgba(255,150,64,.16) 55%, transparent 75%)}
+  #lanternGlow{position:absolute;width:340px;height:340px;left:548px;top:233px;border-radius:50%;mix-blend-mode:screen;
+    background:radial-gradient(closest-side, rgba(255,214,140,.85), rgba(255,170,80,.28) 55%, transparent 72%);filter:blur(4px)}
+  #refl{position:absolute;left:0;top:0;width:1600px;height:1000px;mix-blend-mode:screen;opacity:.5;
+    background:
+      radial-gradient(300px 60px at 45% 88%, rgba(255,180,96,.20), transparent 70%),
+      radial-gradient(420px 46px at 74% 84%, rgba(255,226,170,.13), transparent 70%)}
+  /* 全场统一光色罩 + 暗角 */
+  #wash{position:absolute;inset:0;mix-blend-mode:soft-light;background:radial-gradient(90% 80% at 50% 40%, #ffb46a 0%, #8a5a28 55%, #2a1606 100%)}
+  #vig{position:absolute;inset:0;background:radial-gradient(105% 92% at 50% 42%, transparent 52%, rgba(16,7,1,.38) 82%, rgba(5,2,0,.78) 100%)}
+  #grain{position:absolute;inset:0;opacity:.05;mix-blend-mode:overlay;background-image:repeating-linear-gradient(0deg,#000 0 1px,#fff 1px 2px)}
+</style>
+</head>
+<body>
+<div id="wall"><div id="stage">
+  <div class="layer" id="far"><img src="piying-assets-v3/jiang-far.webp"></div>
+  <div id="hazeFar"></div>
+  <div class="layer" id="moonL"><img src="piying-assets-v3/jiang-moon.webp"></div>
+  <div class="layer" id="waterL"><img src="piying-assets-v3/jiang-water.webp"></div>
+  <div class="layer" id="midL"><img src="piying-assets-v3/jiang-mid.webp"></div>
+  <div id="backGlow"></div>
+  <div id="chars"></div>
+  <div id="lanternGlow"></div>
+  <div id="refl"></div>
+  <div class="layer" id="nearL"><img src="piying-assets-v3/jiang-near.webp"></div>
+  <div id="wash"></div>
+  <div id="vig"></div>
+  <div id="grain"></div>
+</div></div>
+<script>
+const DATA = {"huyao": {"canvas": [1392, 1422], "parts": {"head": {"file": "huyao-part-head.webp", "box": [420, 71, 543, 313], "pivot": [403.7, 284.4], "z": 39}, "earF": {"file": "huyao-part-earF.webp", "box": [441, 15, 474, 71], "pivot": [417.6, 128.0], "z": 38}, "earB": {"file": "huyao-part-earB.webp", "box": [474, 6, 571, 157], "pivot": [501.1, 128.0], "z": 37}, "hair": {"file": "huyao-part-hair.webp", "box": [508, 45, 724, 328], "pivot": [556.8, 170.6], "z": 36}, "hairOrn": {"file": "huyao-part-hairOrn.webp", "box": [699, 56, 797, 249], "pivot": [584.6, 142.2], "z": 35}, "hairRibbon": {"file": "huyao-part-hairRibbon.webp", "box": [550, 242, 752, 432], "pivot": [612.5, 270.2], "z": 34}, "lantern": {"file": "huyao-part-lantern.webp", "box": [6, 267, 209, 569], "pivot": [153.1, 284.4], "z": 33}, "lanternTassel": {"file": "huyao-part-lanternTassel.webp", "box": [42, 569, 122, 723], "pivot": [69.6, 540.4], "z": 32}, "handF": {"file": "huyao-part-handF.webp", "box": [209, 268, 265, 342], "pivot": [208.8, 270.2], "z": 31}, "sleeveF1": {"file": "huyao-part-sleeveF1.webp", "box": [200, 304, 362, 637], "pivot": [264.5, 327.1], "z": 30}, "sleeveF2": {"file": "huyao-part-sleeveF2.webp", "box": [222, 583, 376, 838], "pivot": [278.4, 625.7], "z": 29}, "sleeveBead": {"file": "huyao-part-sleeveBead.webp", "box": [246, 834, 293, 955], "pivot": [236.6, 796.3], "z": 28}, "flowerChest": {"file": "huyao-part-flowerChest.webp", "box": [362, 377, 502, 541], "pivot": [403.7, 440.8], "z": 27}, "torso": {"file": "huyao-part-torso.webp", "box": [362, 272, 599, 612], "pivot": [445.4, 568.8], "z": 26}, "armB1": {"file": "huyao-part-armB1.webp", "box": [557, 321, 661, 541], "pivot": [501.1, 341.3], "z": 25}, "armB2": {"file": "huyao-part-armB2.webp", "box": [513, 521, 752, 740], "pivot": [570.7, 540.4], "z": 24}, "handB": {"file": "huyao-part-handB.webp", "box": [651, 623, 766, 740], "pivot": [654.2, 654.1], "z": 23}, "peony": {"file": "huyao-part-peony.webp", "box": [376, 588, 529, 726], "pivot": [417.6, 611.5], "z": 22}, "sash": {"file": "huyao-part-sash.webp", "box": [463, 514, 629, 754], "pivot": [501.1, 568.8], "z": 21}, "skirtR1": {"file": "huyao-part-skirtR1.webp", "box": [293, 715, 474, 1039], "pivot": [361.9, 654.1], "z": 20}, "skirtCream": {"file": "huyao-part-skirtCream.webp", "box": [293, 753, 488, 1152], "pivot": [375.8, 824.8], "z": 19}, "skirtR2": {"file": "huyao-part-skirtR2.webp", "box": [401, 810, 627, 1278], "pivot": [459.4, 910.1], "z": 18}, "skirtG1": {"file": "huyao-part-skirtG1.webp", "box": [467, 725, 738, 1011], "pivot": [542.9, 739.4], "z": 17}, "skirtG2": {"file": "huyao-part-skirtG2.webp", "box": [604, 838, 810, 1143], "pivot": [612.5, 910.1], "z": 16}, "skirtTail1": {"file": "huyao-part-skirtTail1.webp", "box": [576, 1055, 1054, 1387], "pivot": [668.2, 1109.2], "z": 15}, "legF1": {"file": "huyao-part-legF1.webp", "box": [202, 1010, 362, 1181], "pivot": [264.5, 995.4], "z": 14}, "shinF": {"file": "huyao-part-shinF.webp", "box": [216, 1130, 446, 1323], "pivot": [306.2, 1222.9], "z": 13}, "shoeF": {"file": "huyao-part-shoeF.webp", "box": [138, 1271, 328, 1377], "pivot": [292.3, 1279.8], "z": 12}, "legB": {"file": "huyao-part-legB.webp", "box": [567, 1187, 617, 1229], "pivot": [584.6, 1123.4], "z": 11}, "shoeB": {"file": "huyao-part-shoeB.webp", "box": [440, 1262, 768, 1417], "pivot": [612.5, 1279.8], "z": 10}, "tail8": {"file": "huyao-part-tail8.webp", "box": [627, 455, 794, 697], "pivot": [682.1, 568.8], "z": 9}, "tail1": {"file": "huyao-part-tail1.webp", "box": [660, 102, 1101, 576], "pivot": [751.7, 426.6], "z": 8}, "tail4": {"file": "huyao-part-tail4.webp", "box": [766, 503, 1045, 726], "pivot": [779.5, 597.2], "z": 7}, "tail2": {"file": "huyao-part-tail2.webp", "box": [898, 301, 1318, 614], "pivot": [863.0, 540.4], "z": 6}, "tail9": {"file": "huyao-part-tail9.webp", "box": [703, 756, 850, 1010], "pivot": [696.0, 796.3], "z": 5}, "tail3": {"file": "huyao-part-tail3.webp", "box": [838, 447, 1387, 910], "pivot": [918.7, 668.3], "z": 4}, "tail5": {"file": "huyao-part-tail5.webp", "box": [725, 726, 1176, 911], "pivot": [863.0, 739.4], "z": 3}, "tail6": {"file": "huyao-part-tail6.webp", "box": [720, 735, 1287, 1039], "pivot": [863.0, 867.4], "z": 2}, "tail7": {"file": "huyao-part-tail7.webp", "box": [706, 735, 1358, 1251], "pivot": [863.0, 967.0], "z": 1}}, "rods": [{"attach": [403.7, 284.4], "end": [306.2, 28.4]}, {"attach": [181.0, 270.2], "end": [41.8, 128.0]}, {"attach": [570.7, 526.1], "end": [751.7, 369.7]}]}, "shusheng": {"canvas": [1501, 1433], "parts": {"head": {"file": "shusheng-part-head.webp", "box": [615, 6, 865, 287], "pivot": [705.5, 272.3], "z": 29}, "capRibbon1": {"file": "shusheng-part-capRibbon1.webp", "box": [839, 140, 967, 190], "pivot": [825.5, 157.6], "z": 28}, "capRibbon2": {"file": "shusheng-part-capRibbon2.webp", "box": [817, 176, 1016, 306], "pivot": [825.5, 200.6], "z": 27}, "fan": {"file": "shusheng-part-fan.webp", "box": [6, 234, 467, 488], "pivot": [270.2, 458.6], "z": 26}, "handF": {"file": "shusheng-part-handF.webp", "box": [179, 455, 376, 520], "pivot": [420.3, 444.2], "z": 25}, "sleeveF1": {"file": "shusheng-part-sleeveF1.webp", "box": [230, 405, 586, 602], "pivot": [540.4, 429.9], "z": 24}, "sleeveF2": {"file": "shusheng-part-sleeveF2.webp", "box": [332, 530, 616, 860], "pivot": [510.3, 573.2], "z": 23}, "collar": {"file": "shusheng-part-collar.webp", "box": [633, 218, 848, 330], "pivot": [705.5, 272.3], "z": 22}, "torso": {"file": "shusheng-part-torso.webp", "box": [557, 264, 934, 597], "pivot": [705.5, 573.2], "z": 21}, "belt": {"file": "shusheng-part-belt.webp", "box": [616, 576, 886, 636], "pivot": [705.5, 573.2], "z": 20}, "pendant": {"file": "shusheng-part-pendant.webp", "box": [690, 631, 871, 774], "pivot": [750.5, 601.9], "z": 19}, "strap1": {"file": "shusheng-part-strap1.webp", "box": [506, 631, 644, 967], "pivot": [555.4, 587.5], "z": 18}, "strap2": {"file": "shusheng-part-strap2.webp", "box": [633, 631, 946, 1018], "pivot": [690.5, 601.9], "z": 17}, "sleeveB1": {"file": "shusheng-part-sleeveB1.webp", "box": [886, 378, 1066, 617], "pivot": [870.6, 415.6], "z": 16}, "sleeveB2": {"file": "shusheng-part-sleeveB2.webp", "box": [865, 539, 1246, 717], "pivot": [960.6, 530.2], "z": 15}, "sleeveB3": {"file": "shusheng-part-sleeveB3.webp", "box": [860, 638, 1313, 923], "pivot": [990.7, 673.5], "z": 14}, "sleeveB4": {"file": "shusheng-part-sleeveB4.webp", "box": [1281, 656, 1496, 844], "pivot": [1275.8, 659.2], "z": 13}, "sleeveB5": {"file": "shusheng-part-sleeveB5.webp", "box": [1118, 800, 1450, 989], "pivot": [1140.8, 802.5], "z": 12}, "skirtF": {"file": "shusheng-part-skirtF.webp", "box": [557, 739, 796, 1176], "pivot": [660.4, 788.1], "z": 11}, "skirtLace": {"file": "shusheng-part-skirtLace.webp", "box": [558, 1149, 596, 1176], "pivot": [555.4, 874.1], "z": 10}, "skirtMid": {"file": "shusheng-part-skirtMid.webp", "box": [782, 830, 991, 1061], "pivot": [810.5, 745.2], "z": 9}, "skirtInner": {"file": "shusheng-part-skirtInner.webp", "box": [626, 1024, 916, 1284], "pivot": [735.5, 1060.4], "z": 8}, "robeTail": {"file": "shusheng-part-robeTail.webp", "box": [887, 869, 1262, 1184], "pivot": [870.6, 816.8], "z": 7}, "thighF": {"file": "shusheng-part-thighF.webp", "box": [573, 1156, 683, 1247], "pivot": [660.4, 816.8], "z": 6}, "shinF": {"file": "shusheng-part-shinF.webp", "box": [565, 1247, 729, 1376], "pivot": [645.4, 1232.4], "z": 5}, "shoeF": {"file": "shusheng-part-shoeF.webp", "box": [497, 1346, 718, 1428], "pivot": [645.4, 1347.0], "z": 4}, "thighB": {"file": "shusheng-part-thighB.webp", "box": [888, 1033, 1006, 1190], "pivot": [870.6, 816.8], "z": 3}, "shinB": {"file": "shusheng-part-shinB.webp", "box": [841, 1116, 1072, 1290], "pivot": [945.6, 1175.1], "z": 2}, "shoeB": {"file": "shusheng-part-shoeB.webp", "box": [982, 1163, 1145, 1403], "pivot": [1020.7, 1261.0], "z": 1}}, "rods": [{"attach": [705.5, 272.3], "end": [540.4, 14.3]}, {"attach": [270.2, 458.6], "end": [60.0, 315.3]}, {"attach": [960.6, 501.6], "end": [1200.8, 315.3]}]}};
+const ASSET = 'piying-assets-v3';
+
+/* 关节组：{parts:[..], pivot:[x,y], deg, children:[组..]}；组内 z 连续，嵌套实现真 FK */
+const GROUPS = {
+  huyao: [
+    {parts:['head','earF','earB','hair','hairOrn','hairRibbon'], pivot:[403.7,284.4], deg:3},
+    {parts:['lantern','lanternTassel','handF','sleeveF1','sleeveF2','sleeveBead'], pivot:[264.5,327.1], deg:-6},
+    {parts:['armB1','armB2','handB'], pivot:[501.1,341.3], deg:2},
+    {parts:['tail1'], pivot:[751.7,426.6], deg:-2},
+    {parts:['tail2'], pivot:[863.0,540.4], deg:-1.5},
+    {parts:['tail3'], pivot:[918.7,668.3], deg:1.5},
+    {parts:['tail4'], pivot:[779.5,597.2], deg:-2},
+    {parts:['tail5'], pivot:[863.0,739.4], deg:2},
+    {parts:['tail6'], pivot:[863.0,867.4], deg:2.5},
+    {parts:['tail7'], pivot:[863.0,967.0], deg:3},
+    {parts:['tail8'], pivot:[682.1,568.8], deg:-2},
+    {parts:['tail9'], pivot:[696.0,796.3], deg:1.5}
+  ],
+  shusheng: [
+    {parts:['collar','torso','belt','pendant','strap1','strap2','sleeveF1',
+            'sleeveB1','sleeveB2','sleeveB3','sleeveB4','sleeveB5'],
+     pivot:[705.5,573.2], deg:-8,
+     children:[
+       {parts:['head','capRibbon1','capRibbon2'], pivot:[705.5,272.3], deg:-5},
+       {parts:['sleeveF2'], pivot:[510.3,544.5], deg:9,
+        children:[ {parts:['handF'], pivot:[510.3,544.5], deg:0,
+                    children:[ {parts:['fan'], pivot:[270.2,458.6], deg:26} ]} ]}
+     ]}
+  ]
+};
+
+function partDiv(c, pk){
+  const p = c.parts[pk];
+  const d = document.createElement('div');
+  d.className='part';
+  const [x0,y0,x1,y1] = p.box;
+  d.style.left=x0+'px'; d.style.top=y0+'px';
+  d.style.width=(x1-x0)+'px'; d.style.height=(y1-y0)+'px';
+  d.style.zIndex=p.z;
+  d.style.backgroundImage=`url(${ASSET}/${p.file})`;
+  return d;
+}
+function groupEl(c, g){
+  const [cw, ch] = c.canvas;
+  const el = document.createElement('div');
+  el.className='grp';
+  el.style.width=cw+'px'; el.style.height=ch+'px';
+  el.style.transformOrigin = g.pivot[0]+'px '+g.pivot[1]+'px';
+  el.style.transform = `rotate(${g.deg}deg)`;
+  el.style.zIndex = Math.max(...g.parts.map(k=>c.parts[k].z), ...((g.children||[]).map(k=>99)));
+  for (const pk of g.parts) el.appendChild(partDiv(c, pk));
+  for (const cg of (g.children||[])) el.appendChild(groupEl(c, cg));
+  return el;
+}
+
+function buildChar(key, opt){
+  const c = DATA[key];
+  const [cw, ch] = c.canvas;
+  const wrap = document.createElement('div');
+  wrap.className = 'char';
+  wrap.style.width = cw+'px'; wrap.style.height = ch+'px';
+  const glow = document.createElement('div'); glow.className='glow';
+  glow.style.left = (cw*0.08)+'px'; glow.style.top = (ch*0.10)+'px';
+  glow.style.width = (cw*0.84)+'px'; glow.style.height = (ch*0.78)+'px';
+  wrap.appendChild(glow);
+  const parts = document.createElement('div'); parts.className='parts';
+  if (opt.underlay){
+    const u = document.createElement('div');
+    u.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;filter:blur(1.2px) brightness(.98);background:url('+ASSET+'/'+key+'-full.webp) 0 0/100% 100% no-repeat;';
+    if (opt.uclip) u.style.clipPath = opt.uclip;
+    parts.appendChild(u);
+  }
+  if (opt.dim){ parts.style.filter='saturate(0.98) brightness(0.96) sepia(.16) drop-shadow(0 0 12px rgba(255,176,92,.22))'; glow.style.opacity=.55; }
+  const grouped = new Set();
+  const groups = GROUPS[key] || [];
+  for (const g of groups){
+    const mark = (gg)=>{ gg.parts.forEach(k=>grouped.add(k)); (gg.children||[]).forEach(mark); };
+    mark(g);
+  }
+  for (const g of groups) parts.appendChild(groupEl(c, g));
+  for (const pk of Object.keys(c.parts)) if (!grouped.has(pk)) parts.appendChild(partDiv(c, pk));
+  wrap.appendChild(parts);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('class','rods');
+  svg.setAttribute('width', cw); svg.setAttribute('height', ch);
+  svg.setAttribute('viewBox', `0 0 ${cw} ${ch}`);
+  for (const r of c.rods){
+    const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+    ln.setAttribute('x1', r.attach[0]); ln.setAttribute('y1', r.attach[1]);
+    ln.setAttribute('x2', r.end[0]); ln.setAttribute('y2', r.end[1]);
+    ln.setAttribute('stroke','rgba(43,28,15,.5)'); ln.setAttribute('stroke-width','4');
+    ln.setAttribute('stroke-linecap','round');
+    svg.appendChild(ln);
+  }
+  wrap.appendChild(svg);
+  wrap.style.transform = opt.transform;
+  wrap.style.left = opt.x+'px'; wrap.style.top = opt.y+'px';
+  wrap.style.zIndex = opt.z;
+  return wrap;
+}
+
+const chars = document.getElementById('chars');
+function shadow(x,y,w){
+  const s=document.createElement('div'); s.className='gshadow';
+  s.style.left=x+'px'; s.style.top=y+'px'; s.style.width=w+'px'; s.style.height='46px';
+  chars.appendChild(s);
+}
+shadow(90, 804, 460);
+shadow(600, 806, 520);
+chars.appendChild(buildChar('shusheng', {x:655, y:239, z:3, transform:'scale(-0.415, 0.415)', dim:true, underlay:true, uclip:'inset(52% 0 0 0)'}));
+chars.appendChild(buildChar('huyao', {x:672, y:223, z:4, transform:'scale(0.43)', underlay:true}));
+
+function fit(){
+  const st = document.getElementById('stage');
+  const q = new URLSearchParams(location.search);
+  if (q.has('export')) { st.style.transform='none'; return; }
+  if (q.has('nomoon')) document.getElementById('moonL').style.display='none';
+  const s = Math.min(innerWidth/1600, innerHeight/1000);
+  st.style.transform = `scale(${s})`;
+}
+addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>
