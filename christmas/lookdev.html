@@ -1708,7 +1708,7 @@
          registry. */
       window.__ldBranchSnowGeo = function () {
         if (window.__ldBranchSnowCache) return window.__ldBranchSnowCache;
-        var geo = new THREE.SphereGeometry(1, 13, 9);
+        var geo = new THREE.SphereGeometry(1, 10, 7);   // (lookdev R16) the branch-snow patch at 10x7 instead of 13x9 (round 10, item 3): 208 -> 120 tris per patch across ~1,800 pine/tree patches (~158k tris); the rim read is carried by the erosion noise, not the segment count
         var pos = geo.attributes.position;
         var cols = new Float32Array(pos.count * 3);
         for (var i = 0; i < pos.count; i++) {
@@ -1839,8 +1839,8 @@
           for (var ci = 0; ci < part.col.length; ci++) part.col[ci] *= shade;
           parts.push(part);
         }
-        for (var i = 0; i < 13; i++) needle(0.085 + rnd() * 0.05, 0.0038, 0.5 + rnd() * 0.75, rnd() * Math.PI * 2, 0.8 + rnd() * 0.45);
-        for (var j = 0; j < 4; j++) needle(0.05 + rnd() * 0.03, 0.003, 0.15 + rnd() * 0.3, rnd() * Math.PI * 2, 0.55 + rnd() * 0.2);
+        for (var i = 0; i < 11; i++) needle(0.085 + rnd() * 0.05, 0.0038, 0.5 + rnd() * 0.75, rnd() * Math.PI * 2, 0.8 + rnd() * 0.45);   // (lookdev R16) two fewer spray needles per pine tuft (round 10, item 3): the tuft keeps its spray silhouette; the pine complex sheds ~120k tris across the main and shadow passes
+        for (var j = 0; j < 3; j++) needle(0.05 + rnd() * 0.03, 0.003, 0.15 + rnd() * 0.3, rnd() * Math.PI * 2, 0.55 + rnd() * 0.2);   // (lookdev R16) one fewer core needle per pine tuft (round 10, item 3)
         var g = ldMergeParts(parts);
         window.__ldPineTuftLiteCache = g;
         return g;
@@ -1964,6 +1964,32 @@
         window.__ldPineReplaced = true;
       };
       /* ================= end (lookdev R12) block ================= */
+      /* ================= (lookdev R16) block =================
+         Round 10 performance pass: the town's 132 ornament balls
+         arrive from their GLB as 40x28-segment spheres — 2,160
+         triangles for a 9 cm ball, 285k tris town-wide, the
+         single largest avoidable vertex load in the scene (R10
+         probe, driverR10c). Swap the instanced geometry for the
+         same ball at 12x9: same radius, same material, same
+         instance matrices; beyond half a metre the silhouette
+         step is sub-pixel. Polled for the GLB's landing window,
+         because the ornaments arrive asynchronously. */
+      (function () {
+        var n = 0, total = 0;
+        (function chk() {
+          scene.traverse(function (o) {
+            if (o.isInstancedMesh && o.geometry && o.geometry.type === 'SphereGeometry' && o.geometry.parameters && o.geometry.parameters.widthSegments >= 32 && o.geometry.parameters.radius < 0.12) {
+              var r = o.geometry.parameters.radius;
+              o.geometry = new THREE.SphereGeometry(r, 12, 9);
+              total++;
+            }
+          });
+          if (total) window.__ldOrnamentDecimated = total;
+          if (++n < 40) setTimeout(chk, 800);
+        })();
+      })();
+      /* ================= end (lookdev R16) block ================= */
+
 
 
       window.__ldPedMat = function () { return new THREE.MeshStandardMaterial({ map: LD_PED_TEX, bumpMap: LD_PED_TEX, bumpScale: 0.34, roughnessMap: LD_PED_TEX, color: 0xc9ccd2, roughness: 1 }); };   // (lookdev R6) relief + roughness variation (item 5)
@@ -2174,7 +2200,7 @@
         for (var i = 0; i < N; i++) {
           var y = 0.5 + Math.pow(rnd(), 0.8) * 8.1;
           var folR = TREE_R * Math.pow(Math.max(0.03, 1 - y / TREE_H), 0.82);
-          var r = folR + 0.5 + rnd() * 0.95, ang = rnd() * Math.PI * 2;
+          var r = folR + 0.14 + rnd() * 0.20, ang = rnd() * Math.PI * 2;   // (lookdev R16) the motes ride ON the cone's surface (round 10, item 2): a thin shell hugging the foliage silhouette (branch tips reach about folR + 0.3) in place of the old halo band 0.5–1.45 m out, whose rings projected across the crown disc from any high camera and read as sparkles inside the tree (Miller 2026-12-04)
           pos[i * 3] = Math.cos(ang) * r; pos[i * 3 + 1] = y; pos[i * 3 + 2] = Math.sin(ang) * r;
           aDat[i * 4] = ang; aDat[i * 4 + 1] = r; aDat[i * 4 + 2] = 0.05 + rnd() * 0.075; aDat[i * 4 + 3] = rnd();
         }
@@ -2409,7 +2435,7 @@
               u * u * B.z + 2 * u * f * Md.z + f * f * T.z);
             var tan = Md.clone().sub(B).multiplyScalar(2 * u).add(T.clone().sub(Md).multiplyScalar(2 * f)).normalize();
             tuftXforms.push({ p: p, tan: tan, s: (0.95 + s.j2 * 0.35) * (1.18 - s.tfr * 0.32), roll: s.j * 6.28 + fi * 1.7, shade: 0.82 + ((s.j * 7 + fi * 0.37) % 1) * 0.38 });   // (lookdev R8)
-            if (fi >= 2 && s.j > 0.45) treeSnowSpots.push({ p: p, tan: tan, s: (0.95 + s.j2 * 0.35) * (1.18 - s.tfr * 0.32), h: s.j * 13.7 + fi * 2.3 });   // (lookdev R12) snow only on the outer tufts of a bough, and only on some boughs (round-9 item 2)
+            if (fi >= 2 && s.j > 0.74) treeSnowSpots.push({ p: p, tan: tan, s: (0.95 + s.j2 * 0.35) * (1.18 - s.tfr * 0.32), h: s.j * 13.7 + fi * 2.3 });   // (lookdev R16) the gate rises 0.45 -> 0.74 (round 10, item 1): Miller's phone frame showed every outer bough wearing a white bar — only about a quarter of boughs keep any snow now, and what they keep is a film, not a blanket
           });
         });
         // (lookdev R11) the middle layer Miller's zoom found missing: fill tufts on shells between the foliage core and the branch shell, so any sightline into the crown meets needles, then deeper needles — never the core wall (round-8 item 1)
@@ -2450,8 +2476,8 @@
             var hv = snowHash(sp.h, sp.h * 1.3, 4.2, 8.8);
             var sc = sp.s * (0.85 + hv * 0.4);
             tsGeos.push(snowXform(window.__ldBranchSnowGeo(),
-              sp.p.x + sp.tan.x * 0.16 * sp.s, sp.p.y + 0.055 * sp.s, sp.p.z + sp.tan.z * 0.16 * sp.s,
-              0.24 * sc, 0.15 * sc, 0.19 * sc,
+              sp.p.x + sp.tan.x * 0.16 * sp.s, sp.p.y + 0.028 * sp.s, sp.p.z + sp.tan.z * 0.16 * sp.s,
+              0.19 * sc, 0.042 * sc, 0.15 * sc,   // (lookdev R16) a thin skin of snow (round 10, item 1): vertical scale 0.15 -> 0.042 and the seat drops so the lens nestles into the tuft — what shows is a pale film on the bough's upper side with needles spearing through, never a free-standing white bar
               (hv - 0.5) * 0.14, Math.atan2(-sp.tan.z, sp.tan.x), (hv - 0.5) * 0.14));
           });
           var tsMesh = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(tsGeos, false), SNOW_CAP_MAT);
@@ -3406,7 +3432,7 @@
         // in and out, the base inset is irregular, and a baked
         // vertex-colour AO (0.70 at the contact rim -> 1.0 on
         // top) grounds the sheet on the roof
-        var segX = Math.max(16, Math.min(56, Math.round(w / 0.11))), segZ = Math.max(10, Math.min(40, Math.round(d / 0.11)));
+        var segX = Math.max(16, Math.min(36, Math.round(w / 0.17))), segZ = Math.max(10, Math.min(26, Math.round(d / 0.17)));   // (lookdev R16) slab tessellation follows the drift field's ~2 m wavelength rather than an 11 cm grid (round 10, item 3): the R12 density was vertex load with no extra shape to show for it
         var g = new THREE.BoxGeometry(w, h, d, segX, 1, segZ);   // (lookdev R12) tessellation follows size (round-9 item 3): a close camera now meets a vertex every ~11 cm, so the drift field below can bend the sheet instead of folding it along three giant facets
         var p = g.attributes.position;
         var cols = new Float32Array(p.count * 3);
@@ -11333,7 +11359,7 @@
         // incremented after the render below). Static casters'
         // shadow content is identical between refreshes; see the
         // note at the renderer setup.
-        if ((frameCount & 1) === 0) renderer.shadowMap.needsUpdate = true;
+        if ((frameCount & 3) === 0) renderer.shadowMap.needsUpdate = true;   // (lookdev R16) sample-page shadow cadence 2 -> 4 frames (round 10, item 3): the R10 probe prices the moon shadow pass at ~1717 calls / ~2.60M tris per refresh — over half of all calls — for a scene whose casters are ~99% static; people/Santa shadows step at quarter rate, everything else is identical. Lookdev only: index keeps its build-1224 cadence.
         applyCamera(dt);
         updateLyrics(perfNow);
         tickBeat(perfNow, dt);
