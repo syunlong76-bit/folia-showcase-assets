@@ -409,30 +409,48 @@
   // arch cut by an alpha texture, for the same reason as the back
   // plate: the ShapeGeometry version had almost no vertices near
   // the arch, so mid-flip its surface chorded behind the bending
-  // layers and art leaked past the window. 48x48 segments take
-  // the exact bend field; the arch edge is rasterised at
-  // 1024px / 30 units (~0.03 units per texel, far inside the
-  // layers' bleed margin). Depth-only behaviour is unchanged:
+  // layers and art leaked past the window. Depth-only behaviour:
   // fragments inside the arch are discarded, depth is written
   // everywhere else.
+  // SAMPLE FIX (round 8): the plane was 30x30 units -- four times
+  // the card. Mid-flip that invisible depth board swept across the
+  // whole frame and depth-occluded strips of the letter and left
+  // pages (Miller's 2026-12-04 recording: letter text clipped by
+  // an invisible vertical bar; background gaps opening between
+  // the pages). Everything the mask exists to contain lives
+  // the mask only needs to cover what the layers can spill past
+  // the board silhouette -- and they do spill: l1 is a full
+  // rectangular painting and l2b rides +2.05 high, so their edges
+  // reach a few tenths of a unit past the card on every side
+  // (round-8's first attempt at exactly 7.5x12.9 let that spill
+  // show around the closed card; old-vs-new closed-still diff
+  // 10.4% of pixels against a 0.55% same-engine baseline). The
+  // mask is now 10x15 -- card plus ~1.1 units of margin, still
+  // one third the old span in each dimension, so the board it
+  // sweeps through the frame mid-flip is a fraction of the old
+  // one and no longer reaches the letter page. Inside the card
+  // rectangle its alpha pattern is unchanged. The arch is
+  // rasterised on a 512x768 canvas (51.2 px per unit, up from
+  // the old ~34), and 40x56 segments keep the bend-field
+  // sampling denser than the old 48x48 spread over 30 units.
   var maskAlphaTex = (function(){
-    var c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+    var c = document.createElement('canvas'); c.width = 512; c.height = 768;
     var g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 1024);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 768);
     g.fillStyle = '#000';
-    var MS = 1024 / 30;
-    function MX(u){ return 512 + u * MS; }
-    function MY(u){ return 512 - u * MS; }
+    var MSX = 512 / 10, MSY = 768 / 15;
+    function MX(u){ return 256 + u * MSX; }
+    function MY(u){ return 384 - u * MSY; }
     g.beginPath();
     g.moveTo(MX(-3.25), MY(-5.7));
     g.lineTo(MX(3.25), MY(-5.7));
     g.lineTo(MX(3.25), MY(2.45));
-    g.arc(MX(0), MY(2.45), 3.25 * MS, 0, Math.PI, true);
+    g.arc(MX(0), MY(2.45), 3.25 * MSX, 0, Math.PI, true);
     g.lineTo(MX(-3.25), MY(-5.7));
     g.closePath(); g.fill();
     return new THREE.CanvasTexture(c);
   })();
-  var mask = new THREE.Mesh(new THREE.PlaneGeometry(30, 30, 48, 48),
+  var mask = new THREE.Mesh(new THREE.PlaneGeometry(10, 15, 40, 56),
     new THREE.MeshBasicMaterial({ colorWrite:false, depthWrite:true, side: THREE.DoubleSide,
       alphaMap: maskAlphaTex, alphaTest: 0.5 }));
   mask.position.z = 1.45;
@@ -1549,7 +1567,14 @@
   function applyBend(){
     if (coverLayersGroup && coverLayersGroup !== bendForGroup) collectBend();
     var p = THREE.MathUtils.clamp(-ang.v / Math.PI, 0, 1);
-    var A = 1.05 * Math.pow(Math.sin(Math.PI * p), 0.85);
+    // SAMPLE FIX (round 8): peak amplitude 1.05 -> 0.62. The old
+    // bulge (14% of the page width) peaks exactly at the edge-on
+    // pose, where it reads as the blade's thickness -- in
+    // Miller's recording the flipping cover stands at the spine
+    // as a thick board, white face and dark back side by side.
+    // 0.62 (~8%) keeps the wide card-stock arc and thins the
+    // edge-on silhouette.
+    var A = 0.62 * Math.pow(Math.sin(Math.PI * p), 0.9);
     window.__bendA = Math.round(A * 1000) / 1000;
     if (Math.abs(A - lastBendA) < 0.0004) return;
     lastBendA = A;
@@ -1637,8 +1662,22 @@
     }
   }
 
-  COVER_LIFTS = [[back, -0.05], [mask, 0.30], [board, 0.35],
-    [rule, 0.35], [aging, 0.35], [liner, 0.35]];
+  // SAMPLE FIX (round 8c): lifts are ZERO. The round-7 lift was
+  // insurance against the board/rule dipping into the flattened
+  // art mid-swing, but the round-8 bisect proved it is itself an
+  // artifact source: with lift and bend both active, the board's
+  // top frame strip floats off the sheet past vertical -- the
+  // detached flap in the held-drag captures
+  // (shots/round8/bisect/) and the white flare at the top of
+  // Miller's recording. The board and rule are contour-
+  // triangulated rings whose bend error at the current
+  // amplitude is ~0.002, so the insurance buys nothing: with
+  // lifts at zero the mid pose, an injected -0.9 rad pose and
+  // the held drag all show the frame riding on the art with no
+  // dip, no poke-through and no flap. The lift mechanism stays
+  // in place (values are data), zeroed.
+  COVER_LIFTS = [[back, 0], [mask, 0], [board, 0],
+    [rule, 0], [aging, 0], [liner, 0]];
 
   // ================= STATE: tilt + open/close springs =================
   var tan19 = Math.tan(THREE.MathUtils.degToRad(19));
@@ -1895,8 +1934,24 @@
     // board and the sliver is gone; closed framing is untouched
     // (the ease is a pure function of the hinge angle).
     var ofrac = THREE.MathUtils.clamp(-ang.v / Math.PI, 0, 1);
+    // SAMPLE FIX (round 8): the swing no longer rides the full
+    // 0.72 tunnel offset all the way around. The constant offset
+    // held the flipping cover 0.72 in front of the spine plane
+    // for the whole swing, so at the edge-on pose it loomed
+    // toward the camera, projected larger than the spread and
+    // poked past the card's outline top and bottom (Miller's
+    // recording). The offset now eases 0.72 -> 0.40 across
+    // p 0.12..0.55 -- 0.40 keeps the compressed back plate
+    // (offset -0.06) 0.34 clear of the spine strip's corner
+    // radius (0.302), so the sheet cannot slice the strip --
+    // holds through the edge-on phase, then follows the original
+    // landing ease into -1.32. Both rest values are unchanged
+    // (0.72 closed, -1.32 open): the approved stills are
+    // untouched, only the path between them changed.
     var gtt = THREE.MathUtils.clamp((ofrac - 0.88) / 0.12, 0, 1);
-    coverInner.position.z = 0.72 - 2.04 * (gtt * gtt * (3 - 2 * gtt));
+    var gmid = THREE.MathUtils.clamp((ofrac - 0.12) / 0.43, 0, 1);
+    var zBase = 0.72 - 0.32 * (gmid * gmid * (3 - 2 * gmid));
+    coverInner.position.z = zBase - (zBase + 1.32) * (gtt * gtt * (3 - 2 * gtt));
     hinge.rotation.y = ang.v;
     contactShadow.scale.set(1 + 0.55 * ofrac, 1 + 0.30 * ofrac, 1);
     contactShadow.material.opacity = 0.95 - 0.20 * ofrac;
