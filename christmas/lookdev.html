@@ -939,7 +939,7 @@
            lifted clear of the crown instead of tucked in. */
         var turns = 3.7, y0 = 1.15, y1 = 8.42, seg = 408, halfW = 0.030;   // (lookdev R6) a touch narrower (items 4/7)
         var posArr = [], idxArr = [], uvArr = [], baseArr = [], radArr = [], tanArr = [], phArr = [], ampArr = [];
-        function profR(y) { return TREE_R * Math.pow(Math.max(0.02, 1 - y / TREE_H), 0.82) * 1.06 + 0.30; }
+        function profR(y) { return TREE_R * Math.pow(Math.max(0.02, 1 - y / TREE_H), 0.82) * 1.02 + 0.20 + Math.sin(y * 10.47) * 0.030; }   // (lookdev R11) tucked into the bough surface and dipping with the 0.6m branch tiers, so the silk rests on the foliage instead of floating as a straight plate band (round-8 item 4)
         for (var i = 0; i <= seg; i++) {
           var t = i / seg;                    // 0..1 spiral, then tail (in tt below)
           var tt = t * 1.18;                  // extended parameter: spiral ends at tt=1, tail 0.22
@@ -985,7 +985,7 @@
         g.computeVertexNormals();
         var m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
           color: 0xe7d8b0, metalness: 0.0, roughness: 0.9,
-          emissive: 0x40300f, emissiveIntensity: 0.30,
+          emissive: 0x40300f, emissiveIntensity: 0.13,   // (lookdev R11) calmer: the band reads as silk in moonlight, not a lit strip (round-8 item 4)
           alphaMap: (function () { var cv = document.createElement('canvas'); cv.width = 1; cv.height = 64; var cx2 = cv.getContext('2d'); var gr2 = cx2.createLinearGradient(0, 0, 0, 64); gr2.addColorStop(0, '#000000'); gr2.addColorStop(0.32, '#ffffff'); gr2.addColorStop(0.68, '#ffffff'); gr2.addColorStop(1, '#000000'); cx2.fillStyle = gr2; cx2.fillRect(0, 0, 1, 64); return new THREE.CanvasTexture(cv); })(),   // (lookdev R6) silk edges feather to nothing across the band (uv.y runs side to side): the hard plate edge that sliced the foliage is gone (items 4/7)
           transparent: true, opacity: 0.82, side: THREE.DoubleSide
         }));
@@ -1136,7 +1136,8 @@
             if (pi === ballIdx) { m = m.clone(); m.color.set(0xffffff); m.roughness = 0.32; m.metalness = 0.2; }
             return new THREE.InstancedMesh(p.geo, m, 132);
           });
-          parts.forEach(function (p, pi) { if (pi === ballIdx && window.__ldSmoothBall) p.geo = window.__ldSmoothBall(p.geo); });   // (lookdev R7) the ball shades smooth, no facets (item 4)
+          parts.forEach(function (p, pi) { if (window.__ldSmoothBall) { var sg = window.__ldSmoothBall(p.geo); p.geo = sg; if (meshes[pi]) meshes[pi].geometry = sg; } });   // (lookdev R11) R7 swapped parts[].geo AFTER the InstancedMeshes had captured the old geometry, so its smoothing never reached the screen — the facets Miller still sees. Smooth every part and bind the result to the mesh itself.
+          (function () { var bp = parts[ballIdx]; bp.geo.computeBoundingBox(); var bs = new THREE.Vector3(); bp.geo.boundingBox.getSize(bs); meshes[ballIdx].geometry = new THREE.SphereGeometry(bs.y * 0.49, 40, 28); var bm = meshes[ballIdx].material; if (bm && bm.isMeshStandardMaterial) { bm.roughness = 0.13; bm.metalness = 0.88; if (window.__ldEnv && window.__ldEnv()) { bm.envMap = window.__ldEnv(); bm.envMapIntensity = 1.15; } bm.needsUpdate = true; } })();   // (lookdev R11) the ball becomes a true high-segment sphere with an environment to reflect: no silhouette facets at phone zoom, real highlights (round-8 item 8)
           var baubleCols = [0xc22430, 0xd9a441, 0xb8c4d4, 0x2f6e4f];
           var mats = collectMats(132, 1.71, function (i) {
             var s = 0.72 + Math.random() * 0.6;
@@ -1154,7 +1155,7 @@
             var m = p.mat;
             if (p.geo.attributes.color && m) { m = m.clone(); m.vertexColors = true; }
             else if (m) { m = m.clone(); m.color.set(0x8a6a48); m.roughness = 0.95; }
-            return new THREE.InstancedMesh(p.geo, m, 30);
+            return new THREE.InstancedMesh(window.__ldSmoothBall ? window.__ldSmoothBall(p.geo) : p.geo, m, 30);   // (lookdev R11) pinecones: welded-smooth shading (round-8 item 8)
           });
           var mats = collectMats(30, 3.42, function () {
             var s = 0.8 + Math.random() * 0.5;
@@ -1167,7 +1168,7 @@
         // top at the origin, body below)
         ornLoader.load('assets/ornaments/bell.glb', function (gltf) {
           var parts = bakedParts(gltf, 0.15, 'top');
-          var meshes = parts.map(function (p) { return new THREE.InstancedMesh(p.geo, p.mat, 22); });
+          var meshes = parts.map(function (p) { var bg2 = window.__ldSmoothBall ? window.__ldSmoothBall(p.geo) : p.geo; var mm = p.mat && p.mat.clone ? p.mat.clone() : p.mat; if (mm && mm.isMeshStandardMaterial) { mm.metalness = 0.85; mm.roughness = 0.30; if (window.__ldEnv && window.__ldEnv()) { mm.envMap = window.__ldEnv(); mm.envMapIntensity = 1.0; } } return new THREE.InstancedMesh(bg2, mm, 22); });   // (lookdev R11) bells: welded-smooth shading + real metal with an environment (round-8 item 8)
           var mats = collectMats(22, 5.13, function () {
             var s = 0.85 + Math.random() * 0.4;
             dummy.scale.set(s, s, s);
@@ -1179,8 +1180,8 @@
         // candy canes: 16, the whole cane as one model
         ornLoader.load('assets/ornaments/candycane.glb', function (gltf) {
           var parts = bakedParts(gltf, 0.30, 'center');
-          parts.forEach(function (p) { p.geo.computeVertexNormals(); });
-          var meshes = parts.map(function (p) { return new THREE.InstancedMesh(p.geo, p.mat, 16); });
+          parts.forEach(function (p) { if (window.__ldSmoothBall) p.geo = window.__ldSmoothBall(p.geo); });   // (lookdev R11) canes: computeVertexNormals on the unwelded GLB only re-faceted them; weld-smooth instead (round-8 item 8)
+          var meshes = parts.map(function (p) { var cm2 = p.mat && p.mat.clone ? p.mat.clone() : p.mat; if (cm2 && cm2.isMeshStandardMaterial) { cm2.roughness = 0.22; if (window.__ldEnv && window.__ldEnv()) { cm2.envMap = window.__ldEnv(); cm2.envMapIntensity = 0.8; } } return new THREE.InstancedMesh(p.geo, cm2, 16); });   // (lookdev R11) canes: glossy sugar finish (round-8 item 8)
           for (var ci2 = 0; ci2 < 16; ci2++) {
             var cy = 1.3 + Math.pow(ci2 / 15, 1.1) * 5.6;   // (opt4-5) same golden spiral as the rest
             var cang = 1.3 + ci2 * 2.39996;
@@ -1533,6 +1534,149 @@
         };
         return m;
       };   // (lookdev R10) triplanar stone (item 5)
+      /* ================= (lookdev R11) block ================= */
+      /* ---- a tiny static environment for metals to reflect
+         (item 8): PMREM from a painted equirect — dusk sky, a
+         warm horizon band, a few window sparks. One 128x64 canvas,
+         built once, shared by every ornament material that asks.
+         No scene.environment: the rest of the town keeps its
+         exact round-7 lighting. ---- */
+      window.__ldEnv = function () {
+        if (window.__ldEnvTex !== undefined) return window.__ldEnvTex;
+        window.__ldEnvTex = null;
+        try {
+          var cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+          var x = cv.getContext('2d');
+          var gr = x.createLinearGradient(0, 0, 0, 64);
+          gr.addColorStop(0, '#2c3e5e'); gr.addColorStop(0.45, '#7186ab'); gr.addColorStop(0.56, '#e8a558'); gr.addColorStop(0.64, '#7a5a3a'); gr.addColorStop(1, '#141210');
+          x.fillStyle = gr; x.fillRect(0, 0, 128, 64);
+          x.fillStyle = 'rgba(255,214,150,0.95)';
+          [[20, 36], [52, 38], [88, 35], [110, 39], [36, 40], [70, 37], [100, 41]].forEach(function (d) { x.fillRect(d[0], d[1], 3, 2); });
+          var tex = new THREE.CanvasTexture(cv);
+          tex.mapping = THREE.EquirectangularReflectionMapping;
+          tex.colorSpace = THREE.SRGBColorSpace;
+          var pm = new THREE.PMREMGenerator(renderer);
+          window.__ldEnvTex = pm.fromEquirectangular(tex).texture;
+          pm.dispose();
+        } catch (e) { window.__ldEnvTex = null; }
+        return window.__ldEnvTex;
+      };
+      /* ---- bench snow (item 6): a sculpted slab, not the old
+         squashed dome. Thickness swells and sags with two-octave
+         noise, sinks into the seat's slat gaps, piles a breath
+         deeper against the backrest, and slumps at the rim so the
+         outline is eaten, never a clean board edge. Vertex colour
+         shades the grooves and rim. Static geometry. ---- */
+      window.__ldBenchSnow = function (parent, o) {
+        var segX = 30, segZ = Math.max(3, Math.round(o.d / 0.07));
+        var geo = new THREE.BoxGeometry(o.w, 1, o.d, segX, 1, segZ);
+        var pos = geo.attributes.position;
+        var col = new Float32Array(pos.count * 3);
+        var rnd = ldRand(o.seed || 777);
+        var ph1 = rnd() * 9, ph2 = rnd() * 9;
+        function n2(x, z) { return Math.sin(x * 6.1 + ph1) * 0.45 + Math.sin(z * 13.7 + ph2) * 0.30 + Math.sin((x - z) * 19.3 + ph1 * 2.0) * 0.25; }
+        for (var i = 0; i < pos.count; i++) {
+          var vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+          if (vy > 0) {
+            var prof = 0.72 + 0.30 * (n2(vx, vz) * 0.5 + 0.5);
+            if (o.grooves) for (var gi = 0; gi < o.grooves.length; gi++) { var dz = (vz - o.grooves[gi]) / 0.030; prof -= 0.30 * Math.exp(-dz * dz); }
+            if (o.backRamp) prof *= 0.84 + 0.34 * (0.5 - vz / o.d);
+            var ex = Math.abs(vx) / (o.w / 2), ez = Math.abs(vz) / (o.d / 2);
+            var edge = Math.max(ex, ez);
+            if (edge > 0.78) prof *= 1 - (edge - 0.78) * 1.15;
+            pos.setY(i, Math.max(0.16, prof));
+            var cc = 0.84 + 0.16 * Math.min(1, prof);
+            col[i * 3] = cc; col[i * 3 + 1] = cc; col[i * 3 + 2] = cc;
+          } else {
+            pos.setY(i, 0);
+            col[i * 3] = 0.78; col[i * 3 + 1] = 0.78; col[i * 3 + 2] = 0.78;
+          }
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geo.computeVertexNormals();
+        var mat = SNOW_CAP_MAT.clone(); mat.vertexColors = true;
+        var m = new THREE.Mesh(geo, mat);
+        m.scale.y = o.t;
+        m.position.set(o.x, o.y, o.z);
+        m.receiveShadow = true;
+        parent.add(m);
+        return m;
+      };
+      /* ---- a lighter needle tuft for the pines (items 4/5):
+         16 needles, forward-leaning like the tree's R11 spray ---- */
+      window.__ldPineTuftGeo = function () {
+        if (window.__ldPineTuftCache) return window.__ldPineTuftCache;
+        var rnd = ldRand(4711);
+        var parts = [];
+        var UP = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), ORG = new THREE.Vector3();
+        for (var i = 0; i < 16; i++) {
+          var az = rnd() * Math.PI * 2;
+          var pol = (26 + rnd() * 62) * Math.PI / 180;
+          var len = 0.055 + rnd() * 0.045, rad = 0.006 + rnd() * 0.004;   // (lookdev R11D) unit-space tuft scale (was tree scale: 5x too big for a unit pine)
+          var dir = new THREE.Vector3(Math.sin(pol) * Math.cos(az), Math.cos(pol), Math.sin(pol) * Math.sin(az));
+          var cg = new THREE.ConeGeometry(rad, len, 4, 1, true);
+          cg.translate(0, len / 2, 0);
+          Q.setFromUnitVectors(UP, dir);
+          M.compose(ORG, Q, ONE);
+          parts.push(ldPartFromGeo(cg, M, 0x1c2f1a, 0x4f7a44, len));
+        }
+        for (var j = 0; j < 4; j++) {
+          var az2 = rnd() * Math.PI * 2, pol2 = (16 + rnd() * 26) * Math.PI / 180;
+          var len2 = 0.045 + rnd() * 0.030;   // (lookdev R11D)
+          var dir2 = new THREE.Vector3(Math.sin(pol2) * Math.cos(az2), Math.cos(pol2), Math.sin(pol2) * Math.sin(az2));
+          var cg2 = new THREE.ConeGeometry(0.007, len2, 4, 1, true);   // (lookdev R11D)
+          cg2.translate(0, len2 / 2, 0);
+          Q.setFromUnitVectors(UP, dir2);
+          M.compose(ORG, Q, ONE);
+          parts.push(ldPartFromGeo(cg2, M, 0x1c2f1a, 0x40663a, len2));
+        }
+        window.__ldPineTuftCache = ldMergeParts(parts);
+        return window.__ldPineTuftCache;
+      };
+      /* ---- a real bow for the gifts (item 8): two ribbon loops,
+         a knot and two tails, built from the gift's own ribbon
+         material so it opens with the lid it sits on ---- */
+      window.__ldBow = function (ribM, w) {
+        var g = new THREE.Group();
+        var k = Math.max(0.55, w / 0.46);
+        [-1, 1].forEach(function (sgn) {
+          var loop = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.027, 8, 20), ribM);
+          loop.scale.set(1, 0.58, 0.5);
+          loop.position.set(sgn * 0.078, 0.045, 0);
+          loop.rotation.set(0.25, sgn * -0.38, sgn * 0.55);
+          g.add(loop);
+          var tail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.17, 0.012), ribM);
+          tail.position.set(sgn * 0.052, -0.055, -0.012);
+          tail.rotation.z = sgn * -0.38;
+          g.add(tail);
+        });
+        var knot = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), ribM);
+        knot.scale.set(1.25, 0.72, 0.85);
+        knot.position.y = 0.038;
+        g.add(knot);
+        g.scale.setScalar(k);
+        return g;
+      };
+      /* ---- gift-wrap paper (item 8): a faint fibre-and-speckle
+         canvas so the box reads as paper, not plastic — used as
+         map (near-white, so the body colour tints it) and bump ---- */
+      window.__ldPaper = function (mat) {
+        if (!window.__ldPaperTex) {
+          window.__ldPaperTex = ldCanvas(256, 256, function (x, w, h) {
+            x.fillStyle = '#f4efe8'; x.fillRect(0, 0, w, h);
+            var rnd = ldRand(6023);
+            for (var i = 0; i < 2600; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(120,110,95,0.05)' : 'rgba(255,255,255,0.06)'; x.fillRect(rnd() * w, rnd() * h, 1.4, 1.4); }
+            for (var f = 0; f < 130; f++) { x.fillStyle = 'rgba(110,100,85,' + (0.03 + rnd() * 0.04) + ')'; x.fillRect(rnd() * w, rnd() * h, 6 + rnd() * 16, 0.8); }
+            for (var s2 = 0; s2 < 26; s2++) { x.fillStyle = 'rgba(90,80,65,' + (0.05 + rnd() * 0.05) + ')'; x.fillRect(rnd() * w, rnd() * h, 2.2, 2.2); }
+          });
+        }
+        mat.map = window.__ldPaperTex;
+        mat.bumpMap = window.__ldPaperTex;
+        mat.bumpScale = 0.6;
+        mat.needsUpdate = true;
+      };
+      /* ================= end (lookdev R11) block ================= */
+
       window.__ldPedMat = function () { return new THREE.MeshStandardMaterial({ map: LD_PED_TEX, bumpMap: LD_PED_TEX, bumpScale: 0.34, roughnessMap: LD_PED_TEX, color: 0xc9ccd2, roughness: 1 }); };   // (lookdev R6) relief + roughness variation (item 5)
       /* ---- eroded snow slab (items 1/7): a sculpted patch whose
          alpha rim is eaten by noise — never a clean geometric
@@ -1900,14 +2044,14 @@
         var M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3();
         for (var i = 0; i < 26; i++) {   // (lookdev R8) denser spray
           var az = rnd() * Math.PI * 2;
-          var pol = (38 + rnd() * 70) * Math.PI / 180;   // (lookdev R8) wider cone of directions: a cloud, not a burst
-          var len = 0.20 + rnd() * 0.16, rad = 0.017 + rnd() * 0.010;   // (lookdev R8) shorter, thicker needles
+          var pol = (24 + rnd() * 64) * Math.PI / 180;   // (lookdev R11) forward-leaning spray: needles point along the bough, not a star ball (round-8 item 3)
+          var len = 0.22 + rnd() * 0.16, rad = 0.013 + rnd() * 0.007;   // (lookdev R11D) longer, thinner needles: the R8 spikes read as golden daggers at phone zoom
           D.set(Math.sin(pol) * Math.cos(az), Math.cos(pol), Math.sin(pol) * Math.sin(az)).normalize();
           Q.setFromUnitVectors(UP, D);
           M.compose(new THREE.Vector3(D.x * 0.03, D.y * 0.03, D.z * 0.03), Q, new THREE.Vector3(1, 1, 1));
           var cg = new THREE.ConeGeometry(rad, len, 4, 1, true);
           cg.translate(0, len / 2, 0);
-          parts.push(ldPartFromGeo(cg, M, 0x223a24, 0x6f945f, len));   // (lookdev R8) brighter needle gradient (the R6 tuft read too dark under moonlight)
+          parts.push(ldPartFromGeo(cg, M, 0x20381f, 0x5c8a50, len));   // (lookdev R11D) cooler tips: 0x6f945f went gold under the warm tree light
         }
         for (var j = 0; j < 7; j++) {   // (lookdev R8)
           var az2 = rnd() * Math.PI * 2, pol2 = (18 + rnd() * 30) * Math.PI / 180;
@@ -1917,7 +2061,7 @@
           M.compose(new THREE.Vector3(0, 0.02, 0), Q, new THREE.Vector3(1, 1, 1));
           var cg2 = new THREE.ConeGeometry(0.012, len2, 4, 1, true);
           cg2.translate(0, len2 / 2, 0);
-          parts.push(ldPartFromGeo(cg2, M, 0x223a24, 0x5d8452, len2));   // (lookdev R8)
+          parts.push(ldPartFromGeo(cg2, M, 0x20381f, 0x4f7a46, len2));   // (lookdev R11D)
         }
         return ldMergeParts(parts);
       }
@@ -1931,8 +2075,21 @@
         var grp = new THREE.Group();
         var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.34, 1.7, 9), new THREE.MeshStandardMaterial({ color: 0x4a3421, roughness: 1 }));
         trunk.position.y = 0.85; trunk.castShadow = true; grp.add(trunk);
-        var core = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 2.20, 6.9, 11), new THREE.MeshStandardMaterial({ color: 0x223a29, roughness: 1 }));
-        core.position.y = 4.65; grp.add(core);
+        var coreTex = ldCanvas(256, 256, function (x, w, h) {
+          x.fillStyle = '#3a5a34'; x.fillRect(0, 0, w, h);   // (lookdev R11D) brighter core base
+          var rndC = ldRand(2029);
+          ldBlotches(x, 256, 52, ['rgba(22,38,20,0.5)', 'rgba(84,114,64,0.4)', 'rgba(14,26,14,0.45)', 'rgba(120,150,94,0.35)'], 16, 74, rndC);   // (lookdev R11D)
+          x.lineCap = 'round';
+          for (var ns = 0; ns < 1100; ns++) {
+            var nx = rndC() * w, ny = rndC() * h, nl = 3 + rndC() * 5;
+            x.strokeStyle = ['rgba(20,34,18,0.5)', 'rgba(84,116,66,0.4)', 'rgba(40,62,34,0.5)'][(rndC() * 3) | 0];
+            x.lineWidth = 1.1;
+            x.beginPath(); x.moveTo(nx, ny); x.lineTo(nx + (rndC() - 0.5) * 2, ny + nl); x.stroke();
+          }
+        });
+        coreTex.wrapS = coreTex.wrapT = THREE.RepeatWrapping; coreTex.repeat.set(3, 2);
+        var core = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 1.52, 6.9, 14), new THREE.MeshStandardMaterial({ map: coreTex, color: 0xd6e4cc, roughness: 1, emissive: 0x2a4426, emissiveMap: coreTex, emissiveIntensity: 0.55 }));   // (lookdev R11D) the core's own floor lifted: deep green, never black
+        core.position.y = 4.65; grp.add(core);   // (lookdev R11) narrower foliage core: mottled needle-dark green with its own emissive floor — never a flat black wall again (round-8 items 1/2)
         var rndT = ldRand(555), tiers = [];
         for (var ti = 0; ti < 13; ti++) {
           var ty = 1.25 + ti * 0.60, tfr = ti / 12, cnt = Math.round(11 - tfr * 4);
@@ -1965,15 +2122,28 @@
             tuftXforms.push({ p: p, tan: tan, s: (0.95 + s.j2 * 0.35) * (1.18 - s.tfr * 0.32), roll: s.j * 6.28 + fi * 1.7, shade: 0.82 + ((s.j * 7 + fi * 0.37) % 1) * 0.38 });   // (lookdev R8)
           });
         });
-        var stickMesh = new THREE.Mesh(ldMergeParts(stickParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+        // (lookdev R11) the middle layer Miller's zoom found missing: fill tufts on shells between the foliage core and the branch shell, so any sightline into the crown meets needles, then deeper needles — never the core wall (round-8 item 1)
+        var rndF = ldRand(9182);
+        for (var fy = 1.35; fy < 7.8; fy += 0.40) {   // (lookdev R11D) denser fill rings (round-8 frame verdict)
+          var fr2 = TREE_R * Math.pow(Math.max(0.03, 1 - fy / TREE_H), 0.82);
+          var fcnt = Math.max(5, Math.round(fr2 * 10));   // (lookdev R11D)
+          for (var fi2 = 0; fi2 < fcnt; fi2++) {
+            var fa = (fi2 / fcnt) * Math.PI * 2 + fy * 1.7 + (rndF() - 0.5) * 0.5;
+            var frad = fr2 * (0.55 + rndF() * 0.30);   // (lookdev R11D) wider fill band
+            var fp = new THREE.Vector3(Math.cos(fa) * frad, fy + (rndF() - 0.5) * 0.3, Math.sin(fa) * frad);
+            var ftan = new THREE.Vector3(Math.cos(fa), -0.5 - rndF() * 0.3, Math.sin(fa)).normalize();
+            tuftXforms.push({ p: fp, tan: ftan, s: (1.0 + rndF() * 0.5) * (1.18 - (fy / TREE_H) * 0.32), roll: rndF() * 6.28, shade: 0.58 + rndF() * 0.24 });   // (lookdev R11D) bigger, slightly brighter fill tufts
+          }
+        }
+        var stickMesh = new THREE.Mesh(ldMergeParts(stickParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0x140f08 }));
         stickMesh.castShadow = true; grp.add(stickMesh);
-        var im = new THREE.InstancedMesh(ldTuftGeo(777), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), tuftXforms.length);
+        var im = new THREE.InstancedMesh(ldTuftGeo(777), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, emissive: 0x0e1c0d }), tuftXforms.length);   // (lookdev R11) a dark-green emissive floor under the needles: shadowed interior reads as deep foliage, not black (round-8 item 2)
         var M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), Qr = new THREE.Quaternion(), Sc = new THREE.Vector3(), UPv = new THREE.Vector3(0, 1, 0), colI = new THREE.Color();
         tuftXforms.forEach(function (xf, ii) {
-          Qt.setFromUnitVectors(UPv, xf.tan.clone().add(new THREE.Vector3(0, -0.35, 0)).normalize());
+          Qt.setFromUnitVectors(UPv, xf.tan.clone().add(new THREE.Vector3(0, -0.55, 0)).normalize());   // (lookdev R11) harder droop (round-8 item 3)
           Qr.setFromAxisAngle(xf.tan, xf.roll);
           Qt.premultiply(Qr);
-          Sc.set(xf.s, xf.s, xf.s);
+          Sc.set(xf.s * 0.9, xf.s * 1.45, xf.s * 0.9);   // (lookdev R11) tufts stretched along the bough: branch-shaped clusters, not star balls (round-8 item 3)
           M.compose(xf.p, Qt, Sc); im.setMatrixAt(ii, M);
           colI.setScalar(xf.shade); im.setColorAt(ii, colI);
         });
@@ -2094,7 +2264,8 @@
 
       /* ---------------- snow ground: undulating field, flat plaza heart ---------------- */
       (function buildGround() {
-        var geo = new THREE.CircleGeometry(72, 110, 0, Math.PI * 2);
+        // (lookdev R11) radial GRID ground (round-8 item 7): CircleGeometry is a fan — one centre vertex, one rim ring — so the height field was sampled only at r=72 and the plaza floor became 110 giant triangles tilted by the rim height in their direction, each shading as its own facet: the radial wedge fan Miller photographed. (Diagnosis by toggle renders: bands persist with shadows off and with disc/road/pool hidden; they vanish with this mesh.) The same height field is now sampled on a true radial grid and shades continuously; the micro-ripple starts beyond the plaza so nothing pokes through the disc or the tree pool.
+        var geo = new THREE.RingGeometry(0.001, 72, 110, 20);
         geo.rotateX(-Math.PI / 2);
         var pos = geo.attributes.position;
         for (var i = 0; i < pos.count; i++) {
@@ -2102,7 +2273,7 @@
           var r = Math.sqrt(x * x + z * z);
           var h = (Math.sin(x * 0.16 + 1.7) * Math.cos(z * 0.13 + 0.4) * 0.55 + Math.sin(x * 0.05) * Math.cos(z * 0.07) * 0.8)
             * THREE.MathUtils.smoothstep(r, 12, 30) * 0.85;
-          h += Math.sin(x * 1.4) * Math.cos(z * 1.2) * 0.03 * THREE.MathUtils.smoothstep(r, 3, 9);
+          h += Math.sin(x * 1.4) * Math.cos(z * 1.2) * 0.012 * THREE.MathUtils.smoothstep(r, 9, 15);
           pos.setY(i, h);
         }
         geo.computeVertexNormals();
@@ -2113,7 +2284,7 @@
           new THREE.CircleGeometry(6.4, 48).rotateX(-Math.PI / 2),
           new THREE.MeshStandardMaterial({ color: 0xb9c6da, map: LD_PLZ_TEX, bumpMap: LD_PLZ_TEX, bumpScale: 0.2, roughness: 1 })   // (lookdev)
         );
-        plaza.position.y = 0.006;
+        plaza.position.y = 0.010;   // (lookdev R11) a breath higher over the now truly flat plaza ground (round-8 item 7)
         plaza.receiveShadow = true;
         scene.add(plaza);
       })();
@@ -2137,7 +2308,7 @@
         })
       );
       treePool.rotation.x = -Math.PI / 2;
-      treePool.position.y = 0.01;
+      treePool.position.y = 0.02;   // (lookdev R11) above the plaza disc, below nothing (round-8 item 7)
       scene.add(treePool);
 
       /* ---------------- ground sparkle (denser, brighter) ---------------- */
@@ -3307,6 +3478,20 @@
         setShadows(h);
         if (cfg.noCast) h.traverse(function (o) { if (o.isMesh) o.castShadow = false; });   // (opt10) far ring: outside the shadow camera's heart — receive only, saves a full shadow pass per house
         g.add(h);
+        // (lookdev R11) window light with a lived-in distribution (round-8 item 9): the GLBs ship with dead windows (the inn's 'Windows' material is near-black, the cabin's glass 'mat24' unlit), so the houses behind the plaza read as unlit shells. Each house gets a deterministic lit level — bright, half, or mostly dark — so the street reads occupied, never uniform. Static emissive only, no new lights.
+        (function () {
+          var seedH = Math.abs(Math.sin(cfg.x * 12.9898 + cfg.z * 78.233) * 43758.5453) % 1;
+          var lvl = seedH < 0.45 ? 1.35 : (seedH < 0.8 ? 0.65 : 0.14);
+          h.traverse(function (o) {
+            if (!o.isMesh) return;
+            var mats = Array.isArray(o.material) ? o.material : [o.material];
+            mats.forEach(function (m, mi) {
+              if (!m) return;
+              if (m.name === 'Windows') { var cw = m.clone(); cw.color = new THREE.Color(0x2a1c10); cw.emissive = new THREE.Color(0xffb45c); cw.emissiveIntensity = lvl; if (Array.isArray(o.material)) o.material[mi] = cw; else o.material = cw; }
+              else if (m.name === 'mat24') { var cg2 = m.clone(); cg2.emissive = new THREE.Color(0xffb45c); cg2.emissiveIntensity = lvl * 0.8; if (Array.isArray(o.material)) o.material[mi] = cg2; else o.material = cg2; }
+            });
+          });
+        })();
         g.position.set(cfg.x, cfg.y || 0, cfg.z);
         g.rotation.y = cfg.ry;
         scene.add(g);
@@ -3425,30 +3610,80 @@
 
       /* ---------------- pines ---------------- */
       function placePine(src, x, z, h, rot) {
-        var p = normalizeHeight(src.clone(true), h);
-        setShadows(p);
-        if (LOOKDEV) { var tinted = new Map(); p.traverse(function (o) { if (!o.isMesh) return; var ms = Array.isArray(o.material) ? o.material : [o.material]; var out = ms.map(function (m) { if (m && m.color && m.name !== 'Snow' && !/trunk|bark|wood/i.test(m.name || '')) { if (!tinted.has(m)) { var c2 = m.clone(); c2.color.multiplyScalar(0.5); c2.roughness = 1; tinted.set(m, c2); } return tinted.get(m); } return m; }); o.material = Array.isArray(o.material) ? out : out[0]; }); }   // (lookdev R4) deep-green foliage (item 4)
+        // (lookdev R11) the pine is rebuilt procedurally (round-8 items 4/5): the Quaternius GLB read as stacked discs — tiers of plate boughs with plate snow. This pine grows whorls of drooping two-segment branches with jittered length and angle, needle tufts that vary along each branch, and an irregular silhouette. Built in unit space and scaled by h, exactly like the old normalized clone, and it carries a hidden 'Snow' anchor mesh (one quad on each upper tuft) so the R6 anchor-snow pass keeps working — its instances now land on THESE branches and follow their shape. One shared skeleton seed: the anchors are derived from pine #1 and must fit every pine; per-pine variety comes from rotation and scale, which the anchor pass accounts for.
+        var p = new THREE.Group();
+        var inner = new THREE.Group();
+        inner.scale.setScalar(h);
+        inner.rotation.y = (Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * 6.28;
+        p.add(inner);
+        var rndP = ldRand(3100);
+        var parts = [];
+        var anchorPos = [], anchorIdx = [];
+        var UPv2 = new THREE.Vector3(0, 1, 0);
+        var trunkG = new THREE.CylinderGeometry(0.010, 0.020, 1.0, 7);   // (lookdev R11D)
+        trunkG.translate(0, 0.5, 0);
+        parts.push(ldPartFromGeo(trunkG, new THREE.Matrix4(), 0x3a2a1a, 0x4a3623, 1.0));
+        var tuftGeo = window.__ldPineTuftGeo();
+        function addTuft(px, py, pz, tan, s, shade) {
+          var Qt = new THREE.Quaternion().setFromUnitVectors(UPv2, tan.clone().add(new THREE.Vector3(0, -0.4, 0)).normalize());
+          var Qr = new THREE.Quaternion().setFromAxisAngle(tan, rndP() * 6.28);
+          Qt.premultiply(Qr);
+          var M = new THREE.Matrix4().compose(new THREE.Vector3(px, py, pz), Qt, new THREE.Vector3(s * 0.9, s * 1.4, s * 0.9));
+          var part = ldPartFromGeo(tuftGeo.clone(), M, 0x1c2f1a, 0x4f7a44, 0.10);   // (lookdev R11D) CLONE: ldPartFromGeo transforms the geometry it is handed when non-indexed — feeding it the shared cached tuft compounded every transform and scattered the tufts out of the crown (the bare-branch pine in the round-8 close frame)
+          for (var ci = 0; ci < part.col.length; ci++) part.col[ci] *= shade;
+          parts.push(part);
+        }
+        function addAnchor(px, py, pz, s) {
+          var vi = anchorPos.length / 3, hs = s / 2;
+          anchorPos.push(px - hs, py, pz - hs, px + hs, py, pz - hs, px + hs, py, pz + hs, px - hs, py, pz + hs);
+          anchorIdx.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
+        }
+        for (var wi = 0; wi < 12; wi++) {
+          var t = 0.20 + wi * 0.066;
+          var nb = wi % 3 === 2 ? 3 : 4;
+          for (var bj = 0; bj < nb; bj++) {
+            var ang = wi * 2.39996 + (bj / nb) * Math.PI * 2 + (rndP() - 0.5) * 0.35;
+            var L = (0.40 * Math.pow(1 - t, 0.85) + 0.03) * (0.85 + rndP() * 0.3);
+            var ca = Math.cos(ang), sa = Math.sin(ang);
+            var B = new THREE.Vector3(0, t, 0);
+            var Md = new THREE.Vector3(ca * L * 0.5, t + L * 0.10, sa * L * 0.5);
+            var T = new THREE.Vector3(ca * L, t - L * 0.20, sa * L);
+            [[B, Md, 0.0045, 0.003], [Md, T, 0.003, 0.0015]].forEach(function (sg) {   // (lookdev R11D) pine-slender sticks
+              var dir = sg[1].clone().sub(sg[0]); var len = dir.length();
+              var cg = new THREE.CylinderGeometry(sg[3], sg[2], len, 5, 1, true);
+              cg.translate(0, len / 2, 0);
+              var q = new THREE.Quaternion().setFromUnitVectors(UPv2, dir.clone().normalize());
+              var m4 = new THREE.Matrix4().compose(sg[0], q, new THREE.Vector3(1, 1, 1));
+              parts.push(ldPartFromGeo(cg, m4, 0x3a2a1a, 0x4a3623, len));
+            });
+            [0.38, 0.66, 0.86, 0.98].forEach(function (f) {
+              if (f === 0.38 && L < 0.15) return;
+              var u = 1 - f;
+              var px = u * u * B.x + 2 * u * f * Md.x + f * f * T.x;
+              var py = u * u * B.y + 2 * u * f * Md.y + f * f * T.y;
+              var pz = u * u * B.z + 2 * u * f * Md.z + f * f * T.z;
+              var tan = Md.clone().sub(B).multiplyScalar(2 * u).add(T.clone().sub(Md).multiplyScalar(2 * f)).normalize();
+              var ts = (0.62 + rndP() * 0.4) * (0.7 + L * 1.1);
+              addTuft(px, py, pz, tan, ts, 0.72 + f * 0.4 + rndP() * 0.15);
+              if (f >= 0.86) addAnchor(px, py + 0.028, pz, 0.085 * ts + 0.025);   // (lookdev R11D) anchors sit on the rescaled tufts
+            });
+          }
+        }
+        addTuft(0, 0.97, 0, new THREE.Vector3(0.1, 1, 0.05).normalize(), 0.55, 1.1);
+        var pineMesh = new THREE.Mesh(ldMergeParts(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0x0a140a }));
+        pineMesh.castShadow = true; pineMesh.receiveShadow = true;
+        inner.add(pineMesh);
+        var anchorGeo = new THREE.BufferGeometry();
+        anchorGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(anchorPos), 3));
+        anchorGeo.setIndex(anchorIdx);
+        var anchorMesh = new THREE.Mesh(anchorGeo, new THREE.MeshStandardMaterial({ name: 'Snow' }));
+        anchorMesh.visible = false;
+        inner.add(anchorMesh);
         p.position.set(x, 0, z); p.rotation.y = rot;
         scene.add(p);
         contactShadow(x, z, 1.8, 1.8, 0.5);
-        // (snow3) the Quaternius model's own snow is 198 tiny
-        // flat quads that read as printed patches, and the three
-        // page caps that used to dress the tiers were single
-        // squashed domes — perfect ellipses from any camera
-        // (Miller's verdict photo). The model's snow mesh is
-        // hidden; the page's own V3 caps now dress every bough
-        // tier as a CLUSTER of small eroded patches following
-        // the crown profile measured off the model (foliage
-        // spans h 0.45-1.0, crown radius per tier below), each
-        // patch offset and sized unevenly, none of them round.
-        p.traverse(function (o) {
-          if (!o.isMesh) return;
-          var mats = Array.isArray(o.material) ? o.material : [o.material];
-          mats.forEach(function (m) { if (m && m.name === 'Snow') o.visible = false; });
-        });
-        (window.__LD_PINES = window.__LD_PINES || []).push(p);   // (lookdev/DS snow route) tier pillows removed: pine snow is rebuilt from the model's own flake anchors as instances after the build
-        // (opt2-x) five tiny lights hidden in the branches — they
-        // only wake when the pine itself is tapped
+        (window.__LD_PINES = window.__LD_PINES || []).push(p);
+        // (opt2-x) five tiny lights hidden in the branches — they only wake when the pine itself is tapped
         var pineGlowMat = new THREE.MeshStandardMaterial({ color: 0xffca7a, emissive: 0xffb45c, emissiveIntensity: 0.15, roughness: 0.5 });
         [[0.4, 0.42, 0.2], [-0.35, 0.55, 0.3], [0.15, 0.68, -0.25], [-0.2, 0.8, 0.1], [0.05, 0.35, -0.4]].forEach(function (bp) {
           var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), pineGlowMat);
@@ -3470,6 +3705,9 @@
         contactShadow(x, z, 1.3, 1.3, 0.55);
         warmPool(x, z, 3.0, 0.30);
         var lampGlow = glowSpr(x, 3.05, z, 1.7, 1.6, 1.05, 0.5, 0.32);
+        var lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+        lampBulb.position.set(x, 3.04, z); scene.add(lampBulb);   // (lookdev R11) the lamp head holds a lit bulb (round-8 item 9): basic material at colour 1.0 — warm, static, never a blown white spot
+        l.traverse(function (o) { if (!o.isMesh) return; var ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(function (m, mi) { if (m && m.name === 'lambert4SG') { var cm = m.clone(); cm.emissive = new THREE.Color(0xffc987); cm.emissiveIntensity = 0.9; if (Array.isArray(o.material)) o.material[mi] = cm; else o.material = cm; } }); });   // (lookdev R11) the lamp's pale glass panes glow warm too (round-8 item 9)
         // (lookdev R4) lamp-crown snow REMOVED (item 6): the dome could not sit on the small lamp cap; the crown stays bare iron
         // (opt2) a Christmas wreath on every lamp post, hung toward
         // the plaza — the reference street's green rings with their
@@ -3576,8 +3814,8 @@
         var b = normalizeHeight(src.clone(true), 1.02);
         setShadows(b);
         g.add(b);
-        var capSeat = snowCap(g, 0, 0.52, 0.05, 1.05, 0.06, 0.3, 0, { live: true });
-        var capBack = snowCap(g, 0, 1.02, -0.3, 1.05, 0.05, 0.1, 0, { live: true });
+        var capSeat = window.__ldBenchSnow ? window.__ldBenchSnow(g, { x: 0, y: 0.50, z: 0.05, w: 2.02, t: 0.075, d: 0.56, seed: 415, grooves: [-0.10, 0.10], backRamp: 1 }) : snowCap(g, 0, 0.52, 0.05, 1.05, 0.06, 0.3, 0, { live: true });   // (lookdev R11) settled seat snow: swelling thickness, sunken slat-gap grooves, slumped rim (round-8 item 6)
+        var capBack = window.__ldBenchSnow ? window.__ldBenchSnow(g, { x: 0, y: 1.00, z: -0.3, w: 2.02, t: 0.055, d: 0.17, seed: 916 }) : snowCap(g, 0, 1.02, -0.3, 1.05, 0.05, 0.1, 0, { live: true });   // (lookdev R11)
         [capSeat, capBack].forEach(function (c) { c.userData.p0 = c.position.clone(); c.userData.sy = c.scale.y; });
         g.position.set(x, 0, z);
         g.rotation.y = -a - Math.PI / 2;
@@ -3699,7 +3937,9 @@
       function makePresent(w, h, d, bodyColor, ribbonColor) {
         var g = new THREE.Group();
         var bodyM = stdMat(bodyColor, 0.5, { metalness: 0.06 });
+        if (window.__ldPaper) window.__ldPaper(bodyM);   // (lookdev R11) paper fibre on body and lid (round-8 item 8)
         var ribM = stdMat(ribbonColor, 0.32, { metalness: 0.35, emissive: ribbonColor, emissiveIntensity: 0.12 });
+        if (window.__ldEnv && window.__ldEnv()) { ribM.envMap = window.__ldEnv(); ribM.envMapIntensity = 0.7; }   // (lookdev R11) a satin sheen for the ribbon (round-8 item 8)
         var body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyM);
         body.position.y = h / 2; body.castShadow = true; body.receiveShadow = true; g.add(body);
         var ribB = new GeoBatch(ribM);
@@ -3726,9 +3966,8 @@
         var ribL = new GeoBatch(ribM);
         ribL.box(w * 1.08, lidH + 0.01, 0.09, 0, lidH / 2 - 0.01, d / 2);
         ribL.box(0.09, lidH + 0.01, d * 1.08, 0, lidH / 2 - 0.01, d / 2);
-        ribL.box(0.15, 0.05, 0.07, -0.07, lidH + 0.035, d / 2, 0, 0, 0.5);
-        ribL.box(0.15, 0.05, 0.07, 0.07, lidH + 0.035, d / 2, 0, 0, -0.5);
         ribL.build(lidPivot);
+        if (window.__ldBow) { var bowG = window.__ldBow(ribM, Math.min(w, d)); bowG.position.set(0, lidH + 0.06, d / 2); lidPivot.add(bowG); }   // (lookdev R11+R11D) a real bow — two loops, a knot, two tails — replaces the two tilted chips; seated above the lid's snow cap so the knot clears it (round-8 item 8)
         snowCap(lidPivot, 0, lidH + 0.035, d / 2, w * 0.30, 0.028, d * 0.28);
         var entry = registerInteractive(g, 'present', {
           lidPivot: lidPivot, innerGlow: innerGlow, starSpr: starSpr,
@@ -4459,14 +4698,14 @@
         [[4.3, 4.58], [6.2, 6.45], [8.75, 8.95]].forEach(function (rr) {
           var ring = new THREE.Mesh(
             new THREE.RingGeometry(rr[0], rr[1], 64).rotateX(-Math.PI / 2),
-            new THREE.MeshStandardMaterial({ color: 0x46536c, roughness: 1 })
+            new THREE.MeshStandardMaterial({ color: 0x93a5bf, map: LD_SNOW_TEX, roughness: 1 })   // (lookdev R11) snow-dusted stone: the rings were solid dark slate slabs pasted on the snow (round-8 item 7)
           );
           ring.position.y = 0.012; ring.receiveShadow = true;
           scene.add(ring);
         });
         var path = new THREE.Mesh(
           new THREE.PlaneGeometry(1.7, 6.4).rotateX(-Math.PI / 2),
-          new THREE.MeshStandardMaterial({ color: 0x4a5872, roughness: 1 })
+          window.__ldRoad2Mat ? window.__ldRoad2Mat() : new THREE.MeshStandardMaterial({ color: 0x8fa0ba, roughness: 1 })   // (lookdev R11) a trodden snowy path like the streets, not a dark slate board (round-8 item 7)
         );
         path.position.set(3.1, 0.013, 8.6); path.rotation.y = 0.35; path.receiveShadow = true;
         scene.add(path);
@@ -5492,12 +5731,39 @@
           crossB.box(0.055, 0.66, 0.055, 0, 7.5, 2.9);
           crossB.box(0.34, 0.055, 0.055, 0, 7.56, 2.9);
           crossB.build(g);
+          // (lookdev R11) the tower clock (round-8 item 9): the tower had a belfry and a bell but no face at all. A lit dial on the tower front — cream face, iron rim, ticks and hands painted at dusk (about ten past seven), low static emissive so the face reads at night without becoming a white disc. No moving parts, no time term.
+          var clockG = new THREE.Group();
+          var dialM = new THREE.Mesh(new THREE.CircleGeometry(0.40, 28), new THREE.MeshStandardMaterial({ color: 0xf3e5c0, emissive: 0xffdf9e, emissiveIntensity: 0.5, roughness: 0.6 }));
+          clockG.add(dialM);
+          var rimM = new THREE.Mesh(new THREE.TorusGeometry(0.40, 0.045, 8, 28), stdMat(0x2e2620, 0.7, { metalness: 0.3 }));
+          clockG.add(rimM);
+          for (var tk = 0; tk < 12; tk++) {
+            var ta = tk / 12 * Math.PI * 2;
+            var tick = new THREE.Mesh(new THREE.BoxGeometry(0.022, tk % 3 === 0 ? 0.075 : 0.045, 0.012), stdMat(0x2e2620, 0.7));
+            tick.position.set(Math.sin(ta) * 0.33, Math.cos(ta) * 0.33, 0.006);
+            tick.rotation.z = -ta;
+            clockG.add(tick);
+          }
+          var hourGeo = new THREE.BoxGeometry(0.045, 0.20, 0.014); hourGeo.translate(0, 0.08, 0);
+          var hourH = new THREE.Mesh(hourGeo, stdMat(0x2e2620, 0.7));
+          hourH.position.z = 0.010; hourH.rotation.z = -(7.17 / 12) * Math.PI * 2;
+          clockG.add(hourH);
+          var minGeo = new THREE.BoxGeometry(0.032, 0.30, 0.014); minGeo.translate(0, 0.13, 0);
+          var minH = new THREE.Mesh(minGeo, stdMat(0x2e2620, 0.7));
+          minH.position.z = 0.012; minH.rotation.z = -(10 / 60) * Math.PI * 2;
+          clockG.add(minH);
+          var pinM = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), stdMat(0x8a6d2f, 0.35, { metalness: 0.8 }));
+          pinM.position.z = 0.016;
+          clockG.add(pinM);
+          clockG.position.set(0, 3.30, 3.68);
+          g.add(clockG);
+          localGlow(g, 0, 3.30, 3.95, 1.25, 1.1, 0.9, 0.4, 0.20);
           // stained glass: three tall windows down each flank, one
           // small one in the tower over the door
           var glassTex = stainedTexture();
           var glassMats = [];
           function glassWin(x2, y2, z2, ry2, wdt) {
-            var m = new THREE.MeshStandardMaterial({ map: glassTex, emissive: 0xffffff, emissiveMap: glassTex, emissiveIntensity: 0.95, color: 0x77664e, roughness: 0.55 });   // (lookdev) stained glass joins the scene lighting
+            var m = new THREE.MeshStandardMaterial({ map: glassTex, emissive: 0xffffff, emissiveMap: glassTex, emissiveIntensity: 1.3, color: 0x77664e, roughness: 0.55 });   // (lookdev R11) stained glass carries further at night (round-8 item 9)
             glassMats.push(m);
             var win = new THREE.Mesh(new THREE.PlaneGeometry(wdt, wdt * 2), m);
             win.position.set(x2, y2, z2); win.rotation.y = ry2;
