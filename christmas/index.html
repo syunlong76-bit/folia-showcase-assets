@@ -90,6 +90,16 @@
       renderer.setClearColor(0x05070f, 1);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      // (build 1224 follow-perf) the shadow map is refreshed on a
+      // cadence from animate() instead of blindly every frame: the
+      // graded diagnosis (folia-deploy/follow-perf-diagnosis-1224.md)
+      // measured the shadow pass at ~1118 of ~2469 draw calls per
+      // frame (45%) for a town whose casters are ~99% static — a
+      // static caster's shadow is identical every frame, so the
+      // re-render was pure repeated labour on the phone's WebGL
+      // submission path. Content is untouched; only moving casters'
+      // shadows (walkers, the sleigh team) update at half rate.
+      renderer.shadowMap.autoUpdate = false;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 0.85;
       stage.appendChild(renderer.domElement);
@@ -2066,6 +2076,30 @@
         }
         snowBatchFor(parent, 'slab').push(g2);
         return null;
+      }
+      // (build 1224 follow-perf) tiny-caster gate, run once when
+      // the town is complete: the moon shadow camera spans 54 m at
+      // 1024 texels (~5.3 cm/texel), so a caster whose world
+      // bounding-sphere radius is under 0.10 m throws a shadow at
+      // most ~2 texels wide — sub-visible under PCFSoft at this
+      // light level, yet it still costs a draw in every shadow
+      // pass (measured: 165 of 1129 casters). Such meshes stop
+      // casting; they still draw and receive exactly as before.
+      // Skinned meshes are exempt (people and the sleigh team keep
+      // every shadow they have), and anything loaded after this
+      // pass (hero GLBs) is untouched.
+      function gateTinyShadowCasters() {
+        var v = new THREE.Vector3();
+        scene.traverse(function (o) {
+          if (!o.isMesh || !o.castShadow || o.isSkinnedMesh) return;
+          var g = o.geometry;
+          if (!g) return;
+          if (!g.boundingSphere) g.computeBoundingSphere();
+          if (!g.boundingSphere) return;
+          var s = o.getWorldScale(v);
+          var r = g.boundingSphere.radius * Math.max(s.x, s.y, s.z);
+          if (r < 0.1) o.castShadow = false;
+        });
       }
       function finalizeSnow() {
         snowBatches.forEach(function (b, parent) {
@@ -9608,7 +9642,7 @@
         updateFallingSnow(dt, perfNow);
         // (opt3-2) once the whole town is in, merge every static
         // snow cap/slab into one mesh per parent
-        if (townReady && !snowFinalized) { snowFinalized = true; finalizeSnow(); }
+        if (townReady && !snowFinalized) { snowFinalized = true; finalizeSnow(); gateTinyShadowCasters(); }
         tickInteractives(perfNow);
         tickPeople(perfNow, dt);
         try { tickSanta2(perfNow, dt); } catch (e) { window.__santa2Err = String(e && e.message || e); }
@@ -9631,6 +9665,12 @@
         snowFallMat.uniforms.uOpacity.value += ((0.96 * fwDim) - snowFallMat.uniforms.uOpacity.value) * (1 - Math.pow(0.01, dt));
         snow.material.uniforms.uOpacity.value += ((0.92 * (fwDim < 1 ? 0.45 : 1.0)) - snow.material.uniforms.uOpacity.value) * (1 - Math.pow(0.01, dt));
         tickFwFx(perfNow);   // (fwbig) shockwave rings + ground glow ride the same clock
+        // (build 1224 follow-perf) shadow refresh cadence: every
+        // 2nd frame (frameCount is this frame's index — it is
+        // incremented after the render below). Static casters'
+        // shadow content is identical between refreshes; see the
+        // note at the renderer setup.
+        if ((frameCount & 1) === 0) renderer.shadowMap.needsUpdate = true;
         applyCamera(dt);
         updateLyrics(perfNow);
         tickBeat(perfNow, dt);
