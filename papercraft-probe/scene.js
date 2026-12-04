@@ -166,28 +166,8 @@ H.renderer.shadowMap.autoUpdate = false;
 let lastShadow = -1;
 H.onStep((t) => { if (t < 3.2 || shadowDirty || t - lastShadow > 0.5) { H.renderer.shadowMap.needsUpdate = true; lastShadow = t; shadowDirty = false; } });
 
-// ---- probe ledger (?probe): fps + draw calls / triangles over the tour window ----------------------------
+// ---- probe ledger (?probe): shared A/B instrument (fps, call split, overdraw, memory) -------------------
 if (new URLSearchParams(location.search).has('probe')) {
-  const R = H.renderer; R.info.autoReset = false;
-  const dts = [], calls = [], tris = [];
-  let lastT = performance.now(); const t0 = lastT; let done = false;
-  const tick = (now) => {
-    const dt = now - lastT; lastT = now;
-    const inf = R.info.render; const c = inf.calls, tr = inf.triangles; R.info.reset();
-    const el = now - t0;
-    if (el > 5000 && el < 26000 && dt > 0 && dt < 2500) { dts.push(dt); calls.push(c); tris.push(tr); }
-    if (el >= 26000 && !done) {
-      done = true;
-      const avg = (a) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
-      const sorted = [...dts].sort((a, b) => a - b);
-      const out = { dpr: window.devicePixelRatio, frames: dts.length, fps: dts.length ? +(1000 / avg(dts)).toFixed(1) : 0,
-        frameMsAvg: +avg(dts).toFixed(2), frameMsP95: sorted.length ? +sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))].toFixed(2) : 0,
-        callsAvg: Math.round(avg(calls)), trisAvg: Math.round(avg(tris)),
-        pieces: window.__papercraft?.pieces ?? null, buildMs: window.__papercraft?.buildMs ?? null };
-      document.getElementById('probe-result').textContent = JSON.stringify(out);
-      console.log('PROBE ' + JSON.stringify(out));
-    }
-    if (!done) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  const { instrument } = await import('./probe-instrument.js');
+  instrument(H, 'A');
 }
