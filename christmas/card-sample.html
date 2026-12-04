@@ -4,6 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <link rel="icon" href="data:,">
+<!-- PERF (2026-12-05): the pinned cover (cv1) starts fetching its
+     art with the HTML, in parallel with the scripts, instead of
+     waiting for the engine to boot. -->
+<link rel="preload" as="image" href="cover-assets/skybg.webp">
+<link rel="preload" as="image" href="cover-assets/l1-rgba.webp">
+<link rel="preload" as="image" href="cover-assets/l2b-rgba.webp">
+<link rel="preload" as="image" href="cover-assets/l3-rgba.webp">
+<link rel="preload" as="image" href="cover-assets/l4-rgba.webp">
 <title>一封圣诞信 · Virelai</title>
 <meta property="og:title" content="有一封给你的圣诞信" />
 <meta property="og:description" content="拆开火漆，看看里面写了什么。" />
@@ -65,7 +73,7 @@
   <div id="grain"></div>
 
   <button id="musicBtn" aria-label="音乐开关"><span class="disc"></span></button>
-  <audio id="bgm" src="assets/last-christmas.mp3" loop preload="auto"></audio>
+  <audio id="bgm" src="assets/last-christmas.mp3" loop preload="metadata"></audio>
 
 <script>
   (function(){

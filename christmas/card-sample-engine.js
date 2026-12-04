@@ -33,6 +33,13 @@
     Math.ceil(W * renderer.getPixelRatio() * 1.2)));
   var texCache = {};
   function loadTex(url, srgb, setKey, kind, onReady, variant){
+    // PERF (2026-12-05): every cover-assets texture ships with a
+    // WebP twin (same pixels, ~1/5 the bytes -- the PNG set put
+    // 25.8MB in front of the first paint). All texture traffic
+    // funnels through here, so the extension swap lives here too;
+    // TRIM lookups keep using the callers' .png keys untouched.
+    if (url.indexOf('cover-assets/') === 0 && url.slice(-4) === '.png')
+      url = url.slice(0, -4) + '.webp';
     var key = variant ? url + '#' + variant : url;
     var ent = texCache[key];
     if (ent){
@@ -572,6 +579,32 @@
   // layer-by-layer pop-in), and textures come from the shared
   // cache -- only geometries/materials are disposed, so switching
   // back to a recent cover is instant.
+  // SAMPLE FIX (round 9): layer planes extend past the board
+  // silhouette -- with bleed, cv1's l1 reaches +1.11 above and
+  // -2.11 below the card, l4 -1.67 below, and every bleed layer
+  // 0.93 out the sides (measured from TRIM + layout, see
+  // card-load-perf-2026-12-05.md). Containment was the front
+  // depth mask's job, but near the edge-on pose the mask
+  // rasterises to a sliver and the overhang prints on the
+  // backdrop -- Miller's 2026-12-05 slow-drag verdict (tips
+  // poking past the card's top and bottom edges). The spill is
+  // never legitimate card face -- the silhouette bounds the
+  // physical card and the arch window sits well inside it -- so
+  // clamp each layer geometry to the silhouette, a hair inside.
+  // The bend field never writes y, and x-clamping only moves
+  // bleed-margin vertices, so the swing's body is unchanged.
+  var CARD_HX = 3.74, CARD_HY = 6.44;
+  function clampToCard(geo, cx, cy){
+    var pos = geo.attributes.position;
+    var xLo = -CARD_HX - cx, xHi = CARD_HX - cx;
+    var yLo = -CARD_HY - cy, yHi = CARD_HY - cy;
+    for (var i = 0; i < pos.count; i++){
+      var x = pos.getX(i), y = pos.getY(i);
+      if (x < xLo) pos.setX(i, xLo); else if (x > xHi) pos.setX(i, xHi);
+      if (y < yLo) pos.setY(i, yLo); else if (y > yHi) pos.setY(i, yHi);
+    }
+    pos.needsUpdate = true;
+  }
   var coverLayersGroup = null;
   var readyFlag = false;
   var onCoverChanged = null;
@@ -601,6 +634,7 @@
         var shp = trimmedPlaneGeo(6.5*L.s, 13*L.s, shUrl, L.s >= 0.9 ? 1.3 : 0);
         var sh = new THREE.Mesh(shp.geo, shMat);
         sh.position.set(L.x + shp.dx, L.y + shp.dy, L.z - 0.20);
+        clampToCard(shp.geo, sh.position.x, sh.position.y);
         sh.renderOrder = L.z*10 - 1;
         grp.add(sh);
       }
@@ -615,6 +649,7 @@
       var cp = trimmedPlaneGeo(6.5*L.s, 13*L.s, rgbaUrl, L.s >= 0.9 ? 1.3 : 0);
       var m = new THREE.Mesh(cp.geo, mat);
       m.position.set(L.x + cp.dx, L.y + cp.dy, L.z);
+      clampToCard(cp.geo, m.position.x, m.position.y);
       m.renderOrder = L.z*10;
       grp.add(m);
     });
@@ -1329,7 +1364,23 @@
     });
     fireLight.position.set(F[0], F[1] + 0.31, 1.7);
   };
-  buildInterior();
+  // PERF (2026-12-05): the interior diorama and the letter paper
+  // used to build during init -- the interior's 10.6MB of textures
+  // both competed with the cover for bandwidth AND gated the
+  // stage fade-in (the __ready check waited for iPending === 0),
+  // and the letter's draw starts the 5.9MB calligraphy font.
+  // Neither is visible until the first open, so both now build
+  // immediately AFTER the cover is ready (postReadyInit, fired
+  // from the tick's ready transition): the first paint waits for
+  // the cover alone, and the atomic-swap builds are in place
+  // long before a first open can reveal them.
+  var postReadyDone = false;
+  function postReadyInit(){
+    if (postReadyDone) return;
+    postReadyDone = true;
+    buildInterior();
+    paperImg.src = 'cover-assets/board-paper.webp';
+  }
 
   // ================= RIGHT PAGE: letter paper =================
   var letterCanvas = document.createElement('canvas');
@@ -1338,7 +1389,8 @@
   letterTex.colorSpace = THREE.SRGBColorSpace;
   letterTex.anisotropy = 8;
   var paperImg = new Image();
-  paperImg.src = 'cover-assets/board-paper.png';
+  // src is assigned by postReadyInit (see above): the paper fetch
+  // and the font it triggers stay out of the cover's first paint.
   paperImg.onload = function(){ drawLetter(); };
 
   function drawStamp(g, x, y){
@@ -1966,12 +2018,13 @@
     applyStackLock(dt);
     applyBend();
     renderer.render(scene, camera);
-    if (!window.__ready && readyFlag && iPending === 0){
+    if (!window.__ready && readyFlag){
       window.__ready = true;
       setTimeout(preheatTextures, 700);
+      postReadyInit();
     }
   }
   stackRegisterCoverStatic();
   tick();
-  setTimeout(function(){ window.__ready = true; }, 6000);
+  setTimeout(function(){ window.__ready = true; postReadyInit(); }, 6000);
 })();
