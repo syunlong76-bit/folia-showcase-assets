@@ -6348,7 +6348,7 @@
           if (!S2.path || !S2.path.getPointAt) return null;
           var pts = [], N = 240;
           for (var i = 0; i <= N; i++) { var p = S2.path.getPointAt(i / N); pts.push([+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)]); }
-          return { pts: pts, spiralStartU: S2.spiralStartU, spiralEndU: S2.spiralEndU, len: +S2.path.getLength().toFixed(1) };
+          return { pts: pts, spiralStartU: S2.spiralStartU, spiralEndU: S2.spiralEndU, moonCrossU: S2.moonCrossU == null ? null : +S2.moonCrossU.toFixed(4), len: +S2.path.getLength().toFixed(1) };
         },
         teamDir: function () {   // (santaflight) audit hook: model forward (+Z, deer end) vs path tangent — dot ~ +1 means deer lead
           if (!S2.team) return null;
@@ -7309,7 +7309,11 @@
            no longer stops at (-46, 19.9, -50): it flies all
            the way to the moon disc (front point 1.6 m town-
            side of moonPos) — see the fly-end note in
-           tickSanta2 for why there is no crossfade any more. */
+           tickSanta2 for why there is no crossfade any more.
+           (1225) superseded again by Miller's phone verdict:
+           ending AT the disc still read abrupt, so the leg
+           now crosses the face and arcs away — see the mPt
+           block below. */
         var pts = [new THREE.Vector3(S2_PARK.x, 0, S2_PARK.z),
           new THREE.Vector3(15.6, 0.9, 6.6), new THREE.Vector3(15.8, 2.2, 1.6),
           new THREE.Vector3(12.6, 3.6, -1.4), new THREE.Vector3(9.0, 5.0, 3.4)];
@@ -7322,12 +7326,33 @@
           pts.push(new THREE.Vector3(Math.cos(ha) * hr, hy, Math.sin(ha) * hr));
           if (hi === NSTEPS) helixEndIdx = pts.length - 1;
         }
-        var moonDir = moonPos.clone().normalize();
-        var moonFront = moonPos.clone().add(moonDir.clone().multiplyScalar(-1.6));
         pts.push(new THREE.Vector3(-6, 17.5, -8), new THREE.Vector3(-14, 18.5, -18),
           new THREE.Vector3(-24, 19.5, -30), new THREE.Vector3(-36, 20, -41),
-          new THREE.Vector3(-46, 19.9, -50), new THREE.Vector3(-54, 20, -54.5),
-          moonFront);
+          new THREE.Vector3(-46, 19.9, -50));
+        /* (1225) the moon leg no longer ENDS at the disc
+           (Miller's phone verdict: flying to the moon and
+           vanishing there read abrupt — a speck dissolving
+           on the spot). The team now CROSSES the moon's face
+           laterally as a silhouette, leaves by the far rim
+           and arcs away into the dark, shrinking and
+           dissolving as it recedes; the path ends far beyond
+           the moon, already gone. The crossing points are
+           built in the moon's own plane (mC = the disc's
+           front centre, mRight/mUp its in-plane axes, the
+           disc spans ±4.2) so the geometry is exact. */
+        var mToTown = moonPos.clone().multiplyScalar(-1).normalize();
+        var mRight = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), mToTown).normalize();
+        var mUp = new THREE.Vector3().crossVectors(mToTown, mRight).normalize();
+        var mC = moonPos.clone().add(mToTown.clone().multiplyScalar(1.6));
+        function mPt(r, u, back) {
+          return mC.clone().add(mRight.clone().multiplyScalar(r)).add(mUp.clone().multiplyScalar(u)).add(mToTown.clone().multiplyScalar(-(back || 0)));
+        }
+        pts.push(mPt(11, 1.8, 0),        // entry, off the near rim
+          mPt(3.5, 0.6, 0),              // on the face
+          mPt(-3.5, -0.2, 0),            // on the face, far half
+          mPt(-10, -1.0, 0),             // off the far rim
+          mPt(-15, -1.8, 12),            // arcing away, behind the moon's plane
+          mPt(-20, -3.0, 30));           // far dark — the dissolve completes out here
         var curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
         // where the drawing starts and ends, as path parameters
         // — located by sampling, not assumed
@@ -7342,6 +7367,7 @@
         }
         S2.spiralStartU = uNearPt(pts[helixBaseIdx]);   // first helix point (base of the tree)
         S2.spiralEndU = uNearPt(pts[helixEndIdx]);    // last helix point (tip of the tree)
+        S2.moonCrossU = uNearPt(mC);   // (1225) path parameter of the disc-centre crossing — the silhouette ramp in tickSanta2 is keyed to it
         return curve;
       }
       function s2BuildReturnPath() {
@@ -7359,8 +7385,31 @@
           new THREE.Vector3(-14, 13, -15), new THREE.Vector3(-8.5, 11.5, -6.5),
           new THREE.Vector3(-3, 11.2, -10.6), new THREE.Vector3(3.5, 11, -10.8),
           new THREE.Vector3(9.6, 10.2, -5.5), new THREE.Vector3(13.0, 6.8, 3.4),
-          new THREE.Vector3(11.8, 3.0, 12.6), new THREE.Vector3(12.2, 1.4, 11.6),
-          new THREE.Vector3(S2_PARK.x, 0, S2_PARK.z)];
+          /* (1225) the landing flare (Miller: the sleigh came
+             down nose-first into the snow). The old tail
+             dropped 3.0 m over the last ~4 m of travel — a
+             ~55° dive flown at full speed. The descent now
+             finishes out east, loops wide around the south of
+             the spot through a LEVEL turn (the three turn
+             points sit at 1.95/1.70/1.55 — a Catmull-Rom
+             tangent at a turn apex follows the chord of its
+             neighbours, so descending through the apex spikes
+             the path pitch; level points keep it at ~-3°),
+             then glides the last ~6 m at ~-13° along the
+             parked heading and ends 0.10 high, so 'settle'
+             can sink the last hand's breadth onto the runners.
+             Profile audited offline with the page's own three
+             r186: worst path pitch past u 0.90 is -17°, past
+             0.96 is -15°, no sample below y 0.10. The loop
+             stays over the open SE ground — no houses stand
+             at x>8, z>8; the pine (11.2, 9.0) is cleared by
+             ~4.9 m horizontally, the lamp (12.6, 7.6) by
+             ~4 m on the final leg. */
+          new THREE.Vector3(15.9, 4.4, 10.5), new THREE.Vector3(15.4, 3.1, 14.2),
+          new THREE.Vector3(14.0, 1.95, 17.9), new THREE.Vector3(12.9, 1.70, 18.8),
+          new THREE.Vector3(12.2, 1.55, 16.9), new THREE.Vector3(12.28, 1.05, 14.9),
+          new THREE.Vector3(12.37, 0.58, 12.9), new THREE.Vector3(12.43, 0.26, 11.6),
+          new THREE.Vector3(S2_PARK.x, 0.10, S2_PARK.z)];
         return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
       }
       /* ---- (round4) the moon fade (items 4+6): the team's
@@ -7828,9 +7877,26 @@
               ? (3.4 + 4.6 * smootherstep(Math.min(1, S.pathU / 0.08)))
               : 8.0)
             : (8.5 + 3.5 * Math.sin(Math.min(1, S.pathU) * Math.PI));
+          /* (1225) landing speed discipline (returnFly only):
+             the last ~14% of the path bleeds down to ~40%
+             speed, so the flare is flown at a walk, not at the
+             cruise the old tail dived with. The outbound leg's
+             constant-speed ruling is untouched. */
+          if (st === 'returnFly') {
+            var lz = Math.max(0, Math.min(1, (1 - S.pathU) / 0.14));
+            spd *= 0.40 + 0.60 * smootherstep(lz);
+          }
           if (!S.vanishHold) S.pathU += dt * spd / S.pathLen;
           var fu = Math.min(1, S.pathU);
           var fpos = S.path.getPointAt(fu), ftan = S.path.getTangentAt(fu);
+          /* (1225) final-approach pitch guard (returnFly):
+             inside the last 12% of the path the tangent's
+             nose-down component is capped at ~9° — whatever
+             the spline does, no landing frame can show the
+             team tipped into the snow. */
+          if (st === 'returnFly' && fu > 0.88 && ftan.y < -0.16) {
+            ftan = ftan.clone(); ftan.y = -0.16; ftan.normalize();
+          }
           var m = new THREE.Matrix4().lookAt(fpos, fpos.clone().add(ftan), new THREE.Vector3(0, 1, 0));
           var q = new THREE.Quaternion().setFromRotationMatrix(m);
           /* (santaflight) Matrix4.lookAt aims the local −Z axis
@@ -7888,11 +7954,23 @@
              smooth and finish ~2 m before the path does, so
              the unload below is of something already gone —
              no dive, no snap, and (item 6) no seam with the
-             spiral behind it either. */
+             spiral behind it either.
+             (1225) re-keyed by Miller's verdict on that
+             version — arriving AT the disc and dissolving on
+             the spot still read abrupt. The silhouette is now
+             keyed to the disc CROSSING (full black while on
+             the face, ramping over ~11 m of path either side)
+             and the dissolve belongs to the receding arc
+             beyond the moon: it starts 40 m out from the
+             path's end and completes 8 m before it, while the
+             team is still moving, already a far speck — no
+             frame where it is suddenly gone. */
           if (st === 'fly') {
             var rem = (1 - fu) * S.pathLen;
-            var sil = rem >= 16 ? 0 : Math.min(1, (16 - rem) / 7);
-            var fout = rem >= 7 ? 0 : Math.min(1, (7 - rem) / 5);
+            var dCross = (S.moonCrossU != null) ? (fu - S.moonCrossU) * S.pathLen : 1e9;
+            var silRaw = Math.max(0, Math.min(1, 1 - Math.abs(dCross) / 11));
+            var sil = silRaw * silRaw * (3 - 2 * silRaw);
+            var fout = rem >= 40 ? 0 : Math.min(1, (40 - rem) / 32);
             if (S.vanishHold) fout = Math.max(fout, Math.min(1, (now - S.vanishT0) / 1.4));
             if (sil > 0 || fout > 0 || (S.teamFout || 0) > 0) s2ApplyTeamFade(sil, fout);
             // (round4) the junction + fade audit series —
@@ -7919,7 +7997,12 @@
                  (round4) and by the time we get here the speck
                  has also faded to nothing through the silhouette
                  ramp above; the trail picture starts its single
-                 slow dissolve in the same moment. */
+                 slow dissolve in the same moment.
+                 (1225) the path now ends far BEYOND the moon:
+                 the crossing and the receding dissolve (above)
+                 have both completed en route, so this unload is
+                 of a team already fully faded at ~120 m — the
+                 probe below records that distance as the proof. */
               _s2v.copy(fpos); _s2v.y += 1.1; _s2v.project(camera);
               var vTop = _s2v.y;
               _s2v.copy(fpos); _s2v.y -= 1.1; _s2v.project(camera);
@@ -7931,7 +8014,12 @@
               s2TrailCommitAll(now);
               if (S.recallQueued) { S.recallQueued = false; s2BeginReturn(true, true); }
             } else {
-              S.team.position.set(S2_PARK.x, 0, S2_PARK.z);
+              /* (1225) keep the flare's end height (the path
+                 now ends 0.10 up): 'settle' sinks the team the
+                 last hand's breadth onto its runners instead of
+                 the old snap to ground level. */
+              S.team.position.set(S2_PARK.x, fpos.y, S2_PARK.z);
+              S.settleFromY = fpos.y;
               S.settleFrom = S.team.quaternion.clone();
               s2SetDeerClip('Idle', 0.4);
               s2Gold(S2_PARK.x, 1.0, S2_PARK.z, 18, 1.4, 1.0, 0.8);
@@ -7944,6 +8032,7 @@
           // parked yaw while the snow settles, never a snap
           var sk = smootherstep(Math.min(1, e / 1.4));
           S.team.quaternion.slerpQuaternions(S.settleFrom, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, S2_PARK.yaw, 0)), sk);
+          S.team.position.y = (S.settleFromY || 0) * (1 - sk);   // (1225) the light sink onto the runners, level with the swing
           if (e >= 1.4) s2SetState('dismount');
         } else if (st === 'away') {
           if (now - S.awaySince > 180) s2BeginReturn(false, false);   // idle three minutes: they come home on their own (no camera yank)
