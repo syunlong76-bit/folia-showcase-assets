@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>纸月坊 · 皮影戏台（样板）</title>
+<style>
+  html,body{margin:0;padding:0;background:#0b0705;height:100%;overflow:hidden}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  canvas{display:block}
+  #readout{position:fixed;left:10px;bottom:8px;color:rgba(255,220,170,.75);
+    font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre;
+    text-shadow:0 1px 2px #000;pointer-events:none;z-index:5}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="stage" width="1280" height="720"></canvas></div>
+<div id="readout"></div>
+<script>
+'use strict';
+/* ============================================================
+   纸月坊 · 皮影戏台 — 第一版网页样板
+   单文件 Canvas 2D。零图片素材，影偶全部程序化关节绘制。
+   三层适配机制（真实运行，非写死动画）：
+     结构层：时间轴段落(verse/chorus/interlude/outro)决定动作池与幅度
+     节奏层：96 BPM 节拍时钟锁点头/袖摆相位；PiyingAPI.setEnergy 留音频能量接口
+     意象层：词库扫描当前行 → 程式动作(月/剑/酒/别/归/梦) + 环境(花/雪/风/雨)
+             未命中走通用池洗牌袋
+   歌词：字偶升幕入场、灯随字走逐字唱亮、谢幕式退场。
+   调试：URL hash #t=秒 可冻结时刻取帧；H 键隐藏左下读数。
+   ============================================================ */
+
+const W = 1280, H = 720;
+const cv = document.getElementById('stage');
+const ctx = cv.getContext('2d');
+
+function fit(){
+  const s = Math.min(innerWidth / W, innerHeight / H);
+  cv.style.width  = (W * s) + 'px';
+  cv.style.height = (H * s) + 'px';
+}
+addEventListener('resize', fit); fit();
+
+/* ---------------- 测试歌词时间轴（原创测试句） ----------------
+   t: 起始秒  d: 时长  sec: 段落  text: 唱词（空 = 无词段）        */
+const LOOP = 72;
+const TIMELINE = [
+  { t: 0,  d: 6,  sec: 'verse',     text: '推窗望月照故乡' },                 // 月 → 指月
+  { t: 6,  d: 6,  sec: 'verse',     text: '花落无声过短墙' },                 // 花 → 落瓣
+  { t: 12, d: 6,  sec: 'verse',     text: '三杯浊酒敬流年' },                 // 酒 → 举杯
+  { t: 18, d: 6,  sec: 'verse',     text: '风卷残雪入梦来' },                 // 风+雪(环境) 梦 → 梦摇
+  { t: 24, d: 6,  sec: 'verse',     text: '细雨敲窗夜未央' },                 // 雨 → 雨丝
+  { t: 30, d: 12, sec: 'chorus',    text: '腰间长剑鸣秋水踏遍千山不负少年狂' }, // 剑 → 舞剑（高潮长句）
+  { t: 42, d: 6,  sec: 'chorus',    text: '纵马高歌向远方' },                 // 无意象 → 通用大池
+  { t: 48, d: 8,  sec: 'interlude', text: '' },                               // 纯间奏 → 耍场
+  { t: 56, d: 7,  sec: 'verse',     text: '此别经年何处逢' },                 // 别 → 挥别
+  { t: 63, d: 7,  sec: 'verse',     text: '灯下归人影成双' },                 // 归 → 归步
+  { t: 70, d: 2,  sec: 'outro',     text: '' },                               // 谢幕鞠躬
+];
+
+/* ---------------- 意象词库 ---------------- */
+const ACTION_KW = { '月':'pointMoon', '剑':'swordDance', '酒':'drink',
+                    '别':'farewell',  '归':'returnWalk', '梦':'dreamSway' };
+const ENV_KW    = { '花':'petals', '雪':'snow', '风':'wind', '雨':'rain' };
+const AMP       = { verse: 0.7, chorus: 1.25, interlude: 1.1, outro: 0.5 };
+const ENERGY    = { verse: 0.45, chorus: 0.9, interlude: 0.7, outro: 0.25 };
+
+/* 洗牌袋：抽完一轮才重复 */
+function ShuffleBag(items){
+  this.src = items.slice(); this.bag = [];
+}
+ShuffleBag.prototype.next = function(){
+  if (!this.bag.length){
+    this.bag = this.src.slice();
+    for (let i = this.bag.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
+    }
+  }
+  return this.bag.pop();
+};
+const verseBag  = new ShuffleBag(['walk', 'bow', 'talk', 'sleeve']);
+const chorusBag = new ShuffleBag(['grandPose', 'spinLeap', 'sleeveBig']);
+
+/* 每行在进入时解析一次：主动作 + 环境效果集（缓存） */
+const linePlan = new Map();
+function planFor(seg){
+  if (linePlan.has(seg)) return linePlan.get(seg);
+  let action = null, hitKw = null;
+  const envs = [];
+  if (seg.text){
+    let best = 1e9;
+    for (const kw in ACTION_KW){
+      const i = seg.text.indexOf(kw);
+      if (i >= 0 && i < best){ best = i; action = ACTION_KW[kw]; hitKw = kw; }
+    }
+    for (const kw in ENV_KW) if (seg.text.includes(kw)) envs.push(ENV_KW[kw]);
+  }
+  if (!action){
+    if (seg.sec === 'chorus')        action = chorusBag.next();
+    else if (seg.sec === 'interlude') action = 'flourish';
+    else if (seg.sec === 'outro')     action = 'bow';
+    else                              action = verseBag.next();
+  }
+  const plan = { action, hitKw, envs };
+  linePlan.set(seg, plan);
+  return plan;
+}
+
+/* ---------------- 节奏层：节拍时钟 + 能量接口 ---------------- */
+const BPM = 96, BEAT = 60 / BPM;
+let energy = 0.4, energyOverride = -1, energyOverrideAt = -99;
+window.PiyingAPI = {
+  setEnergy(v){ energyOverride = Math.max(0, Math.min(1, v)); energyOverrideAt = perfT; },
+  getEnergy(){ return energy; },
+  BPM
+};
+let perfT = 0;
+
+/* ---------------- 预渲染：纸纹 ---------------- */
+const grain = document.createElement('canvas'); grain.width = W; grain.height = H;
+(function(){
+  const g = grain.getContext('2d');
+  const img = g.createImageData(W, H), d = img.data;
+  let seed = 12345;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < d.length; i += 4){
+    const n = (rnd() - 0.5) * 14;
+    d[i] = 120 + n; d[i + 1] = 88 + n; d[i + 2] = 52 + n; d[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  g.globalAlpha = 0.05; g.strokeStyle = '#5a3a1a';
+  for (let x = 0; x < W; x += 7){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 3, H); g.stroke(); }
+})();
+
+/* ---------------- 场景静态层（远山/楼阁/松影） ---------------- */
+function drawScenery(c, camX){
+  c.save();
+  // 远山
+  c.fillStyle = 'rgba(46,30,18,0.55)';
+  c.beginPath(); c.moveTo(-60 + camX * 0.3, 470);
+  const peaks = [[120,330],[300,395],[470,300],[660,385],[830,315],[1010,390],[1180,330],[1340,410]];
+  peaks.forEach(p => c.lineTo(p[0] + camX * 0.3, p[1]));
+  c.lineTo(1360, 470); c.closePath(); c.fill();
+  // 中景楼阁（左）与松（右）
+  c.fillStyle = 'rgba(30,19,11,0.8)';
+  const lx = 60 + camX * 0.6;
+  c.fillRect(lx, 330, 150, 150);
+  c.beginPath(); c.moveTo(lx - 22, 332); c.lineTo(lx + 75, 282); c.lineTo(lx + 172, 332); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(lx + 8, 292); c.lineTo(lx + 75, 252); c.lineTo(lx + 142, 292); c.closePath(); c.fill();
+  c.fillRect(lx + 66, 226, 18, 30);
+  const px = 1130 + camX * 0.6;
+  c.fillRect(px, 350, 13, 130);
+  c.beginPath(); // 松冠三层
+  [[0,352,120],[10,318,92],[20,288,60]].forEach(([o,y,w]) => {
+    c.moveTo(px + 6 - w, y); c.quadraticCurveTo(px + 6, y - 26, px + 6 + w, y);
+    c.quadraticCurveTo(px + 6, y + 10, px + 6 - w, y);
+  });
+  c.fill();
+  // 小屋（归的去处，右）
+  const hx = 980 + camX * 0.6;
+  c.fillStyle = 'rgba(30,19,11,0.75)';
+  c.fillRect(hx, 408, 92, 72);
+  c.beginPath(); c.moveTo(hx - 12, 410); c.lineTo(hx + 46, 372); c.lineTo(hx + 104, 410); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,176,84,0.85)'; // 屋里一盏灯
+  c.fillRect(hx + 36, 430, 20, 24);
+  // 地面线
+  c.fillStyle = 'rgba(24,15,9,0.9)';
+  c.fillRect(-60, 480, W + 120, 6);
+  c.restore();
+}
+
+/* ---------------- 纸月 ---------------- */
+let moonLift = 0; // 0 藏于幕下, 1 升起
+function drawMoon(c, lift, lampGlow){
+  if (lift <= 0.01) return;
+  const x = 990, y = 300 - lift * 165, r = 46;
+  c.save();
+  c.globalAlpha = lift;
+  const g = c.createRadialGradient(x, y, r * 0.4, x, y, r * 2.1);
+  g.addColorStop(0, 'rgba(255,214,150,' + (0.35 * lampGlow) + ')');
+  g.addColorStop(1, 'rgba(255,214,150,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 2.1, 0, 7); c.fill();
+  c.fillStyle = '#e9cf9e';
+  c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(120,74,30,0.65)'; c.lineWidth = 2.5; c.stroke();
+  c.fillStyle = 'rgba(150,105,55,0.35)'; // 月面斑
+  [[-14,-8,10],[12,14,8],[16,-16,6],[-4,20,5]].forEach(([dx,dy,rr]) => {
+    c.beginPath(); c.arc(x + dx, y + dy, rr, 0, 7); c.fill();
+  });
+  c.restore();
+}
+
+/* ---------------- 影偶（程序化关节） ----------------
+   pose: {head,torso, shF,elF, shB,elB, hipF,kneeF, hipB,kneeB} 角度(度)
+         F=前侧(朝向面) B=后侧                                            */
+const BASE_POSE = { head: 0, torso: 0, shF: 12, elF: -18, shB: -10, elB: -14,
+                    hipF: 9, kneeF: -6, hipB: -9, kneeB: 6 };
+function mkPuppet(kind){
+  const oc = document.createElement('canvas'); oc.width = 320; oc.height = 420;
+  return { kind, oc, octx: oc.getContext('2d'), x: 0, tx: 0, face: 1, spin: 0 };
+}
+const hero    = mkPuppet('sheng'); hero.x = hero.tx = 450;    hero.face = 1;
+const partner = mkPuppet('dan');   partner.x = partner.tx = 810; partner.face = -1;
+
+function limb(c, x, y, ang, len, wdt, col){
+  const a = ang * Math.PI / 180, ex = x + Math.sin(a) * len, ey = y + Math.cos(a) * len;
+  c.lineCap = 'round';
+  c.strokeStyle = 'rgba(255,166,77,0.30)'; c.lineWidth = wdt + 3; // 暖边底描，保证肢体在袍身上可读
+  c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey); c.stroke();
+  c.strokeStyle = col; c.lineWidth = wdt;
+  c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey); c.stroke();
+  return [ex, ey];
+}
+
+function renderPuppet(p, pose, opts){
+  const c = p.octx, S = '#191008', RIM = 'rgba(255,166,77,0.5)';
+  c.clearRect(0, 0, 320, 420);
+  c.save(); c.translate(160, 392); // 地面原点
+  const hipY = -84, shY = hipY - 56;
+  const tA = pose.torso * Math.PI / 180;
+  const shX = Math.sin(tA) * 56, shYY = hipY - Math.cos(tA) * 56;
+  const dark = 'rgba(10,6,4,0.55)';
+  // 后腿、后臂
+  let [kx, ky] = limb(c, 0, hipY, pose.hipB, 42, 12, dark);
+  limb(c, kx, ky, pose.hipB + pose.kneeB, 40, 10, dark);
+  const [ebx, eby] = limb(c, shX, shYY, pose.shB, 32, 12, dark);
+  limb(c, ebx, eby, pose.shB + pose.elB, 30, 10, dark);
+  // 前腿
+  [kx, ky] = limb(c, 0, hipY, pose.hipF, 42, 14, S);
+  limb(c, kx, ky, pose.hipF + pose.kneeF, 40, 12, S);
+  // 袍身（肩→摆）
+  c.fillStyle = S; c.strokeStyle = RIM; c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(shX - 15, shYY); c.lineTo(shX + 15, shYY);
+  c.lineTo(30, hipY + 24); c.quadraticCurveTo(0, hipY + 33, -30, hipY + 24);
+  c.closePath(); c.fill(); c.stroke();
+  // 头（侧面像：鼻尖朝向面）
+  const hx = shX + Math.sin((pose.torso + pose.head) * Math.PI / 180) * 24;
+  const hy = shYY - Math.cos((pose.torso + pose.head) * Math.PI / 180) * 24 - 8;
+  c.beginPath(); c.arc(hx, hy, 16, 0, 7); c.fill(); c.stroke();
+  c.beginPath(); // 鼻
+  c.moveTo(hx + 13, hy - 2); c.lineTo(hx + 20, hy + 3); c.lineTo(hx + 13, hy + 6); c.closePath(); c.fill();
+  if (p.kind === 'sheng'){ // 幞头双翅
+    c.fillRect(hx - 13, hy - 24, 26, 9);
+    c.beginPath(); c.arc(hx - 16, hy - 12, 5, 0, 7); c.arc(hx + 16, hy - 12, 5, 0, 7); c.fill();
+  } else { // 旦角发髻 + 簪
+    c.beginPath(); c.arc(hx - 2, hy - 19, 8, 0, 7); c.fill(); c.stroke();
+    c.strokeStyle = RIM; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(hx - 10, hy - 24); c.lineTo(hx + 10, hy - 15); c.stroke();
+  }
+  // 前臂（带水袖）
+  const [efx, efy] = limb(c, shX, shYY, pose.shF, 32, 14, S);
+  const [hfx, hfy] = limb(c, efx, efy, pose.shF + pose.elF, 30, 12, S);
+  c.fillStyle = S; // 袖口喇叭
+  c.beginPath(); c.arc(efx, efy, 12, 0, 7); c.fill();
+  // 道具
+  if (opts.sword){
+    const a = (pose.shF + pose.elF) * Math.PI / 180;
+    const sx = hfx + Math.sin(a) * 52, sy = hfy + Math.cos(a) * 52;
+    c.strokeStyle = '#241407'; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(hfx, hfy); c.lineTo(sx, sy); c.stroke();
+    c.strokeStyle = RIM; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(hfx, hfy); c.lineTo(sx, sy); c.stroke();
+  }
+  if (opts.cup){
+    c.fillStyle = '#241407'; c.strokeStyle = RIM; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(hfx + 4, hfy - 2, 6, Math.PI, 0); c.lineTo(hfx + 10, hfy + 4); c.lineTo(hfx - 2, hfy + 4); c.closePath(); c.fill(); c.stroke();
+  }
+  /* 镂空雕花：打孔透光 */
+  c.globalCompositeOperation = 'destination-out';
+  c.fillStyle = '#000';
+  for (let r = 0; r < 3; r++) for (let i = -1; i <= 1; i++){
+    c.beginPath(); c.arc(i * 13, hipY + 1 + r * 8, 2.4, 0, 7); c.fill();
+  }
+  [[-9, -30], [9, -30], [0, -16]].forEach(([dx, dy]) => {
+    c.beginPath(); c.arc(shX + dx, shYY + 26 + dy + 26, 2.6, 0, 7); c.fill();
+  });
+  c.globalCompositeOperation = 'source-atop';
+  // 半透染色：胸甲朱红、袍摆靛蓝（灯透皮色）
+  c.fillStyle = p.kind === 'sheng' ? 'rgba(178,44,32,0.34)' : 'rgba(38,84,124,0.36)';
+  c.fillRect(shX - 14, shYY + 2, 28, 26);
+  c.fillStyle = 'rgba(46,64,120,0.30)';
+  c.fillRect(-29, hipY + 13, 58, 10);
+  c.globalCompositeOperation = 'source-over';
+  c.restore();
+}
+
+function blitPuppet(c, p, groundY, scale, alpha){
+  // 贴地影
+  c.save();
+  c.fillStyle = 'rgba(20,10,4,0.35)';
+  c.beginPath(); c.ellipse(p.x, groundY + 6, 52 * scale, 8, 0, 0, 7); c.fill();
+  c.globalAlpha = alpha;
+  const w = 320 * scale, h = 420 * scale;
+  const rawFlip = p.face * (p.spin ? Math.cos(p.spin * Math.PI) : 1);
+  const flip = Math.sign(rawFlip || 1) * Math.max(0.35, Math.abs(rawFlip)); // 转身不许瘦成一条线
+  c.translate(p.x, groundY); c.scale(flip, 1);
+  c.drawImage(p.oc, -w / 2, -h, w, h);
+  c.restore();
+}
+
+/* ---------------- 动作库（关节角偏移，phase 为动作内 0..1） ----------------
+   每个动作返回对 BASE_POSE 的增量；amp 为结构层幅度系数。          */
+function ease(x){ return x * x * (3 - 2 * x); }
+function pulse(ph, a, b){ return ph < a ? 0 : ph > b ? 0 : Math.sin((ph - a) / (b - a) * Math.PI); }
+const ACTIONS = {
+  idle(ph, amp, bt){ return { head: Math.sin(bt * Math.PI * 2) * 2,
+    shF: Math.sin(bt * Math.PI * 2) * 3 * amp, elF: Math.sin(bt * Math.PI * 2 + 1) * 4 * amp,
+    shB: -Math.sin(bt * Math.PI * 2) * 3 * amp, torso: Math.sin(bt * Math.PI * 2) * 1.2 }; },
+  walk(ph, amp, bt){ const s = Math.sin(ph * Math.PI * 6);
+    return { hipF: s * 22 * amp, kneeF: Math.max(0, -s) * 18, hipB: -s * 22 * amp,
+      kneeB: Math.max(0, s) * 18, shF: -s * 14 * amp, shB: s * 14 * amp,
+      torso: 3, head: Math.sin(bt * Math.PI * 2) * 2 }; },
+  bow(ph, amp){ const p = pulse(ph, 0.15, 0.85);
+    return { torso: p * 26 * amp, head: p * 10, shF: p * 34, elF: p * -52, shB: p * 30, elB: p * -48 }; },
+  talk(ph, amp, bt){ return { head: Math.sin(ph * Math.PI * 8) * 5,
+      shF: 18 + Math.sin(ph * Math.PI * 4) * 16 * amp, elF: -26 + Math.cos(ph * Math.PI * 4) * 12,
+      torso: Math.sin(bt * Math.PI * 2) * 1.5 }; },
+  sleeve(ph, amp){ const p = pulse(ph, 0.1, 0.9);
+    return { shF: p * 36 * amp, elF: p * -105 * amp + Math.sin(ph * Math.PI * 6) * 12,
+      torso: p * 5, head: p * -4 }; },
+  sleeveBig(ph, amp){ const p = pulse(ph, 0.05, 0.95);
+    return { shF: p * 55 * amp, elF: p * -135 * amp, shB: p * -45 * amp, elB: p * -95 * amp,
+      torso: Math.sin(ph * Math.PI * 2) * 6, head: p * -6 }; },
+  pointMoon(ph, amp){ const p = pulse(ph, 0.08, 0.92);
+    return { shF: p * 128 * amp, elF: p * 10, head: p * -16, torso: p * -5,
+      shB: p * -18, hipF: p * 6, hipB: p * -6 }; },
+  drink(ph, amp){ const p = pulse(ph, 0.2, 0.8);
+    return { shF: p * 56, elF: p * -130 * amp, head: p * -18 * amp, torso: p * -4 }; },
+  farewell(ph, amp){ return { shF: 100 * amp, elF: Math.sin(ph * Math.PI * 10) * 34,
+      head: Math.sin(ph * Math.PI * 2) * 3, torso: -3, hipF: 5, hipB: -5 }; },
+  swordDance(ph, amp, bt){ const s1 = Math.sin(ph * Math.PI * 4), s2 = Math.sin(ph * Math.PI * 2);
+    return { shF: (75 - s1 * 50) * amp, elF: (-35 + s2 * 30) * amp,
+      shB: (-25 + s1 * 18) * amp, torso: s2 * 9, head: s1 * 6,
+      hipF: s2 * 16 * amp, kneeF: Math.max(0, s2) * 14, hipB: -s2 * 16 * amp,
+      kneeB: Math.max(0, -s2) * 14 }; },
+  grandPose(ph, amp){ const p = pulse(ph, 0.12, 0.88);
+    return { shF: p * 95 * amp, elF: p * -14, shB: p * -55 * amp, elB: p * -20,
+      head: p * -10, torso: p * -4, hipF: p * 12, hipB: p * -12 }; },
+  spinLeap(ph, amp, bt){ return { shF: -80 * amp, elF: -30, shB: 55 * amp, elB: -25,
+      head: Math.sin(bt * Math.PI * 2) * 3, hipF: 14, hipB: -14, kneeF: 10, kneeB: 10 }; },
+  flourish(ph, amp){ const s = Math.sin(ph * Math.PI * 4);
+    return { shF: (55 - s * 50) * amp, elF: (-80 + Math.cos(ph * Math.PI * 4) * 45) * amp,
+      shB: (-40 + s * 30) * amp, elB: (-70 + Math.sin(ph * Math.PI * 4 + 2) * 40) * amp,
+      torso: s * 7, head: Math.sin(ph * Math.PI * 2) * 5, hipF: s * 10, hipB: -s * 10 }; },
+  dreamSway(ph, amp, bt){ return { torso: Math.sin(ph * Math.PI * 2) * 7 * amp,
+      head: Math.sin(ph * Math.PI * 2 + 0.7) * 8, shF: 14 + Math.sin(bt * Math.PI * 2) * 4,
+      elF: -30, shB: -16, elB: -22 }; },
+  returnWalk(ph, amp, bt){ const s = Math.sin(ph * Math.PI * 8);
+    return { hipF: s * 18 * amp, kneeF: Math.max(0, -s) * 14, hipB: -s * 18 * amp,
+      kneeB: Math.max(0, s) * 14, shF: -s * 10, shB: s * 10,
+      head: ph > 0.78 ? -14 : 2, torso: 3 }; },
+};
+function poseFor(action, ph, amp, bt, base){
+  const d = (ACTIONS[action] || ACTIONS.idle)(ph, amp, bt);
+  const out = Object.assign({}, base || BASE_POSE);
+  for (const k in d) out[k] = (out[k] || 0) + d[k];
+  /* 节奏层：点头与袖摆锁节拍（所有动作共用底） */
+  const beatPulse = Math.pow(1 - ((perfT / BEAT) % 1), 2);
+  out.head += -beatPulse * 3.2 * energy;
+  out.torso += beatPulse * 1.4 * energy;
+  out.elF += Math.sin(perfT / BEAT * Math.PI * 2) * 3.5 * energy;
+  return out;
+}
+
+/* ---------------- 环境粒子 ---------------- */
+const particles = [];
+function spawnEnv(envs, tNow){
+  for (const e of envs){
+    const n = e === 'snow' ? 3 : e === 'rain' ? 6 : e === 'petals' ? 2 : 0;
+    for (let i = 0; i < n; i++){
+      if (particles.length > 260) return;
+      particles.push({ type: e, x: Math.random() * W, y: -12 - Math.random() * 30,
+        vx: (Math.random() - 0.5) * 12, vy: 26 + Math.random() * 30,
+        rot: Math.random() * 7, life: 0, max: 6 + Math.random() * 4 });
+    }
+  }
+}
+function drawParticles(c, dt, tNow, windOn){
+  for (let i = particles.length - 1; i >= 0; i--){
+    const p = particles[i]; p.life += dt;
+    p.x += (p.vx + (windOn ? 46 : 0)) * dt; p.y += p.vy * dt; p.rot += dt * 1.4;
+    if (p.y > 500 || p.life > p.max || p.x > W + 30){ particles.splice(i, 1); continue; }
+    c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+    if (p.type === 'snow'){ c.fillStyle = 'rgba(40,26,14,0.75)'; c.beginPath(); c.arc(0, 0, 3.2, 0, 7); c.fill(); }
+    else if (p.type === 'rain'){ c.strokeStyle = 'rgba(40,26,14,0.6)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(0, -9); c.lineTo(-3, 9); c.stroke(); }
+    else if (p.type === 'petals'){ c.fillStyle = 'rgba(60,24,16,0.8)';
+      c.beginPath(); c.ellipse(0, 0, 6, 3.4, 0, 0, 7); c.fill(); }
+    c.restore();
+  }
+  if (windOn){ // 风带：三道弧线飘过
+    c.strokeStyle = 'rgba(60,36,16,0.4)'; c.lineWidth = 2.5;
+    for (let k = 0; k < 3; k++){
+      const off = ((tNow * 130 + k * 430) % (W + 300)) - 150, y = 190 + k * 62;
+      c.beginPath(); c.moveTo(off - 130, y);
+      c.quadraticCurveTo(off, y - 22, off + 130, y + 4); c.stroke();
+    }
+  }
+}
+
+/* ---------------- 歌词字偶 ---------------- */
+function drawLyrics(c, seg, lt, lampX, lampY){
+  if (!seg.text) return;
+  const chars = [...seg.text];
+  const n = chars.length;
+  const fs = n > 10 ? 44 : 56;
+  const gap = fs * 1.12;
+  const totalW = gap * (n - 1);
+  const cx = W / 2, cy = 168;
+  const per = seg.d / n;
+  const sung = Math.min(n, Math.floor(lt / per) + (lt > 0 ? 1 : 0));
+  const exitP = Math.max(0, (lt - (seg.d - 0.55)) / 0.55); // 退场进度
+  // 雕花边框
+  c.save();
+  c.globalAlpha = 0.55 * (1 - exitP);
+  c.strokeStyle = 'rgba(96,54,20,0.8)'; c.lineWidth = 2;
+  const bw = totalW + fs * 1.5, bh = fs * 1.7;
+  c.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
+  c.lineWidth = 1; c.strokeRect(cx - bw / 2 + 5, cy - bh / 2 + 5, bw - 10, bh - 10);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+    c.beginPath();
+    c.arc(cx + sx * (bw / 2 - 2), cy + sy * (bh / 2 - 2), 7, 0, 7); c.stroke();
+  });
+  c.restore();
+  c.save();
+  c.font = '600 ' + fs + 'px "STKaiti","KaiTi","楷体",serif';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  chars.forEach((ch, i) => {
+    const rise = Math.max(0, Math.min(1, (lt - i * 0.07) / 0.45));
+    const y = cy + (1 - ease(rise)) * 46;
+    let x = cx - totalW / 2 + gap * i;
+    if (exitP > 0) x += (i < n / 2 ? -1 : 1) * ease(exitP) * 130;
+    const isCur = i === sung - 1 && exitP === 0;
+    const wasSung = i < sung;
+    c.save();
+    c.translate(x, y); c.rotate(Math.sin(i * 2.3) * 0.03 + Math.sin(perfT * 1.3 + i) * 0.006);
+    c.globalAlpha = rise * (1 - exitP * 0.7);
+    if (isCur){ // 灯随字走：当前字背后暖晕
+      const g = c.createRadialGradient(0, 0, 4, 0, 0, fs * 1.15);
+      g.addColorStop(0, 'rgba(255,186,92,0.75)'); g.addColorStop(1, 'rgba(255,186,92,0)');
+      c.fillStyle = g; c.fillRect(-fs * 1.2, -fs * 1.2, fs * 2.4, fs * 2.4);
+    }
+    c.fillStyle = isCur ? '#120a04' : wasSung ? 'rgba(24,14,6,0.92)' : 'rgba(24,14,6,0.78)';
+    c.fillText(ch, 0, 0);
+    if (isCur){ c.strokeStyle = 'rgba(255,170,70,0.9)'; c.lineWidth = 1.4; c.strokeText(ch, 0, 0); }
+    c.restore();
+  });
+  c.restore();
+}
+
+/* ---------------- 主循环 ---------------- */
+const readout = document.getElementById('readout');
+let showReadout = true;
+addEventListener('keydown', e => { if (e.key === 'h' || e.key === 'H'){ showReadout = !showReadout; readout.style.display = showReadout ? 'block' : 'none'; } });
+
+const freezeM = location.hash.match(/t=([\d.]+)/);
+const startStamp = performance.now();
+let lastReal = performance.now(), fpsEMA = 60, lastSeg = null, gongT = -9, readoutAt = 0;
+
+function frame(){
+  requestAnimationFrame(frame);
+  const nowMs = performance.now();
+  const dtReal = Math.min(0.05, (nowMs - lastReal) / 1000); lastReal = nowMs;
+  if (dtReal > 0) fpsEMA += ((1 / dtReal) - fpsEMA) * 0.05;
+  perfT = (window.__freezeT != null) ? window.__freezeT
+        : freezeM ? parseFloat(freezeM[1]) : ((nowMs - startStamp) / 1000);
+  const t = perfT % LOOP;
+
+  /* 当前段 */
+  let seg = TIMELINE[TIMELINE.length - 1];
+  for (const s of TIMELINE) if (t >= s.t && t < s.t + s.d){ seg = s; break; }
+  const lt = t - seg.t;
+  const plan = planFor(seg);
+  if (seg !== lastSeg){ lastSeg = seg; gongT = perfT; }
+
+  /* 能量（节奏层接口）：段落包络或外部覆盖 */
+  const eTgt = (perfT - energyOverrideAt < 2 && energyOverride >= 0) ? energyOverride : ENERGY[seg.sec];
+  energy += (eTgt - energy) * Math.min(1, dtReal * 3);
+
+  /* 灯：唯一光源，低频呼吸 */
+  const breathe = 0.94 + Math.sin(perfT * Math.PI * 2 / 4.2) * 0.06;
+  const lampX = W / 2, lampY = 330;
+
+  /* 相机：缓平移 + 副歌微推 */
+  const camX = Math.sin(perfT * 0.07) * 16;
+  const zoom = seg.sec === 'chorus' ? 1.045 : 1.0;
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#0b0705'; ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2);
+  // 幕布底 + 灯光径向场
+  const bg = ctx.createRadialGradient(lampX, lampY, 60, lampX, lampY, 760);
+  bg.addColorStop(0, '#f3d9a4'); bg.addColorStop(0.45, '#e8c88f');
+  bg.addColorStop(0.8, '#cfa96e'); bg.addColorStop(1, '#a87f49');
+  ctx.fillStyle = bg; ctx.globalAlpha = breathe;
+  ctx.fillRect(30, 26, W - 60, H - 52);
+  ctx.globalAlpha = 1;
+  ctx.drawImage(grain, 30, 26, W - 60, H - 52);
+  // 锣震涟漪（换行）
+  const gAge = perfT - gongT;
+  if (gAge < 0.9){
+    ctx.strokeStyle = 'rgba(90,50,18,' + (0.35 * (1 - gAge / 0.9)) + ')';
+    for (let k = 0; k < 3; k++){
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(lampX, 300, 40 + gAge * 380 + k * 26, 0, 7); ctx.stroke();
+    }
+  }
+  const shake = gAge < 0.35 ? Math.sin(perfT * 90) * 1.6 * (1 - gAge / 0.35) : 0;
+  ctx.translate(shake, 0);
+
+  drawScenery(ctx, camX);
+  moonLift += (((plan.hitKw === '月') ? 1 : 0) - moonLift) * Math.min(1, dtReal * 1.6);
+  drawMoon(ctx, moonLift, breathe);
+
+  /* 环境粒子（意象层环境类） */
+  if (!freezeM && seg.text) spawnEnv(plan.envs, perfT);
+  drawParticles(ctx, freezeM ? 0.016 : dtReal, perfT, plan.envs.includes('wind'));
+
+  /* 影偶走位 */
+  const ph = seg.d ? (lt / seg.d) : 0;
+  if (plan.action === 'returnWalk'){ hero.tx = 450 + ease(Math.min(1, ph * 1.15)) * 430; }
+  else if (plan.action === 'farewell'){ hero.tx = 420; }
+  else if (plan.action === 'walk'){ hero.tx = 450 + Math.sin(ph * Math.PI) * 130; }
+  else hero.tx = 450;
+  partner.tx = plan.action === 'returnWalk' ? 700 : 810;
+  hero.x += (hero.tx - hero.x) * Math.min(1, dtReal * 2.2);
+  partner.x += (partner.tx - partner.x) * Math.min(1, dtReal * 2.2);
+  hero.spin = plan.action === 'spinLeap' || plan.action === 'flourish'
+    ? (lt % 1.6) / 1.6 : 0;
+  partner.spin = (seg.sec === 'interlude') ? ((lt + 0.8) % 1.6) / 1.6 : 0;
+
+  const amp = AMP[seg.sec] * (0.8 + energy * 0.35);
+  const bt = perfT / BEAT;
+  const heroPose = poseFor(plan.action, ph, amp, bt);
+  let partnerAction = 'idle';
+  if (seg.sec === 'interlude') partnerAction = 'flourish';
+  else if (plan.action === 'farewell') partnerAction = 'farewell';
+  else if (plan.action === 'talk') partnerAction = 'talk';
+  else if (seg.sec === 'chorus') partnerAction = 'sleeve';
+  const partnerPose = poseFor(partnerAction, ph, amp * 0.7, bt + 0.5);
+
+  renderPuppet(hero, heroPose, { sword: plan.action === 'swordDance', cup: plan.action === 'drink' });
+  renderPuppet(partner, partnerPose, {});
+  blitPuppet(ctx, partner, 486, 0.92, 0.96);
+  blitPuppet(ctx, hero, 486, 1.0, 1);
+
+  /* 梦境气泡 */
+  if (plan.action === 'dreamSway'){
+    ctx.fillStyle = 'rgba(50,30,14,0.5)';
+    for (let i = 0; i < 4; i++){
+      const bx = hero.x + 30 + Math.sin(perfT * 0.9 + i * 1.7) * 14;
+      const by = 300 - ((perfT * 22 + i * 34) % 120);
+      ctx.beginPath(); ctx.arc(bx, by, 4 + i * 1.6, 0, 7); ctx.fill();
+    }
+  }
+
+  drawLyrics(ctx, seg, lt, lampX, lampY);
+  ctx.restore();
+
+  /* 竹木框 */
+  ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 26; ctx.strokeRect(13, 13, W - 26, H - 26);
+  ctx.strokeStyle = 'rgba(214,164,96,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(28, 28, W - 56, H - 56);
+  const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.95);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.42)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
+  /* 读数（验收用，H 隐藏） */
+  if (showReadout && perfT - readoutAt > 0.25){
+    readoutAt = perfT;
+    const beat = Math.floor(perfT / BEAT);
+    readout.textContent =
+      't=' + t.toFixed(1) + 's  段落=' + seg.sec + '  动作=' + plan.action +
+      '  命中=' + (plan.hitKw || '—') + '  环境=' + (plan.envs.join('+') || '—') +
+      '\n节拍=' + beat + ' (96 BPM)  能量=' + energy.toFixed(2) +
+      '  帧率=' + fpsEMA.toFixed(0) + ' fps';
+  }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
