@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>皮影模板库</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root{
+    --cloth:#17100a; --cloth2:#241708; --paper:#f3e2bb; --gold:#d9a84e; --gold2:#ffca7a;
+    --ink:#2e2013; --line:#4a3517; --red:#a52a21;
+  }
+  html{ background:#0d0906; }
+  body{
+    font-family:"Noto Serif SC","Songti SC",serif; color:var(--paper);
+    background:
+      radial-gradient(120% 60% at 50% 0%, #2b1c0d 0%, var(--cloth) 55%, #0d0906 100%);
+    min-height:100vh; padding:env(safe-area-inset-top) 0 40px;
+  }
+  .wrap{ max-width:560px; margin:0 auto; padding:0 14px; }
+  header{ text-align:center; padding:26px 0 6px; }
+  header h1{ font-size:26px; letter-spacing:.5em; text-indent:.5em; color:var(--gold2); font-weight:700; }
+  header .rule{ width:180px; height:1px; margin:12px auto 0; background:linear-gradient(90deg,transparent,var(--gold),transparent); }
+  nav{ display:flex; justify-content:center; gap:10px; padding:14px 0 4px; position:sticky; top:0; z-index:50;
+       background:linear-gradient(180deg, rgba(13,9,6,.96), rgba(13,9,6,.82) 75%, transparent); }
+  nav a{ color:var(--paper); text-decoration:none; font-size:14px; letter-spacing:.3em; text-indent:.3em;
+         border:1px solid var(--line); padding:7px 14px 7px 17px; border-radius:2px; background:rgba(36,23,8,.75); }
+  nav a:active{ background:#3a270e; }
+  section{ margin-top:26px; }
+  .sec-head{ display:flex; align-items:center; gap:12px; margin:0 2px 14px; }
+  .sec-head .seal{ background:var(--red); color:#f7e8c8; font-size:15px; padding:4px 7px; border-radius:2px; letter-spacing:.1em; }
+  .sec-head h2{ font-size:19px; letter-spacing:.4em; color:var(--gold2); font-weight:700; }
+  .sec-head .flex-line{ flex:1; height:1px; background:linear-gradient(90deg,var(--line),transparent); }
+  .card{ background:linear-gradient(180deg,#201507,#180f06); border:1px solid var(--line); border-radius:4px;
+         padding:14px 12px 16px; margin-bottom:18px; box-shadow:0 10px 30px rgba(0,0,0,.45); }
+  .card h3{ font-size:17px; letter-spacing:.35em; color:var(--paper); margin:2px 0 12px; display:flex; align-items:baseline; gap:10px; }
+  .card h3 .sub{ font-size:12px; letter-spacing:.15em; color:#a9853f; }
+  .duo{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .plate{ position:relative; border-radius:3px; overflow:hidden; border:1px solid #3a2a10; }
+  .plate .tag{ position:absolute; left:0; top:0; z-index:5; background:rgba(20,12,4,.82); color:var(--gold2);
+               font-size:11px; letter-spacing:.25em; padding:4px 8px 4px 10px; border-bottom-right-radius:3px; }
+  .plate.screen{ background:radial-gradient(90% 70% at 50% 42%, #f8ecc9 0%, #eed9a8 55%, #dfc28a 100%); }
+  .plate.screen img{ width:100%; display:block; }
+  .plate.screen .halo{ position:absolute; inset:0; background:radial-gradient(55% 42% at 50% 40%, rgba(255,196,92,.5), transparent 70%); pointer-events:none; }
+  .plate.dark{ background:radial-gradient(90% 75% at 50% 38%, #33240f 0%, #1d1206 70%, #140c04 100%); }
+  .plate.dark img{ width:100%; display:block; }
+  .plate.wide img{ width:100%; }
+  /* silhouette toggle */
+  .sil-on img.fig{ filter:brightness(0) drop-shadow(0 0 6px rgba(255,190,90,.35)); }
+  .toggle{ margin-top:10px; display:flex; gap:8px; }
+  .toggle button{ flex:1; font-family:inherit; font-size:13px; letter-spacing:.3em; text-indent:.3em; padding:8px 0;
+                  color:var(--paper); background:#2a1a08; border:1px solid var(--line); border-radius:2px; }
+  .toggle button.on{ background:#54400f; color:#ffe1a0; border-color:var(--gold); }
+  /* rivet overlay */
+  .rig{ position:absolute; inset:0; }
+  .rig svg{ position:absolute; inset:0; width:100%; height:100%; }
+  .rivet{ position:absolute; width:15px; height:15px; margin:-7.5px 0 0 -7.5px; border-radius:50%;
+          background:radial-gradient(circle at 35% 32%, #ffe9b0 0%, #d9a84e 38%, #8a6420 78%, #5e430f 100%);
+          box-shadow:0 0 0 2px rgba(30,19,4,.65), 0 1px 4px rgba(0,0,0,.6); z-index:4; }
+  .rivet::after{ content:""; position:absolute; inset:5px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #fff3cf, #a87f2c 70%); }
+  /* parts table （场记） */
+  table.parts{ width:100%; border-collapse:collapse; margin-top:12px; font-size:13.5px; }
+  table.parts th{ text-align:left; color:#a9853f; font-weight:400; letter-spacing:.2em; font-size:12px;
+                  border-bottom:1px solid var(--line); padding:5px 6px; }
+  table.parts td{ padding:6px; border-bottom:1px solid rgba(74,53,23,.45); color:#efdfba; vertical-align:top; }
+  table.parts td.no{ width:30px; }
+  table.parts .badge{ display:inline-block; width:20px; height:20px; line-height:20px; text-align:center; border-radius:50%;
+                      background:radial-gradient(circle at 35% 32%, #ffe9b0, #c79a3d 55%, #7c5a18); color:#2a1a04; font-size:12px; font-family:Georgia,serif; }
+  table.parts td.jt{ color:#c8ab6d; font-size:12.5px; }
+  /* scenes */
+  .scene-box{ position:relative; border:1px solid #3a2a10; border-radius:3px; overflow:hidden; }
+  .scene-box svg{ display:block; width:100%; height:auto; }
+  .scene-box .tag{ position:absolute; left:0; top:0; background:rgba(20,12,4,.82); color:var(--gold2);
+                   font-size:11px; letter-spacing:.25em; padding:4px 8px 4px 10px; border-bottom-right-radius:3px; z-index:5; }
+  /* combo stage */
+  .stage{ position:relative; border:1px solid #3a2a10; border-radius:3px; overflow:hidden; aspect-ratio:8/5.4; background:#e9d3a0; }
+  .stage svg.bg{ position:absolute; inset:0; width:100%; height:100%; }
+  .stage .actor{ position:absolute; z-index:6; filter:drop-shadow(0 2px 3px rgba(40,20,0,.25)); }
+  .stage .cshadow{ position:absolute; z-index:5; height:14px; border-radius:50%;
+                   background:radial-gradient(50% 50% at 50% 50%, rgba(43,24,4,.55), transparent 70%); }
+  .stage .glow{ position:absolute; z-index:4; border-radius:50%; pointer-events:none;
+                background:radial-gradient(50% 50% at 50% 50%, rgba(255,196,92,.55), rgba(255,170,60,.18) 55%, transparent 72%); }
+  .stage .sname{ position:absolute; left:0; bottom:0; z-index:9; background:rgba(20,12,4,.85); color:var(--gold2);
+                 font-size:12.5px; letter-spacing:.22em; padding:5px 10px; border-top-right-radius:3px; }
+  .petal{ position:absolute; z-index:7; width:15px; height:11px; background:#e58aa0; opacity:.85;
+          border-radius:80% 4px 80% 4px; transform:rotate(24deg); box-shadow:inset 0 0 3px rgba(160,60,90,.6); }
+  @media (orientation:landscape) and (min-width:700px){
+    .wrap{ max-width:1060px; }
+    .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    .grid2 .card{ margin-bottom:0; }
+    section .grid2{ margin-bottom:18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>皮影模板库</h1>
+    <div class="rule"></div>
+  </header>
+  <nav>
+    <a href="#renwu">人物模板</a>
+    <a href="#changjing">场景模板</a>
+    <a href="#dapei">元素搭配</a>
+  </nav>
+
+  <!-- ============ SVG SCENE LIBRARY ============ -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <linearGradient id="screenBg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f6e7c3"/><stop offset=".62" stop-color="#eedcae"/><stop offset="1" stop-color="#e2c78f"/>
+      </linearGradient>
+      <radialGradient id="moonGlow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#ffdf9e" stop-opacity=".95"/><stop offset=".45" stop-color="#ffca7a" stop-opacity=".45"/><stop offset="1" stop-color="#ffca7a" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="lampGlow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#ffd98a" stop-opacity=".95"/><stop offset=".5" stop-color="#ffb84f" stop-opacity=".4"/><stop offset="1" stop-color="#ffb84f" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <!-- 月夜江边 -->
+    <symbol id="sc-jiang" viewBox="0 0 800 500">
+      <rect width="800" height="500" fill="url(#screenBg)"/>
+      <circle cx="618" cy="118" r="118" fill="url(#moonGlow)"/>
+      <circle cx="618" cy="118" r="46" fill="#f7d98d" stroke="#e3b85e" stroke-width="2"/>
+      <path d="M618 84 q10 12 0 24 M600 128 q14 8 30 2" stroke="#dfba6a" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <!-- far mountains -->
+      <g fill="#b39d6e">
+        <path d="M0 218 L90 148 L160 196 L238 132 L330 208 L410 160 L800 226 L800 300 L0 300 Z" opacity=".75"/>
+        <path d="M0 246 L120 186 L230 240 L350 182 L470 244 L800 252 L800 310 L0 310 Z" opacity=".55"/>
+      </g>
+      <g stroke="#9a8256" stroke-width="2" fill="none" opacity=".8">
+        <path d="M120 196 q30 -14 58 -4 M262 168 q26 -12 50 -2 M520 226 q30 -12 56 -2"/>
+      </g>
+      <!-- auspicious clouds -->
+      <g fill="#a8905e" opacity=".85">
+        <path d="M452 92 q6 -18 26 -16 q4 -14 20 -12 q16 2 16 16 q14 2 10 14 q-2 10 -18 9 l-46 2 q-12 -3 -8 -13Z"/>
+        <path d="M96 84 q5 -14 20 -13 q3 -11 16 -10 q13 2 13 13 q11 2 8 11 q-2 8 -14 7 l-36 2 q-10 -2 -7 -10Z"/>
+      </g>
+      <!-- river -->
+      <rect y="330" width="800" height="170" fill="#cdb183"/>
+      <g stroke="#a8894f" stroke-width="3" stroke-linecap="round" opacity=".75">
+        <path d="M60 372 h84 M196 402 h110 M420 380 h96 M560 420 h120 M120 448 h150 M480 462 h110"/>
+      </g>
+      <path d="M606 336 q6 44 -4 84 M622 340 q8 40 2 76" stroke="#e9c979" stroke-width="5" fill="none" opacity=".8" stroke-linecap="round"/>
+      <!-- boat -->
+      <g>
+        <path d="M268 356 L532 356 L486 396 L312 396 Z" fill="#4a3520"/>
+        <path d="M292 356 q108 -34 216 0 l-10 14 q-98 -26 -196 0 Z" fill="#5d4226"/>
+        <g stroke="#3c2a12" stroke-width="4"><path d="M330 350 v-26 M400 344 v-30 M470 350 v-26"/></g>
+        <path d="M322 326 q78 -22 156 0" stroke="#3c2a12" stroke-width="5" fill="none"/>
+        <path d="M520 330 q26 30 12 62" stroke="#3c2a12" stroke-width="5" fill="none"/>
+        <circle cx="526" cy="326" r="30" fill="url(#lampGlow)"/>
+        <path d="M518 306 h16 l4 22 h-24 Z" fill="#7c2d16"/>
+        <path d="M520 312 h12 M520 320 h12" stroke="#ffb84f" stroke-width="3"/>
+      </g>
+      <!-- foreground: pine + rocks + reeds -->
+      <g fill="#2e2013">
+        <path d="M0 500 L0 392 L46 420 L96 402 L150 436 L210 428 L260 500 Z"/>
+        <path d="M800 500 L800 430 L742 452 L700 440 L668 500 Z"/>
+        <path d="M-10 130 q60 -18 92 22 q-38 6 -52 26 q-30 -6 -40 -48Z"/>
+        <path d="M30 108 q10 -34 44 -40 M64 118 q22 -26 52 -26" stroke="#2e2013" stroke-width="9" fill="none" stroke-linecap="round"/>
+      </g>
+      <g stroke="#2e2013" stroke-width="4" stroke-linecap="round">
+        <path d="M96 500 q-4 -34 -14 -52 M112 500 q2 -30 12 -48 M690 500 q-2 -28 -10 -44"/>
+      </g>
+      <g fill="#2e2013"><circle cx="82" cy="446" r="5"/><circle cx="124" cy="450" r="5"/><circle cx="680" cy="454" r="5"/></g>
+    </symbol>
+
+    <!-- 庭院灯下 -->
+    <symbol id="sc-tingyuan" viewBox="0 0 800 500">
+      <rect width="800" height="500" fill="url(#screenBg)"/>
+      <!-- far roofline -->
+      <g fill="#b39d6e" opacity=".8">
+        <path d="M0 150 L110 118 L220 150 L220 190 L0 190 Z"/>
+        <path d="M560 138 L680 106 L800 140 L800 196 L560 196 Z"/>
+        <path d="M96 118 l14 -16 14 16 M666 106 l14 -16 14 16" stroke="#b39d6e" stroke-width="7" fill="none"/>
+      </g>
+      <!-- wall + gate -->
+      <g>
+        <rect x="60" y="196" width="680" height="130" fill="#8a6c40"/>
+        <g stroke="#77592f" stroke-width="3"><path d="M60 228 h680 M60 262 h680 M60 296 h680"/></g>
+        <path d="M316 196 h168 l-14 -26 H330 Z" fill="#4a3520"/>
+        <rect x="336" y="196" width="128" height="130" fill="#5d4226"/>
+        <path d="M400 196 v130 M352 226 h96 M352 262 h96 M352 296 h96" stroke="#3c2a12" stroke-width="4"/>
+        <circle cx="388" cy="266" r="6" fill="#d9a84e"/><circle cx="412" cy="266" r="6" fill="#d9a84e"/>
+        <rect x="150" y="232" width="52" height="62" fill="#ffd98a" opacity=".9"/>
+        <rect x="598" y="232" width="52" height="62" fill="#ffd98a" opacity=".9"/>
+        <path d="M150 232 h52 M150 263 h52 M176 232 v62 M598 232 h52 M598 263 h52 M624 232 v62" stroke="#7c5a20" stroke-width="3"/>
+      </g>
+      <!-- ground -->
+      <rect y="326" width="800" height="174" fill="#cdb183"/>
+      <g stroke="#a8894f" stroke-width="3" opacity=".7"><path d="M0 372 h800 M0 420 h800 M0 464 h800"/></g>
+      <!-- table + stools -->
+      <g fill="#3c2a12">
+        <rect x="318" y="356" width="164" height="12" rx="3"/>
+        <path d="M336 368 h14 v64 h-14 Z M450 368 h14 v64 h-14 Z"/>
+        <rect x="238" y="392" width="56" height="10" rx="3"/><path d="M248 402 h10 v34 h-10 Z M274 402 h10 v34 h-10 Z"/>
+        <rect x="506" y="392" width="56" height="10" rx="3"/><path d="M516 402 h10 v34 h-10 Z M542 402 h10 v34 h-10 Z"/>
+      </g>
+      <g>
+        <path d="M382 330 q18 -12 36 0 l-4 22 h-28 Z" fill="#6b4423"/>
+        <path d="M392 322 h16 M400 330 v-10" stroke="#3c2a12" stroke-width="4"/>
+        <ellipse cx="446" cy="346" rx="13" ry="7" fill="#8a2f1d"/>
+        <ellipse cx="360" cy="348" rx="11" ry="6" fill="#8a2f1d"/>
+      </g>
+      <!-- hanging palace lantern (light source) -->
+      <path d="M400 0 v64" stroke="#3c2a12" stroke-width="5"/>
+      <circle cx="400" cy="128" r="86" fill="url(#lampGlow)"/>
+      <g>
+        <path d="M368 74 h64 l8 16 h-80 Z" fill="#7c2d16"/>
+        <ellipse cx="400" cy="128" rx="37" ry="42" fill="#ffb84f"/>
+        <ellipse cx="400" cy="128" rx="37" ry="42" fill="none" stroke="#a52a21" stroke-width="4"/>
+        <path d="M400 86 v84 M376 94 q-12 34 0 68 M424 94 q12 34 0 68" stroke="#a52a21" stroke-width="3" fill="none"/>
+        <path d="M384 172 h32 l-4 14 h-24 Z" fill="#7c2d16"/>
+        <path d="M392 186 v26 M400 188 v30 M408 186 v26" stroke="#a52a21" stroke-width="4"/>
+      </g>
+      <!-- foreground tree corner -->
+      <g fill="#2e2013">
+        <path d="M-8 96 q74 -30 128 8 q-50 16 -66 44 q-44 -8 -62 -52Z"/>
+        <path d="M60 66 q16 -30 52 -36 M96 84 q28 -22 58 -20" stroke="#2e2013" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <path d="M800 500 L800 420 L736 448 L706 436 L690 500 Z"/>
+      </g>
+    </symbol>
+
+    <!-- 酒肆 -->
+    <symbol id="sc-jiusi" viewBox="0 0 800 500">
+      <rect width="800" height="500" fill="url(#screenBg)"/>
+      <g fill="#b39d6e" opacity=".75">
+        <path d="M0 168 L130 138 L260 170 L260 210 L0 210 Z"/>
+        <path d="M600 156 L710 128 L800 152 L800 214 L600 214 Z"/>
+      </g>
+      <!-- tavern body -->
+      <g>
+        <rect x="238" y="196" width="330" height="150" fill="#8a6c40"/>
+        <path d="M214 200 L403 128 L592 200 Z" fill="#4a3520"/>
+        <path d="M238 168 L403 106 L568 168" stroke="#3c2a12" stroke-width="8" fill="none"/>
+        <g stroke="#77592f" stroke-width="3"><path d="M238 240 h330 M238 284 h330 M238 322 h330"/></g>
+        <!-- lit windows -->
+        <g>
+          <rect x="272" y="222" width="66" height="76" fill="#ffd98a"/>
+          <rect x="468" y="222" width="66" height="76" fill="#ffd98a"/>
+          <path d="M272 260 h66 M305 222 v76 M468 260 h66 M501 222 v76" stroke="#7c5a20" stroke-width="4"/>
+          <rect x="272" y="222" width="66" height="76" fill="none" stroke="#5d4226" stroke-width="5"/>
+          <rect x="468" y="222" width="66" height="76" fill="none" stroke="#5d4226" stroke-width="5"/>
+        </g>
+        <circle cx="403" cy="262" r="70" fill="url(#lampGlow)" opacity=".55"/>
+        <!-- door -->
+        <rect x="372" y="238" width="62" height="108" fill="#5d4226"/>
+        <path d="M403 238 v108 M372 292 h62" stroke="#3c2a12" stroke-width="4"/>
+      </g>
+      <!-- wine banner pole -->
+      <g>
+        <path d="M626 120 v226" stroke="#3c2a12" stroke-width="7"/>
+        <path d="M626 128 h64" stroke="#3c2a12" stroke-width="6"/>
+        <path d="M640 134 h44 v86 l-11 14 -11 -14 -11 14 -11 -14 Z" fill="#a52a21"/>
+        <text x="662" y="196" font-size="42" fill="#f7e8c8" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="700">酒</text>
+        <circle cx="662" cy="150" r="34" fill="url(#lampGlow)"/>
+        <ellipse cx="662" cy="150" rx="17" ry="20" fill="#ffb84f" stroke="#a52a21" stroke-width="3"/>
+      </g>
+      <!-- ground + barrels + table -->
+      <rect y="346" width="800" height="154" fill="#cdb183"/>
+      <g stroke="#a8894f" stroke-width="3" opacity=".7"><path d="M0 392 h800 M0 436 h800"/></g>
+      <g fill="#6b4423">
+        <path d="M120 356 q44 -12 88 0 l-6 74 h-76 Z"/>
+        <path d="M118 380 h92 M120 408 h88" stroke="#4a2c10" stroke-width="5"/>
+        <path d="M560 362 q36 -10 72 0 l-5 62 h-62 Z"/>
+        <path d="M558 384 h76" stroke="#4a2c10" stroke-width="5"/>
+      </g>
+      <g fill="#2e2013">
+        <path d="M-8 120 q66 -24 116 6 q-44 14 -58 40 q-40 -6 -58 -46Z"/>
+        <path d="M800 500 L800 428 L744 452 L712 442 L696 500 Z"/>
+      </g>
+    </symbol>
+
+    <!-- 桥畔楼阁 -->
+    <symbol id="sc-qiao" viewBox="0 0 800 500">
+      <rect width="800" height="500" fill="url(#screenBg)"/>
+      <circle cx="128" cy="104" r="96" fill="url(#moonGlow)" opacity=".8"/>
+      <circle cx="128" cy="104" r="38" fill="#f7d98d" stroke="#e3b85e" stroke-width="2"/>
+      <g fill="#b39d6e" opacity=".75">
+        <path d="M0 236 L140 176 L260 226 L380 186 L520 238 L520 300 L0 300 Z"/>
+      </g>
+      <!-- pavilion -->
+      <g>
+        <rect x="586" y="216" width="150" height="130" fill="#8a6c40"/>
+        <path d="M566 220 L661 168 L756 220 Z" fill="#4a3520"/>
+        <path d="M586 282 h150 l-12 -34 H598 Z" fill="#5d4226"/>
+        <rect x="606" y="196" width="110" height="30" fill="#8a6c40"/>
+        <path d="M594 198 L661 158 L728 198 Z" fill="#3c2a12"/>
+        <g fill="#ffd98a">
+          <rect x="606" y="262" width="30" height="36"/><rect x="646" y="262" width="30" height="36"/><rect x="686" y="262" width="30" height="36"/>
+          <rect x="622" y="300" width="34" height="40"/><rect x="666" y="300" width="34" height="40"/>
+        </g>
+        <g stroke="#7c5a20" stroke-width="3">
+          <path d="M606 280 h30 M646 280 h30 M686 280 h30 M622 320 h34 M666 320 h34"/>
+        </g>
+      </g>
+      <!-- arched bridge -->
+      <g>
+        <path d="M60 356 Q280 236 500 356 L500 386 Q280 282 60 386 Z" fill="#6e5136"/>
+        <path d="M148 386 a132 74 0 0 1 264 0 Z" fill="#e9d3a0"/>
+        <path d="M60 356 Q280 236 500 356" stroke="#4a3520" stroke-width="10" fill="none"/>
+        <g stroke="#4a3520" stroke-width="6">
+          <path d="M110 330 v-24 M170 302 v-26 M236 282 v-28 M306 280 v-28 M372 296 v-26 M436 322 v-24"/>
+        </g>
+        <path d="M96 306 Q280 196 470 300" stroke="#4a3520" stroke-width="7" fill="none"/>
+      </g>
+      <!-- bridge lantern (light source) -->
+      <path d="M280 252 v-34" stroke="#3c2a12" stroke-width="6"/>
+      <circle cx="280" cy="196" r="56" fill="url(#lampGlow)"/>
+      <ellipse cx="280" cy="196" rx="21" ry="25" fill="#ffb84f" stroke="#a52a21" stroke-width="3.5"/>
+      <path d="M280 171 v50 M268 178 q-7 18 0 36 M292 178 q7 18 0 36" stroke="#a52a21" stroke-width="2.5" fill="none"/>
+      <!-- water -->
+      <rect y="386" width="800" height="114" fill="#cdb183"/>
+      <g stroke="#a8894f" stroke-width="3" stroke-linecap="round" opacity=".75">
+        <path d="M70 424 h96 M250 448 h120 M470 428 h100 M610 456 h110"/>
+      </g>
+      <g fill="#2e2013">
+        <path d="M800 500 L800 402 L748 428 L716 414 L694 500 Z"/>
+        <path d="M-8 150 q58 -16 88 20 q-36 6 -50 24 q-28 -6 -38 -44Z"/>
+      </g>
+    </symbol>
+  </svg>
+
+  <!-- ============ 人物模板 ============ -->
+  <section id="renwu">
+    <div class="sec-head"><span class="seal">壹</span><h2>人物模板</h2><div class="flex-line"></div></div>
+
+    <div class="card" data-char>
+      <h3>书生 <span class="sub">小生 · 折扇</span></h3>
+      <div class="duo">
+        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="书生整图" src="piying-assets/shusheng-full.webp"></div>
+        <div class="plate dark"><span class="tag">枢轴</span><img class="fig" alt="书生枢轴" src="piying-assets/shusheng-full.webp"><div class="rig" data-rig="shusheng"></div></div>
+      </div>
+      <div class="toggle"><button class="on" data-mode="color">上色</button><button data-mode="sil">剪影</button></div>
+      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件</span><img alt="书生拆件" src="piying-assets/shusheng-exploded.webp"></div>
+      <table class="parts">
+        <tr><th>件</th><th>部件</th><th>枢轴</th></tr>
+        <tr><td class="no"><span class="badge">1</span></td><td>头（含方巾）</td><td class="jt">颈</td></tr>
+        <tr><td class="no"><span class="badge">2</span></td><td>折扇</td><td class="jt">持于前手</td></tr>
+        <tr><td class="no"><span class="badge">3</span></td><td>小臂＋手 · 前（持扇）</td><td class="jt">肩 · 肘</td></tr>
+        <tr><td class="no"><span class="badge">4</span></td><td>大臂 · 后（垂袖）</td><td class="jt">肩</td></tr>
+        <tr><td class="no"><span class="badge">5</span></td><td>躯干</td><td class="jt">颈 · 腰</td></tr>
+        <tr><td class="no"><span class="badge">6</span></td><td>小腿＋鞋 · 前</td><td class="jt">膝 · 踝</td></tr>
+        <tr><td class="no"><span class="badge">7</span></td><td>小腿＋鞋 · 后</td><td class="jt">膝 · 踝</td></tr>
+        <tr><td class="no"><span class="badge">8</span></td><td>腰裙 · 袍摆</td><td class="jt">腰 · 髋</td></tr>
+      </table>
+    </div>
+
+    <div class="card" data-char>
+      <h3>旦角 <span class="sub">佳人 · 团扇</span></h3>
+      <div class="duo">
+        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="旦角整图" src="piying-assets/danjiao-full.webp"></div>
+        <div class="plate dark"><span class="tag">枢轴</span><img class="fig" alt="旦角枢轴" src="piying-assets/danjiao-full.webp"><div class="rig" data-rig="danjiao"></div></div>
+      </div>
+      <div class="toggle"><button class="on" data-mode="color">上色</button><button data-mode="sil">剪影</button></div>
+      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件</span><img alt="旦角拆件" src="piying-assets/danjiao-exploded.webp"></div>
+      <table class="parts">
+        <tr><th>件</th><th>部件</th><th>枢轴</th></tr>
+        <tr><td class="no"><span class="badge">1</span></td><td>头（含凤冠）</td><td class="jt">颈</td></tr>
+        <tr><td class="no"><span class="badge">2</span></td><td>团扇</td><td class="jt">持于前手</td></tr>
+        <tr><td class="no"><span class="badge">3</span></td><td>小臂＋手 · 前（水袖）</td><td class="jt">肩 · 肘</td></tr>
+        <tr><td class="no"><span class="badge">4</span></td><td>躯干</td><td class="jt">颈 · 腰</td></tr>
+        <tr><td class="no"><span class="badge">5</span></td><td>绣鞋 · 前</td><td class="jt">踝（腿隐于裙）</td></tr>
+        <tr><td class="no"><span class="badge">6</span></td><td>腰裙 · 裙摆</td><td class="jt">腰 · 髋</td></tr>
+      </table>
+    </div>
+
+    <div class="card" data-char>
+      <h3>武将 <span class="sub">盔帽雉翎 · 宝剑</span></h3>
+      <div class="duo">
+        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="武将整图" src="piying-assets/wujiang-full.webp"></div>
+        <div class="plate dark"><span class="tag">枢轴</span><img class="fig" alt="武将枢轴" src="piying-assets/wujiang-full.webp"><div class="rig" data-rig="wujiang"></div></div>
+      </div>
+      <div class="toggle"><button class="on" data-mode="color">上色</button><button data-mode="sil">剪影</button></div>
+      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件</span><img alt="武将拆件" src="piying-assets/wujiang-exploded.webp"></div>
+      <table class="parts">
+        <tr><th>件</th><th>部件</th><th>枢轴</th></tr>
+        <tr><td class="no"><span class="badge">1</span></td><td>头（含盔帽雉翎）</td><td class="jt">颈</td></tr>
+        <tr><td class="no"><span class="badge">2</span></td><td>宝剑</td><td class="jt">持于前手</td></tr>
+        <tr><td class="no"><span class="badge">3</span></td><td>小臂＋手 · 前（持剑）</td><td class="jt">肩 · 肘</td></tr>
+        <tr><td class="no"><span class="badge">4</span></td><td>躯干（鳞甲）</td><td class="jt">颈 · 腰</td></tr>
+        <tr><td class="no"><span class="badge">5</span></td><td>小腿＋战靴 · 后</td><td class="jt">膝 · 踝</td></tr>
+        <tr><td class="no"><span class="badge">6</span></td><td>小腿＋战靴 · 前</td><td class="jt">膝 · 踝</td></tr>
+        <tr><td class="no"><span class="badge">7</span></td><td>战裙 · 波浪摆</td><td class="jt">腰 · 髋</td></tr>
+      </table>
+    </div>
+
+    <div class="card" data-char>
+      <h3>老者 <span class="sub">长髯 · 拂尘</span></h3>
+      <div class="duo">
+        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="老者整图" src="piying-assets/laozhe-full.webp"></div>
+        <div class="plate dark"><span class="tag">枢轴</span><img class="fig" alt="老者枢轴" src="piying-assets/laozhe-full.webp"><div class="rig" data-rig="laozhe"></div></div>
+      </div>
+      <div class="toggle"><button class="on" data-mode="color">上色</button><button data-mode="sil">剪影</button></div>
+      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件</span><img alt="老者拆件" src="piying-assets/laozhe-exploded.webp"></div>
+      <table class="parts">
+        <tr><th>件</th><th>部件</th><th>枢轴</th></tr>
+        <tr><td class="no"><span class="badge">1</span></td><td>头（含巾帽 · 长髯）</td><td class="jt">颈</td></tr>
+        <tr><td class="no"><span class="badge">2</span></td><td>拂尘</td><td class="jt">持于前手</td></tr>
+        <tr><td class="no"><span class="badge">3</span></td><td>小臂＋手 · 前（持拂尘）</td><td class="jt">肩 · 肘</td></tr>
+        <tr><td class="no"><span class="badge">4</span></td><td>大臂 · 后（垂袖）</td><td class="jt">肩</td></tr>
+        <tr><td class="no"><span class="badge">5</span></td><td>躯干</td><td class="jt">颈 · 腰</td></tr>
+        <tr><td class="no"><span class="badge">6</span></td><td>小腿＋鞋 · 后</td><td class="jt">膝 · 踝</td></tr>
+        <tr><td class="no"><span class="badge">7</span></td><td>小腿＋鞋 · 前</td><td class="jt">膝 · 踝</td></tr>
+        <tr><td class="no"><span class="badge">8</span></td><td>腰裙 · 波纹摆</td><td class="jt">腰 · 髋</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 场景模板 ============ -->
+  <section id="changjing">
+    <div class="sec-head"><span class="seal">贰</span><h2>场景模板</h2><div class="flex-line"></div></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>月夜江边</h3>
+        <div class="scene-box"><span class="tag">光源 · 月</span><svg viewBox="0 0 800 500"><use href="#sc-jiang"/></svg></div>
+      </div>
+      <div class="card">
+        <h3>庭院灯下</h3>
+        <div class="scene-box"><span class="tag">光源 · 宫灯</span><svg viewBox="0 0 800 500"><use href="#sc-tingyuan"/></svg></div>
+      </div>
+      <div class="card">
+        <h3>酒肆</h3>
+        <div class="scene-box"><span class="tag">光源 · 窗光</span><svg viewBox="0 0 800 500"><use href="#sc-jiusi"/></svg></div>
+      </div>
+      <div class="card">
+        <h3>桥畔楼阁</h3>
+        <div class="scene-box"><span class="tag">光源 · 桥灯</span><svg viewBox="0 0 800 500"><use href="#sc-qiao"/></svg></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 元素搭配 ============ -->
+  <section id="dapei">
+    <div class="sec-head"><span class="seal">叁</span><h2>元素搭配</h2><div class="flex-line"></div></div>
+
+    <div class="card">
+      <div class="stage">
+        <svg class="bg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><use href="#sc-jiang"/></svg>
+        <div class="glow" style="left:58%;top:-4%;width:36%;aspect-ratio:1"></div>
+        <div class="cshadow" style="right:13%;bottom:5.5%;width:27%"></div>
+        <img class="actor" alt="旦角" src="piying-assets/danjiao-full.webp" style="height:90%;right:15%;bottom:6.5%">
+        <span class="petal" style="left:16%;top:30%"></span>
+        <span class="petal" style="left:26%;top:52%;transform:rotate(58deg)"></span>
+        <span class="petal" style="left:10%;top:64%;transform:rotate(-14deg)"></span>
+        <span class="petal" style="left:34%;top:22%;transform:rotate(40deg)"></span>
+        <span class="petal" style="left:44%;top:70%;transform:rotate(75deg)"></span>
+        <div class="sname">旦角 · 月夜江边</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stage">
+        <svg class="bg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><use href="#sc-jiusi"/></svg>
+        <div class="glow" style="left:29%;top:24%;width:30%;aspect-ratio:1"></div>
+        <div class="cshadow" style="left:10%;bottom:4.5%;width:25%"></div>
+        <img class="actor" alt="书生" src="piying-assets/shusheng-full.webp" style="height:86%;left:11%;bottom:5.5%">
+        <svg style="position:absolute;z-index:6;left:37%;bottom:5%;width:21%" viewBox="0 0 170 90">
+          <rect x="6" y="52" width="158" height="9" rx="3" fill="#3c2a12"/>
+          <path d="M24 61 h11 v24 h-11 Z M135 61 h11 v24 h-11 Z" fill="#3c2a12"/>
+          <path d="M66 22 q14 -10 28 0 l3 30 h-34 Z" fill="#6b4423"/>
+          <path d="M80 12 v10 M74 16 q6 -5 12 0" stroke="#3c2a12" stroke-width="4" fill="none"/>
+          <ellipse cx="122" cy="42" rx="12" ry="8" fill="#8a2f1d"/>
+          <ellipse cx="44" cy="44" rx="10" ry="6" fill="#8a2f1d"/>
+          <path d="M94 30 q16 -4 20 8" stroke="#3c2a12" stroke-width="4" fill="none"/>
+        </svg>
+        <div class="sname">书生 · 酒肆小酌</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stage">
+        <svg class="bg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><use href="#sc-qiao"/></svg>
+        <div class="glow" style="left:26%;top:22%;width:22%;aspect-ratio:1"></div>
+        <div class="cshadow" style="left:35%;bottom:25%;width:26%"></div>
+        <img class="actor" alt="武将" src="piying-assets/wujiang-full.webp" style="height:88%;left:35%;bottom:26%">
+        <div class="sname">武将 · 桥畔巡夜</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stage">
+        <svg class="bg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><use href="#sc-tingyuan"/></svg>
+        <div class="glow" style="left:37%;top:-2%;width:27%;aspect-ratio:1"></div>
+        <div class="cshadow" style="left:11%;bottom:4.5%;width:24%"></div>
+        <div class="cshadow" style="right:11%;bottom:4.5%;width:24%"></div>
+        <img class="actor" alt="书生" src="piying-assets/shusheng-full.webp" style="height:84%;left:12%;bottom:5.5%;transform:scaleX(-1)">
+        <img class="actor" alt="老者" src="piying-assets/laozhe-full.webp" style="height:84%;right:12%;bottom:5.5%">
+        <div class="sname">书生 · 老者 — 庭院对坐</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // 枢轴点位：黄铜铆钉 + 操纵杆（坐标为整图百分比）
+  var RIG = {
+    shusheng: { rivets: [[43,25.5],[55,33],[65,41],[31,32],[33,45],[43,49],[57,53],[31,53],[66,84],[24,84]],
+                rods: [[43,25.5,29,9],[78,39,90,29],[33,47,23,56]] },
+    danjiao:  { rivets: [[42,25.5],[53,33],[66,39],[33,32],[31,43],[44,49],[52,54],[34,54],[60,83],[28,83]],
+                rods: [[42,25.5,30,11],[80,36,90,28],[28,46,20,54]] },
+    wujiang:  { rivets: [[61,29],[72,39],[71,49],[36,35],[32,45],[57,52],[63,57],[41,57],[67,85],[27,85]],
+                rods: [[61,29,50,14],[84,51,93,43],[40,50,31,58]] },
+    laozhe:   { rivets: [[55,26],[57,41],[65,46],[31,33],[27,45],[41,52],[49,55],[29,55],[57,82],[25,82]],
+                rods: [[55,26,43,12],[72,46,82,38],[24,52,16,60]] }
+  };
+  document.querySelectorAll("[data-rig]").forEach(function(el){
+    var d = RIG[el.getAttribute("data-rig")]; if(!d) return;
+    var lines = d.rods.map(function(r){
+      return '<line x1="'+r[0]+'" y1="'+(r[1]*2)+'" x2="'+r[2]+'" y2="'+(r[3]*2)+'" stroke="#c8ab6d" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>';
+    }).join("");
+    el.innerHTML = '<svg viewBox="0 0 100 200" preserveAspectRatio="none">'+lines+'</svg>' +
+      d.rivets.map(function(p){ return '<span class="rivet" style="left:'+p[0]+'%;top:'+p[1]+'%"></span>'; }).join("");
+  });
+  // 上色 / 剪影切换
+  document.querySelectorAll("[data-char]").forEach(function(card){
+    var btns = card.querySelectorAll(".toggle button");
+    btns.forEach(function(b){
+      b.addEventListener("click", function(){
+        btns.forEach(function(x){ x.classList.remove("on"); });
+        b.classList.add("on");
+        card.classList.toggle("sil-on", b.getAttribute("data-mode") === "sil");
+      });
+    });
+  });
+</script>
+</body>
+</html>
