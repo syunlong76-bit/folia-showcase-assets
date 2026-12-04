@@ -290,9 +290,29 @@
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, -7.2, 0.5);
   scene.add(floor);
+  // SAMPLE FIX (round 7): the shadow gradient is an ellipse
+  // INSCRIBED in the plane. The old radial gradient (radius =
+  // half the canvas WIDTH on a 256x128 canvas) still carried
+  // alpha ~0.3 along the plane's long edges, so the patch showed
+  // two hard straight edges -- the long streak under the card in
+  // Miller's mid-flip screenshot. Now alpha reaches 0 at every
+  // edge of the patch.
+  var shadowTex = (function(){
+    var c = document.createElement('canvas'); c.width = 512; c.height = 160;
+    var g = c.getContext('2d');
+    g.save();
+    g.translate(256, 80); g.scale(1, 160 / 512);
+    var gr = g.createRadialGradient(0, 0, 0, 0, 0, 250);
+    gr.addColorStop(0, 'rgba(0,0,0,0.62)');
+    gr.addColorStop(0.55, 'rgba(0,0,0,0.34)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(-256, -256, 512, 512);
+    g.restore();
+    return new THREE.CanvasTexture(c);
+  })();
   var contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 3.1),
-    new THREE.MeshBasicMaterial({ map: radialTex(256, 128, [
-      [0, 'rgba(0,0,0,0.62)'], [0.55, 'rgba(0,0,0,0.34)'], [1, 'rgba(0,0,0,0)'] ], 0.5, 0.5, 0.5),
+    new THREE.MeshBasicMaterial({ map: shadowTex,
       transparent: true, depthWrite: false }));
   contactShadow.rotation.x = -Math.PI / 2;
   contactShadow.position.set(0, -7.17, 1.15);
@@ -338,10 +358,37 @@
   // around the board as a hard dark frame; window coverage
   // at tilt is carried by the layers' mirrored bleed, and
   // the window area sits well inside this silhouette.
-  var backShape = roundedRect(new THREE.Shape(), 7.5, 12.9, 0.55);
-  var backGeo = new THREE.ShapeGeometry(backShape);
-  var back = new THREE.Mesh(backGeo, new THREE.MeshStandardMaterial({
-    map: skyTex, bumpMap: skyTex, bumpScale: 0.15, roughness: 1.0, metalness: 0 }));
+  // SAMPLE FIX (round 7): the back plate is a SEGMENTED plane with
+  // an alpha silhouette, not a ShapeGeometry. Earcut fans have
+  // almost no interior vertices, so the bend field could not curve
+  // the plate: mid-flip it stayed a near-flat slab while the layer
+  // stack curved away from it -- the detached board floating right
+  // in Miller's screenshot. As a 30x44 plane it takes the exact
+  // bend field of the layers. The clone's UV transform reproduces
+  // the shape-geometry sampling of skyTex (u = x/6.5 + 0.5,
+  // v = y/11.4 + 0.5).
+  var backSkyTex = skyTex.clone();
+  backSkyTex.repeat.set(7.5 / 6.5, 12.9 / 11.4);
+  backSkyTex.offset.set(0.5 - 3.75 / 6.5, 0.5 - 6.45 / 11.4);
+  backSkyTex.needsUpdate = true;
+  var backAlphaTex = (function(){
+    var c = document.createElement('canvas'); c.width = 300; c.height = 516;
+    var g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 300, 516);
+    g.fillStyle = '#fff';
+    var r = 22; // 0.55 units at 40 px/unit, inset 2px against bleed
+    g.beginPath();
+    g.moveTo(r, 2); g.lineTo(300 - r, 2); g.arcTo(300, 2, 300, 2 + r, r);
+    g.lineTo(300, 514 - r); g.arcTo(300, 514, 300 - r, 514, r);
+    g.lineTo(r, 514); g.arcTo(0, 514, 0, 514 - r, r);
+    g.lineTo(0, 2 + r); g.arcTo(0, 2, r, 2, r);
+    g.closePath(); g.fill();
+    return new THREE.CanvasTexture(c);
+  })();
+  var back = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 12.9, 30, 44),
+    new THREE.MeshStandardMaterial({
+    map: backSkyTex, bumpMap: backSkyTex, bumpScale: 0.15, roughness: 1.0, metalness: 0,
+    alphaMap: backAlphaTex, alphaTest: 0.5 }));
   back.position.z = -0.12;   // SAMPLE: board stack thinned (was -0.35)
   coverInner.add(back);
   function roundedRect(p, w, h, r){
@@ -358,11 +405,36 @@
   // the cover's own rigid group -- tilt and hinge move mask,
   // layers and frame together, and no viewing angle can parallax
   // art past the window (the failure of texture-space clipping).
-  var maskShape = new THREE.Shape();
-  maskShape.moveTo(-15,-15); maskShape.lineTo(15,-15); maskShape.lineTo(15,15); maskShape.lineTo(-15,15); maskShape.closePath();
-  maskShape.holes.push(archPath(new THREE.Path()));
-  var mask = new THREE.Mesh(new THREE.ShapeGeometry(maskShape),
-    new THREE.MeshBasicMaterial({ colorWrite:false, depthWrite:true, side: THREE.DoubleSide }));
+  // SAMPLE FIX (round 7): the mask is a SEGMENTED plane with the
+  // arch cut by an alpha texture, for the same reason as the back
+  // plate: the ShapeGeometry version had almost no vertices near
+  // the arch, so mid-flip its surface chorded behind the bending
+  // layers and art leaked past the window. 48x48 segments take
+  // the exact bend field; the arch edge is rasterised at
+  // 1024px / 30 units (~0.03 units per texel, far inside the
+  // layers' bleed margin). Depth-only behaviour is unchanged:
+  // fragments inside the arch are discarded, depth is written
+  // everywhere else.
+  var maskAlphaTex = (function(){
+    var c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+    var g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 1024);
+    g.fillStyle = '#000';
+    var MS = 1024 / 30;
+    function MX(u){ return 512 + u * MS; }
+    function MY(u){ return 512 - u * MS; }
+    g.beginPath();
+    g.moveTo(MX(-3.25), MY(-5.7));
+    g.lineTo(MX(3.25), MY(-5.7));
+    g.lineTo(MX(3.25), MY(2.45));
+    g.arc(MX(0), MY(2.45), 3.25 * MS, 0, Math.PI, true);
+    g.lineTo(MX(-3.25), MY(-5.7));
+    g.closePath(); g.fill();
+    return new THREE.CanvasTexture(c);
+  })();
+  var mask = new THREE.Mesh(new THREE.PlaneGeometry(30, 30, 48, 48),
+    new THREE.MeshBasicMaterial({ colorWrite:false, depthWrite:true, side: THREE.DoubleSide,
+      alphaMap: maskAlphaTex, alphaTest: 0.5 }));
   mask.position.z = 1.45;
   coverInner.add(mask);
 
@@ -550,6 +622,9 @@
     }
     buildGlows();
     if (typeof eggAttachBurst === 'function') eggAttachBurst();
+    stackDrop('covLayers');
+    stackWalk(coverLayersGroup, 'covLayers', function(){ return 0; }, null, null);
+    stackRegisterCoverStatic();
     evictTex();
     if (typeof onCoverChanged === 'function') onCoverChanged();
   }
@@ -1197,6 +1272,9 @@
     leftPage.add(interiorGroup);
     winSnowMat = st.winSnowMat;
     if (buildInteriorFx) buildInteriorFx();
+    stackDrop('interior');
+    stackWalk(interiorGroup, 'interior',
+      function(d){ return d <= 1 ? 0.30 : 0; }, null, null);
     evictTex();
   }
 
@@ -1491,6 +1569,77 @@
     }
   }
 
+  // ================= SAMPLE FIX (round 7): layer lock =================
+  // Miller's mid-flip verdict: inside one page the illustration
+  // layers slid against each other and their hard alpha-cut edges
+  // showed -- "stickers pasted on top of each other". The slide
+  // is parallax: cover layers span z 0..1.35 and the interior
+  // diorama z 0.32..1.18, and during the swing the camera dollies
+  // ~18 units, the spread shifts and the whole book tilts, so
+  // every z-step becomes a screen-space offset. Fix: while ANY
+  // page motion is in progress (hinge away from a rest pose,
+  // hinge / tilt velocity, a finger down), each stack's depth
+  // compresses toward its base plane (factor -> 0.06) so a page
+  // moves as ONE rigid sheet; when everything settles the factor
+  // returns to exactly 1 and the authored depth is restored
+  // bit-for-bit. Pure presentation function of the existing
+  // state -- no gesture or spring parameter is touched. Board,
+  // mask, rule, aging and liner get a small lift while compressed
+  // so the frame rides just above the flattened art (their
+  // extruded / shape surfaces follow the bend only coarsely; the
+  // lift keeps a coarse surface from dipping into the sheet).
+  var stackItems = [];
+  var stackS = 1;
+  function stackLiftOf(pairs, o){
+    if (!pairs) return 0;
+    for (var i = 0; i < pairs.length; i++) if (pairs[i][0] === o) return pairs[i][1];
+    return 0;
+  }
+  function stackWalk(rootObj, grp, refFn, liftPairs, prune){
+    (function walk(o, depth){
+      for (var k = 0; k < o.children.length; k++){
+        var ch = o.children[k];
+        if (prune && prune(ch)) continue;
+        stackItems.push({ obj: ch, baseZ: ch.position.z, grp: grp,
+          ref: refFn(depth + 1), lift: stackLiftOf(liftPairs, ch) });
+        walk(ch, depth + 1);
+      }
+    })(rootObj, 0);
+  }
+  function stackDrop(grp){
+    for (var i = stackItems.length - 1; i >= 0; i--)
+      if (stackItems[i].grp === grp) stackItems.splice(i, 1);
+  }
+  var COVER_LIFTS = null;
+  function stackRegisterCoverStatic(){
+    stackDrop('covStatic');
+    stackWalk(coverInner, 'covStatic', function(){ return 0; }, COVER_LIFTS,
+      function(ch){ return ch === coverLayersGroup; });
+  }
+  function applyStackLock(dt){
+    var p = THREE.MathUtils.clamp(-ang.v / Math.PI, 0, 1);
+    var motion = Math.sin(Math.PI * p);
+    var hv = Math.min(1, Math.abs(ang.vel) * 0.30);
+    if (hv > motion) motion = hv;
+    var tv = Math.min(1, (Math.abs(tiltV.rx) + Math.abs(tiltV.ry)) * 1.5);
+    if (tv > motion) motion = tv;
+    if (typeof gst !== 'undefined' && gst){
+      var gm = gst.cover ? 0.85 : 0.45;
+      if (gm > motion) motion = gm;
+    }
+    var target = 1 - 0.94 * motion;
+    stackS += (target - stackS) * Math.min(1, dt * 9);
+    if (Math.abs(target - stackS) < 0.002) stackS = target;
+    window.__stackS = Math.round(stackS * 1000) / 1000;
+    for (var i = 0; i < stackItems.length; i++){
+      var it = stackItems[i];
+      it.obj.position.z = it.ref + (it.baseZ - it.ref) * stackS + it.lift * (1 - stackS);
+    }
+  }
+
+  COVER_LIFTS = [[back, -0.05], [mask, 0.30], [board, 0.35],
+    [rule, 0.35], [aging, 0.35], [liner, 0.35]];
+
   // ================= STATE: tilt + open/close springs =================
   var tan19 = Math.tan(THREE.MathUtils.degToRad(19));
   var distClosed = 0, distOpen = 0;
@@ -1751,6 +1900,7 @@
     hinge.rotation.y = ang.v;
     contactShadow.scale.set(1 + 0.55 * ofrac, 1 + 0.30 * ofrac, 1);
     contactShadow.material.opacity = 0.95 - 0.20 * ofrac;
+    contactShadow.position.x = shX.v;
     camera.position.set(0, 1.7, cam.v);
     camera.lookAt(0, -0.55, 0);
     shiftGroup.position.x = shX.v;
@@ -1758,6 +1908,7 @@
     tiltGroup.rotation.x = tiltC.rx;
     tiltGroup.rotation.y = tiltC.ry;
     eggTick(dt);
+    applyStackLock(dt);
     applyBend();
     renderer.render(scene, camera);
     if (!window.__ready && readyFlag && iPending === 0){
@@ -1765,6 +1916,7 @@
       setTimeout(preheatTextures, 700);
     }
   }
+  stackRegisterCoverStatic();
   tick();
   setTimeout(function(){ window.__ready = true; }, 6000);
 })();
