@@ -84,6 +84,21 @@
                  font-size:12.5px; letter-spacing:.22em; padding:5px 10px; border-top-right-radius:3px; }
   .petal{ position:absolute; z-index:7; width:15px; height:11px; background:#e58aa0; opacity:.85;
           border-radius:80% 4px 80% 4px; transform:rotate(24deg); box-shadow:inset 0 0 3px rgba(160,60,90,.6); }
+
+  /* layered scenes (round2: same generate->keyout pipeline as figures, five registered layers) */
+  .scene-stack{ position:relative; aspect-ratio:8/5; overflow:hidden; background:#e9d3a0; border:1px solid #3a2a10; border-radius:3px; }
+  .scene-stack img{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .scene-stack img.light{ transition:opacity .35s ease, transform .35s ease; }
+  .scene-stack .tag{ position:absolute; left:0; top:0; background:rgba(20,12,4,.82); color:var(--gold2);
+                     font-size:11px; letter-spacing:.25em; padding:4px 8px 4px 10px; border-bottom-right-radius:3px; z-index:15; }
+  .light-ctl{ margin-top:10px; display:flex; align-items:center; gap:10px; }
+  .light-ctl button{ font-family:inherit; font-size:13px; letter-spacing:.25em; text-indent:.25em; padding:8px 14px;
+                     color:var(--paper); background:#2a1a08; border:1px solid var(--line); border-radius:2px; }
+  .light-ctl button.on{ background:#54400f; color:#ffe1a0; border-color:var(--gold); }
+  .light-ctl input[type=range]{ flex:1; accent-color:#c79a3d; }
+  .light-ctl .ctl-note{ font-size:11.5px; color:#a9853f; letter-spacing:.12em; white-space:nowrap; }
+  .stage .bgstack{ position:absolute; inset:0; }
+  .stage .bgstack img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
   @media (orientation:landscape) and (min-width:700px){
     .wrap{ max-width:1060px; }
     .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:18px; }
@@ -119,109 +134,8 @@
     </defs>
 
     <!-- 月夜江边 -->
-    <symbol id="sc-jiang" viewBox="0 0 800 500">
-      <rect width="800" height="500" fill="url(#screenBg)"/>
-      <circle cx="618" cy="118" r="118" fill="url(#moonGlow)"/>
-      <circle cx="618" cy="118" r="46" fill="#f7d98d" stroke="#e3b85e" stroke-width="2"/>
-      <path d="M618 84 q10 12 0 24 M600 128 q14 8 30 2" stroke="#dfba6a" stroke-width="3" fill="none" stroke-linecap="round"/>
-      <!-- far mountains -->
-      <g fill="#b39d6e">
-        <path d="M0 218 L90 148 L160 196 L238 132 L330 208 L410 160 L800 226 L800 300 L0 300 Z" opacity=".75"/>
-        <path d="M0 246 L120 186 L230 240 L350 182 L470 244 L800 252 L800 310 L0 310 Z" opacity=".55"/>
-      </g>
-      <g stroke="#9a8256" stroke-width="2" fill="none" opacity=".8">
-        <path d="M120 196 q30 -14 58 -4 M262 168 q26 -12 50 -2 M520 226 q30 -12 56 -2"/>
-      </g>
-      <!-- auspicious clouds -->
-      <g fill="#a8905e" opacity=".85">
-        <path d="M452 92 q6 -18 26 -16 q4 -14 20 -12 q16 2 16 16 q14 2 10 14 q-2 10 -18 9 l-46 2 q-12 -3 -8 -13Z"/>
-        <path d="M96 84 q5 -14 20 -13 q3 -11 16 -10 q13 2 13 13 q11 2 8 11 q-2 8 -14 7 l-36 2 q-10 -2 -7 -10Z"/>
-      </g>
-      <!-- river -->
-      <rect y="330" width="800" height="170" fill="#cdb183"/>
-      <g stroke="#a8894f" stroke-width="3" stroke-linecap="round" opacity=".75">
-        <path d="M60 372 h84 M196 402 h110 M420 380 h96 M560 420 h120 M120 448 h150 M480 462 h110"/>
-      </g>
-      <path d="M606 336 q6 44 -4 84 M622 340 q8 40 2 76" stroke="#e9c979" stroke-width="5" fill="none" opacity=".8" stroke-linecap="round"/>
-      <!-- boat -->
-      <g>
-        <path d="M268 356 L532 356 L486 396 L312 396 Z" fill="#4a3520"/>
-        <path d="M292 356 q108 -34 216 0 l-10 14 q-98 -26 -196 0 Z" fill="#5d4226"/>
-        <g stroke="#3c2a12" stroke-width="4"><path d="M330 350 v-26 M400 344 v-30 M470 350 v-26"/></g>
-        <path d="M322 326 q78 -22 156 0" stroke="#3c2a12" stroke-width="5" fill="none"/>
-        <path d="M520 330 q26 30 12 62" stroke="#3c2a12" stroke-width="5" fill="none"/>
-        <circle cx="526" cy="326" r="30" fill="url(#lampGlow)"/>
-        <path d="M518 306 h16 l4 22 h-24 Z" fill="#7c2d16"/>
-        <path d="M520 312 h12 M520 320 h12" stroke="#ffb84f" stroke-width="3"/>
-      </g>
-      <!-- foreground: pine + rocks + reeds -->
-      <g fill="#2e2013">
-        <path d="M0 500 L0 392 L46 420 L96 402 L150 436 L210 428 L260 500 Z"/>
-        <path d="M800 500 L800 430 L742 452 L700 440 L668 500 Z"/>
-        <path d="M-10 130 q60 -18 92 22 q-38 6 -52 26 q-30 -6 -40 -48Z"/>
-        <path d="M30 108 q10 -34 44 -40 M64 118 q22 -26 52 -26" stroke="#2e2013" stroke-width="9" fill="none" stroke-linecap="round"/>
-      </g>
-      <g stroke="#2e2013" stroke-width="4" stroke-linecap="round">
-        <path d="M96 500 q-4 -34 -14 -52 M112 500 q2 -30 12 -48 M690 500 q-2 -28 -10 -44"/>
-      </g>
-      <g fill="#2e2013"><circle cx="82" cy="446" r="5"/><circle cx="124" cy="450" r="5"/><circle cx="680" cy="454" r="5"/></g>
-    </symbol>
 
     <!-- 庭院灯下 -->
-    <symbol id="sc-tingyuan" viewBox="0 0 800 500">
-      <rect width="800" height="500" fill="url(#screenBg)"/>
-      <!-- far roofline -->
-      <g fill="#b39d6e" opacity=".8">
-        <path d="M0 150 L110 118 L220 150 L220 190 L0 190 Z"/>
-        <path d="M560 138 L680 106 L800 140 L800 196 L560 196 Z"/>
-        <path d="M96 118 l14 -16 14 16 M666 106 l14 -16 14 16" stroke="#b39d6e" stroke-width="7" fill="none"/>
-      </g>
-      <!-- wall + gate -->
-      <g>
-        <rect x="60" y="196" width="680" height="130" fill="#8a6c40"/>
-        <g stroke="#77592f" stroke-width="3"><path d="M60 228 h680 M60 262 h680 M60 296 h680"/></g>
-        <path d="M316 196 h168 l-14 -26 H330 Z" fill="#4a3520"/>
-        <rect x="336" y="196" width="128" height="130" fill="#5d4226"/>
-        <path d="M400 196 v130 M352 226 h96 M352 262 h96 M352 296 h96" stroke="#3c2a12" stroke-width="4"/>
-        <circle cx="388" cy="266" r="6" fill="#d9a84e"/><circle cx="412" cy="266" r="6" fill="#d9a84e"/>
-        <rect x="150" y="232" width="52" height="62" fill="#ffd98a" opacity=".9"/>
-        <rect x="598" y="232" width="52" height="62" fill="#ffd98a" opacity=".9"/>
-        <path d="M150 232 h52 M150 263 h52 M176 232 v62 M598 232 h52 M598 263 h52 M624 232 v62" stroke="#7c5a20" stroke-width="3"/>
-      </g>
-      <!-- ground -->
-      <rect y="326" width="800" height="174" fill="#cdb183"/>
-      <g stroke="#a8894f" stroke-width="3" opacity=".7"><path d="M0 372 h800 M0 420 h800 M0 464 h800"/></g>
-      <!-- table + stools -->
-      <g fill="#3c2a12">
-        <rect x="318" y="356" width="164" height="12" rx="3"/>
-        <path d="M336 368 h14 v64 h-14 Z M450 368 h14 v64 h-14 Z"/>
-        <rect x="238" y="392" width="56" height="10" rx="3"/><path d="M248 402 h10 v34 h-10 Z M274 402 h10 v34 h-10 Z"/>
-        <rect x="506" y="392" width="56" height="10" rx="3"/><path d="M516 402 h10 v34 h-10 Z M542 402 h10 v34 h-10 Z"/>
-      </g>
-      <g>
-        <path d="M382 330 q18 -12 36 0 l-4 22 h-28 Z" fill="#6b4423"/>
-        <path d="M392 322 h16 M400 330 v-10" stroke="#3c2a12" stroke-width="4"/>
-        <ellipse cx="446" cy="346" rx="13" ry="7" fill="#8a2f1d"/>
-        <ellipse cx="360" cy="348" rx="11" ry="6" fill="#8a2f1d"/>
-      </g>
-      <!-- hanging palace lantern (light source) -->
-      <path d="M400 0 v64" stroke="#3c2a12" stroke-width="5"/>
-      <circle cx="400" cy="128" r="86" fill="url(#lampGlow)"/>
-      <g>
-        <path d="M368 74 h64 l8 16 h-80 Z" fill="#7c2d16"/>
-        <ellipse cx="400" cy="128" rx="37" ry="42" fill="#ffb84f"/>
-        <ellipse cx="400" cy="128" rx="37" ry="42" fill="none" stroke="#a52a21" stroke-width="4"/>
-        <path d="M400 86 v84 M376 94 q-12 34 0 68 M424 94 q12 34 0 68" stroke="#a52a21" stroke-width="3" fill="none"/>
-        <path d="M384 172 h32 l-4 14 h-24 Z" fill="#7c2d16"/>
-        <path d="M392 186 v26 M400 188 v30 M408 186 v26" stroke="#a52a21" stroke-width="4"/>
-      </g>
-      <!-- foreground tree corner -->
-      <g fill="#2e2013">
-        <path d="M-8 96 q74 -30 128 8 q-50 16 -66 44 q-44 -8 -62 -52Z"/>
-        <path d="M60 66 q16 -30 52 -36 M96 84 q28 -22 58 -20" stroke="#2e2013" stroke-width="9" fill="none" stroke-linecap="round"/>
-        <path d="M800 500 L800 420 L736 448 L706 436 L690 500 Z"/>
-      </g>
-    </symbol>
 
     <!-- 酒肆 -->
     <symbol id="sc-jiusi" viewBox="0 0 800 500">
@@ -414,19 +328,59 @@
     <div class="sec-head"><span class="seal">贰</span><h2>场景模板</h2><div class="flex-line"></div></div>
     <div class="grid2">
       <div class="card">
-        <h3>月夜江边</h3>
-        <div class="scene-box"><span class="tag">光源 · 月</span><svg viewBox="0 0 800 500"><use href="#sc-jiang"/></svg></div>
+        <h3>月夜江边 <span class="sub">同管线重做 · 五层</span></h3>
+        <div class="scene-stack" data-scene="jiang">
+          <img src="piying-assets/jiang-far.webp" alt="月夜江边 · 远层">
+          <img src="piying-assets/jiang-water.webp" alt="月夜江边 · 水面层">
+          <img src="piying-assets/jiang-mid.webp" alt="月夜江边 · 中层">
+          <img class="light" data-light src="piying-assets/jiang-moon.webp" alt="月夜江边 · 光源层 月">
+          <img src="piying-assets/jiang-near.webp" alt="月夜江边 · 近层">
+          <span class="tag">光源 · 月（独立件）</span>
+        </div>
+        <div class="light-ctl">
+          <button data-lightbtn data-label="月" class="on">月 · 亮</button>
+          <input type="range" min="-30" max="10" value="0" step="1" data-lightmove aria-label="月位移">
+          <span class="ctl-note">光源件独立亮灭 / 位移</span>
+        </div>
+        <table class="parts">
+          <tr><th>层</th><th>内容</th><th>登记</th></tr>
+          <tr><td class="no"><span class="badge">1</span></td><td>远层 · 远山叠嶂＋祥云</td><td class="jt">全幅底 1600×1000</td></tr>
+          <tr><td class="no"><span class="badge">2</span></td><td>水面层 · 镂空波纹水带＋月影光柱</td><td class="jt">底锚全幅宽 · 光柱 x≈78% 与月对位</td></tr>
+          <tr><td class="no"><span class="badge">3</span></td><td>中层 · 水榭亮窗＋乌篷船＋船头灯</td><td class="jt">宽 92% · 底线 y=98.5%</td></tr>
+          <tr><td class="no"><span class="badge">4</span></td><td>光源层 · 雕花月轮</td><td class="jt">独立件 · 中心 (78%, 19%) · 可亮灭/位移</td></tr>
+          <tr><td class="no"><span class="badge">5</span></td><td>近层 · 松枝压角＋芦苇</td><td class="jt">双子件 · 左上 / 右下前景框</td></tr>
+        </table>
       </div>
       <div class="card">
-        <h3>庭院灯下</h3>
-        <div class="scene-box"><span class="tag">光源 · 宫灯</span><svg viewBox="0 0 800 500"><use href="#sc-tingyuan"/></svg></div>
+        <h3>庭院灯下 <span class="sub">同管线重做 · 五层</span></h3>
+        <div class="scene-stack" data-scene="ting">
+          <img src="piying-assets/ting-far.webp" alt="庭院灯下 · 远层">
+          <img src="piying-assets/ting-ground.webp" alt="庭院灯下 · 地面层">
+          <img src="piying-assets/ting-mid.webp" alt="庭院灯下 · 中层">
+          <img class="light" data-light src="piying-assets/ting-lantern.webp" alt="庭院灯下 · 光源层 宫灯">
+          <img src="piying-assets/ting-near.webp" alt="庭院灯下 · 近层">
+          <span class="tag">光源 · 宫灯（独立件）</span>
+        </div>
+        <div class="light-ctl">
+          <button data-lightbtn data-label="宫灯" class="on">宫灯 · 亮</button>
+          <input type="range" min="-24" max="24" value="0" step="1" data-lightmove aria-label="宫灯位移">
+          <span class="ctl-note">光源件独立亮灭 / 位移</span>
+        </div>
+        <table class="parts">
+          <tr><th>层</th><th>内容</th><th>登记</th></tr>
+          <tr><td class="no"><span class="badge">1</span></td><td>远层 · 重檐屋脊＋格栅墙面</td><td class="jt">全幅底 1600×1000</td></tr>
+          <tr><td class="no"><span class="badge">2</span></td><td>地面层 · 石板铺地（铜钱纹拼缝）</td><td class="jt">底锚全幅宽</td></tr>
+          <tr><td class="no"><span class="badge">3</span></td><td>中层 · 屏风＋茶桌＋双凳＋茶具</td><td class="jt">宽 62.5% · 底线 y=92%</td></tr>
+          <tr><td class="no"><span class="badge">4</span></td><td>光源层 · 六角宫灯（含挂绳）</td><td class="jt">独立件 · 顶锚中心 x=50% · 可亮灭/位移</td></tr>
+          <tr><td class="no"><span class="badge">5</span></td><td>近层 · 梅枝压角＋石栏</td><td class="jt">双子件 · 右上 / 左下前景框</td></tr>
+        </table>
       </div>
       <div class="card">
-        <h3>酒肆</h3>
+        <h3>酒肆 <span class="sub">旧 · 简笔矢量（对照）</span></h3>
         <div class="scene-box"><span class="tag">光源 · 窗光</span><svg viewBox="0 0 800 500"><use href="#sc-jiusi"/></svg></div>
       </div>
       <div class="card">
-        <h3>桥畔楼阁</h3>
+        <h3>桥畔楼阁 <span class="sub">旧 · 简笔矢量（对照）</span></h3>
         <div class="scene-box"><span class="tag">光源 · 桥灯</span><svg viewBox="0 0 800 500"><use href="#sc-qiao"/></svg></div>
       </div>
     </div>
@@ -438,7 +392,7 @@
 
     <div class="card">
       <div class="stage">
-        <svg class="bg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><use href="#sc-jiang"/></svg>
+        <div class="bgstack"><img src="piying-assets/jiang-far.webp"><img src="piying-assets/jiang-water.webp"><img src="piying-assets/jiang-mid.webp"><img src="piying-assets/jiang-moon.webp"><img src="piying-assets/jiang-near.webp"></div>
         <div class="glow" style="left:58%;top:-4%;width:36%;aspect-ratio:1"></div>
         <div class="cshadow" style="right:13%;bottom:5.5%;width:27%"></div>
         <img class="actor" alt="旦角" src="piying-assets/danjiao-full.webp" style="height:90%;right:15%;bottom:6.5%">
@@ -482,7 +436,7 @@
 
     <div class="card">
       <div class="stage">
-        <svg class="bg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><use href="#sc-tingyuan"/></svg>
+        <div class="bgstack"><img src="piying-assets/ting-far.webp"><img src="piying-assets/ting-ground.webp"><img src="piying-assets/ting-mid.webp"><img src="piying-assets/ting-lantern.webp"><img src="piying-assets/ting-near.webp"></div>
         <div class="glow" style="left:37%;top:-2%;width:27%;aspect-ratio:1"></div>
         <div class="cshadow" style="left:11%;bottom:4.5%;width:24%"></div>
         <div class="cshadow" style="right:11%;bottom:4.5%;width:24%"></div>
@@ -523,6 +477,24 @@
         b.classList.add("on");
         card.classList.toggle("sil-on", b.getAttribute("data-mode") === "sil");
       });
+    });
+  });
+
+  /* round2 scene light pieces: independent on/off + move */
+  document.querySelectorAll("[data-scene]").forEach(function(box){
+    var light = box.querySelector("[data-light]");
+    var card = box.closest(".card");
+    var btn = card.querySelector("[data-lightbtn]");
+    var slider = card.querySelector("[data-lightmove]");
+    var label = btn.getAttribute("data-label");
+    btn.addEventListener("click", function(){
+      var off = light.style.opacity === "0";
+      light.style.opacity = off ? "1" : "0";
+      btn.classList.toggle("on", off);
+      btn.textContent = label + (off ? " · 亮" : " · 灭");
+    });
+    slider.addEventListener("input", function(){
+      light.style.transform = "translateX(" + slider.value + "%)";
     });
   });
 </script>
