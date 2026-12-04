@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>皮影模板库</title>
+<title>皮影模板库 · 模仿标准批量版</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   :root{
@@ -105,6 +105,40 @@
     .grid2 .card{ margin-bottom:0; }
     section .grid2{ margin-bottom:18px; }
   }
+
+  .layers{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:10px; }
+  .layers figure{ position:relative; border:1px solid #3a2a10; border-radius:3px; overflow:hidden; aspect-ratio:8/5; }
+  .layers figure.cream{ background:#e9d3a0; } .layers figure.darkb{ background:#241708; }
+  .layers img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .layers figcaption{ position:absolute; left:0; bottom:0; right:0; background:rgba(20,12,4,.82); color:var(--gold2);
+     font-size:10.5px; letter-spacing:.18em; padding:3px 6px; text-align:center; }
+  .note{ font-size:12.5px; color:#a9853f; letter-spacing:.12em; line-height:1.9; margin:4px 2px 0; }
+  .joints{ margin-top:10px; font-size:12.5px; color:#c8ab6d; letter-spacing:.08em; line-height:2; }
+  .joints b{ color:#ffca7a; font-weight:400; }
+
+  .layers{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:10px; }
+  .layers figure{ position:relative; border:1px solid #3a2a10; border-radius:3px; overflow:hidden; aspect-ratio:8/5; }
+  .layers figure.cream{ background:#e9d3a0; } .layers figure.darkb{ background:#241708; }
+  .layers img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .layers figcaption{ position:absolute; left:0; bottom:0; right:0; background:rgba(20,12,4,.82); color:var(--gold2);
+     font-size:10.5px; letter-spacing:.18em; padding:3px 6px; text-align:center; }
+  .note{ font-size:12.5px; color:#a9853f; letter-spacing:.12em; line-height:1.9; margin:4px 2px 0; }
+  .rivet{ width:7px; height:7px; margin:-3.5px 0 0 -3.5px; }
+  .rivet::after{ inset:2px; }
+  .joints{ margin-top:10px; font-size:12.5px; color:#c8ab6d; letter-spacing:.08em; line-height:2; }
+  .joints b{ color:#ffca7a; font-weight:400; }
+
+  .layers{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:10px; }
+  .layers figure{ position:relative; border:1px solid #3a2a10; border-radius:3px; overflow:hidden; aspect-ratio:8/5; }
+  .layers figure.cream{ background:#e9d3a0; } .layers figure.darkb{ background:#241708; }
+  .layers img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .layers figcaption{ position:absolute; left:0; bottom:0; right:0; background:rgba(20,12,4,.82); color:var(--gold2);
+     font-size:10.5px; letter-spacing:.18em; padding:3px 6px; text-align:center; }
+  .note{ font-size:12.5px; color:#a9853f; letter-spacing:.12em; line-height:1.9; margin:4px 2px 0; }
+  .rivet{ width:7px; height:7px; margin:-3.5px 0 0 -3.5px; }
+  .rivet::after{ inset:2px; }
+  .joints{ margin-top:10px; font-size:12.5px; color:#c8ab6d; letter-spacing:.08em; line-height:2; }
+  .joints b{ color:#ffca7a; font-weight:400; }
 </style>
 </head>
 <body>
@@ -112,6 +146,7 @@
   <header>
     <h1>皮影模板库</h1>
     <div class="rule"></div>
+    <p class="note" style="text-align:center">模仿标准批量版 · 2026-12-04 —— 按《子时·孤灯夜行》定版标准重做：五角色 164 件 · 四场景五层 · 编号与舞台资产包 rig-v3 一致</p>
   </header>
   <nav>
     <a href="#renwu">人物模板</a>
@@ -119,382 +154,141 @@
     <a href="#dapei">元素搭配</a>
   </nav>
 
-  <!-- ============ SVG SCENE LIBRARY ============ -->
-  <svg width="0" height="0" style="position:absolute">
-    <defs>
-      <linearGradient id="screenBg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#f6e7c3"/><stop offset=".62" stop-color="#eedcae"/><stop offset="1" stop-color="#e2c78f"/>
-      </linearGradient>
-      <radialGradient id="moonGlow" cx=".5" cy=".5" r=".5">
-        <stop offset="0" stop-color="#ffdf9e" stop-opacity=".95"/><stop offset=".45" stop-color="#ffca7a" stop-opacity=".45"/><stop offset="1" stop-color="#ffca7a" stop-opacity="0"/>
-      </radialGradient>
-      <radialGradient id="lampGlow" cx=".5" cy=".5" r=".5">
-        <stop offset="0" stop-color="#ffd98a" stop-opacity=".95"/><stop offset=".5" stop-color="#ffb84f" stop-opacity=".4"/><stop offset="1" stop-color="#ffb84f" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-
-    <!-- 月夜江边 -->
-
-    <!-- 庭院灯下 -->
-
-    <!-- 酒肆 -->
-    <symbol id="sc-jiusi" viewBox="0 0 800 500">
-      <rect width="800" height="500" fill="url(#screenBg)"/>
-      <g fill="#b39d6e" opacity=".75">
-        <path d="M0 168 L130 138 L260 170 L260 210 L0 210 Z"/>
-        <path d="M600 156 L710 128 L800 152 L800 214 L600 214 Z"/>
-      </g>
-      <!-- tavern body -->
-      <g>
-        <rect x="238" y="196" width="330" height="150" fill="#8a6c40"/>
-        <path d="M214 200 L403 128 L592 200 Z" fill="#4a3520"/>
-        <path d="M238 168 L403 106 L568 168" stroke="#3c2a12" stroke-width="8" fill="none"/>
-        <g stroke="#77592f" stroke-width="3"><path d="M238 240 h330 M238 284 h330 M238 322 h330"/></g>
-        <!-- lit windows -->
-        <g>
-          <rect x="272" y="222" width="66" height="76" fill="#ffd98a"/>
-          <rect x="468" y="222" width="66" height="76" fill="#ffd98a"/>
-          <path d="M272 260 h66 M305 222 v76 M468 260 h66 M501 222 v76" stroke="#7c5a20" stroke-width="4"/>
-          <rect x="272" y="222" width="66" height="76" fill="none" stroke="#5d4226" stroke-width="5"/>
-          <rect x="468" y="222" width="66" height="76" fill="none" stroke="#5d4226" stroke-width="5"/>
-        </g>
-        <circle cx="403" cy="262" r="70" fill="url(#lampGlow)" opacity=".55"/>
-        <!-- door -->
-        <rect x="372" y="238" width="62" height="108" fill="#5d4226"/>
-        <path d="M403 238 v108 M372 292 h62" stroke="#3c2a12" stroke-width="4"/>
-      </g>
-      <!-- wine banner pole -->
-      <g>
-        <path d="M626 120 v226" stroke="#3c2a12" stroke-width="7"/>
-        <path d="M626 128 h64" stroke="#3c2a12" stroke-width="6"/>
-        <path d="M640 134 h44 v86 l-11 14 -11 -14 -11 14 -11 -14 Z" fill="#a52a21"/>
-        <text x="662" y="196" font-size="42" fill="#f7e8c8" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="700">酒</text>
-        <circle cx="662" cy="150" r="34" fill="url(#lampGlow)"/>
-        <ellipse cx="662" cy="150" rx="17" ry="20" fill="#ffb84f" stroke="#a52a21" stroke-width="3"/>
-      </g>
-      <!-- ground + barrels + table -->
-      <rect y="346" width="800" height="154" fill="#cdb183"/>
-      <g stroke="#a8894f" stroke-width="3" opacity=".7"><path d="M0 392 h800 M0 436 h800"/></g>
-      <g fill="#6b4423">
-        <path d="M120 356 q44 -12 88 0 l-6 74 h-76 Z"/>
-        <path d="M118 380 h92 M120 408 h88" stroke="#4a2c10" stroke-width="5"/>
-        <path d="M560 362 q36 -10 72 0 l-5 62 h-62 Z"/>
-        <path d="M558 384 h76" stroke="#4a2c10" stroke-width="5"/>
-      </g>
-      <g fill="#2e2013">
-        <path d="M-8 120 q66 -24 116 6 q-44 14 -58 40 q-40 -6 -58 -46Z"/>
-        <path d="M800 500 L800 428 L744 452 L712 442 L696 500 Z"/>
-      </g>
-    </symbol>
-
-    <!-- 桥畔楼阁 -->
-    <symbol id="sc-qiao" viewBox="0 0 800 500">
-      <rect width="800" height="500" fill="url(#screenBg)"/>
-      <circle cx="128" cy="104" r="96" fill="url(#moonGlow)" opacity=".8"/>
-      <circle cx="128" cy="104" r="38" fill="#f7d98d" stroke="#e3b85e" stroke-width="2"/>
-      <g fill="#b39d6e" opacity=".75">
-        <path d="M0 236 L140 176 L260 226 L380 186 L520 238 L520 300 L0 300 Z"/>
-      </g>
-      <!-- pavilion -->
-      <g>
-        <rect x="586" y="216" width="150" height="130" fill="#8a6c40"/>
-        <path d="M566 220 L661 168 L756 220 Z" fill="#4a3520"/>
-        <path d="M586 282 h150 l-12 -34 H598 Z" fill="#5d4226"/>
-        <rect x="606" y="196" width="110" height="30" fill="#8a6c40"/>
-        <path d="M594 198 L661 158 L728 198 Z" fill="#3c2a12"/>
-        <g fill="#ffd98a">
-          <rect x="606" y="262" width="30" height="36"/><rect x="646" y="262" width="30" height="36"/><rect x="686" y="262" width="30" height="36"/>
-          <rect x="622" y="300" width="34" height="40"/><rect x="666" y="300" width="34" height="40"/>
-        </g>
-        <g stroke="#7c5a20" stroke-width="3">
-          <path d="M606 280 h30 M646 280 h30 M686 280 h30 M622 320 h34 M666 320 h34"/>
-        </g>
-      </g>
-      <!-- arched bridge -->
-      <g>
-        <path d="M60 356 Q280 236 500 356 L500 386 Q280 282 60 386 Z" fill="#6e5136"/>
-        <path d="M148 386 a132 74 0 0 1 264 0 Z" fill="#e9d3a0"/>
-        <path d="M60 356 Q280 236 500 356" stroke="#4a3520" stroke-width="10" fill="none"/>
-        <g stroke="#4a3520" stroke-width="6">
-          <path d="M110 330 v-24 M170 302 v-26 M236 282 v-28 M306 280 v-28 M372 296 v-26 M436 322 v-24"/>
-        </g>
-        <path d="M96 306 Q280 196 470 300" stroke="#4a3520" stroke-width="7" fill="none"/>
-      </g>
-      <!-- bridge lantern (light source) -->
-      <path d="M280 252 v-34" stroke="#3c2a12" stroke-width="6"/>
-      <circle cx="280" cy="196" r="56" fill="url(#lampGlow)"/>
-      <ellipse cx="280" cy="196" rx="21" ry="25" fill="#ffb84f" stroke="#a52a21" stroke-width="3.5"/>
-      <path d="M280 171 v50 M268 178 q-7 18 0 36 M292 178 q7 18 0 36" stroke="#a52a21" stroke-width="2.5" fill="none"/>
-      <!-- water -->
-      <rect y="386" width="800" height="114" fill="#cdb183"/>
-      <g stroke="#a8894f" stroke-width="3" stroke-linecap="round" opacity=".75">
-        <path d="M70 424 h96 M250 448 h120 M470 428 h100 M610 456 h110"/>
-      </g>
-      <g fill="#2e2013">
-        <path d="M800 500 L800 402 L748 428 L716 414 L694 500 Z"/>
-        <path d="M-8 150 q58 -16 88 20 q-36 6 -50 24 q-28 -6 -38 -44Z"/>
-      </g>
-    </symbol>
-  </svg>
-
-  <!-- ============ 人物模板 ============ -->
   <section id="renwu">
     <div class="sec-head"><span class="seal">壹</span><h2>人物模板</h2><div class="flex-line"></div></div>
-
-    <div class="card" data-char>
-      <h3>书生 <span class="sub">小生 · 折扇</span></h3>
+    
+    <div class="card" data-char="shusheng">
+      <h3>书生<span class="sub">月白长衫 · 折扇 · 29 件 · 画布 1501×1433</span></h3>
       <div class="duo">
-        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="书生整图" src="piying-assets/shusheng-full.webp"></div>
-        <div class="plate dark"><span class="tag">枢轴</span><img class="fig" alt="书生枢轴" src="piying-assets/shusheng-full.webp"><div class="rig" data-rig="shusheng"></div></div>
+        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="书生整图" src="piying-assets-v3/shusheng-full.webp"></div>
+        <div class="plate dark"><span class="tag">枢轴 · 操纵杆</span><img class="fig" alt="书生枢轴" src="piying-assets-v3/shusheng-full.webp"><div class="rig"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="47.00" y1="19.00" x2="36.00" y2="1.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/><line x1="18.00" y1="32.00" x2="4.00" y2="22.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/><line x1="64.00" y1="35.00" x2="80.00" y2="22.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/></svg><span class="rivet" style="left:47.00%;top:19.00%"></span><span class="rivet" style="left:37.00%;top:30.00%"></span><span class="rivet" style="left:34.00%;top:38.00%"></span><span class="rivet" style="left:18.00%;top:32.00%"></span><span class="rivet" style="left:58.00%;top:22.00%"></span><span class="rivet" style="left:64.00%;top:35.00%"></span><span class="rivet" style="left:47.00%;top:40.00%"></span><span class="rivet" style="left:44.00%;top:57.00%"></span><span class="rivet" style="left:43.00%;top:86.00%"></span><span class="rivet" style="left:43.00%;top:94.00%"></span><span class="rivet" style="left:58.00%;top:57.00%"></span><span class="rivet" style="left:63.00%;top:82.00%"></span><span class="rivet" style="left:68.00%;top:88.00%"></span></div></div>
       </div>
-      <div class="toggle"><button class="on" data-mode="color">上色</button><button data-mode="sil">剪影</button></div>
-      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件</span><img alt="书生拆件" src="piying-assets/shusheng-exploded.webp"></div>
-      <table class="parts">
-        <tr><th>件</th><th>部件</th><th>枢轴</th></tr>
-        <tr><td class="no"><span class="badge">1</span></td><td>头（含方巾）</td><td class="jt">颈</td></tr>
-        <tr><td class="no"><span class="badge">2</span></td><td>折扇</td><td class="jt">持于前手</td></tr>
-        <tr><td class="no"><span class="badge">3</span></td><td>小臂＋手 · 前（持扇）</td><td class="jt">肩 · 肘</td></tr>
-        <tr><td class="no"><span class="badge">4</span></td><td>大臂 · 后（垂袖）</td><td class="jt">肩</td></tr>
-        <tr><td class="no"><span class="badge">5</span></td><td>躯干</td><td class="jt">颈 · 腰</td></tr>
-        <tr><td class="no"><span class="badge">6</span></td><td>小腿＋鞋 · 前</td><td class="jt">膝 · 踝</td></tr>
-        <tr><td class="no"><span class="badge">7</span></td><td>小腿＋鞋 · 后</td><td class="jt">膝 · 踝</td></tr>
-        <tr><td class="no"><span class="badge">8</span></td><td>腰裙 · 袍摆</td><td class="jt">腰 · 髋</td></tr>
-      </table>
+      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件 · 爆炸图</span><img alt="书生拆件" src="piying-assets-v3/shusheng-exploded.webp"></div>
+      <div class="toggle"><button data-t="color" class="on">上色</button><button data-t="sil">剪影</button></div>
+      <div class="joints">关节骨眼（px）：<b>颈</b> 706,272 · <b>肩·前</b> 555,430 · <b>肘·前</b> 510,544 · <b>腕·前</b> 270,459 · <b>肩·后</b> 871,315 · <b>肘·后</b> 961,502 · <b>腰</b> 706,573 · <b>髋·前</b> 660,817 · <b>膝·前</b> 645,1232 · <b>踝·前</b> 645,1347 · <b>髋·后</b> 871,817 · <b>膝·后</b> 946,1175 · <b>踝·后</b> 1021,1261</div>
+      <table class="parts"><tr><th>№</th><th>部件（场记）</th><th>枢轴</th><th>尺寸</th></tr><tr><td class="no"><span class="badge">1</span></td><td>头（含方巾）</td><td class="jt">枢轴 706, 272</td><td class="jt">250×281</td></tr><tr><td class="no"><span class="badge">2</span></td><td>巾带·上</td><td class="jt">枢轴 826, 158</td><td class="jt">128×50</td></tr><tr><td class="no"><span class="badge">3</span></td><td>巾带·下</td><td class="jt">枢轴 826, 201</td><td class="jt">199×130</td></tr><tr><td class="no"><span class="badge">4</span></td><td>折扇</td><td class="jt">枢轴 270, 459</td><td class="jt">461×254</td></tr><tr><td class="no"><span class="badge">5</span></td><td>前手＋小臂</td><td class="jt">枢轴 420, 444</td><td class="jt">197×65</td></tr><tr><td class="no"><span class="badge">6</span></td><td>前袖·上段</td><td class="jt">枢轴 540, 430</td><td class="jt">356×197</td></tr><tr><td class="no"><span class="badge">7</span></td><td>前袖·垂段（镂空）</td><td class="jt">枢轴 510, 573</td><td class="jt">284×330</td></tr><tr><td class="no"><span class="badge">8</span></td><td>领片（朱红）</td><td class="jt">枢轴 706, 272</td><td class="jt">215×112</td></tr><tr><td class="no"><span class="badge">9</span></td><td>躯干（上衣）</td><td class="jt">枢轴 706, 573</td><td class="jt">377×333</td></tr><tr><td class="no"><span class="badge">10</span></td><td>腰带</td><td class="jt">枢轴 706, 573</td><td class="jt">270×60</td></tr><tr><td class="no"><span class="badge">11</span></td><td>腰坠（链佩）</td><td class="jt">枢轴 750, 602</td><td class="jt">181×143</td></tr><tr><td class="no"><span class="badge">12</span></td><td>垂带·前</td><td class="jt">枢轴 555, 588</td><td class="jt">138×336</td></tr><tr><td class="no"><span class="badge">13</span></td><td>垂带·斜</td><td class="jt">枢轴 690, 602</td><td class="jt">313×387</td></tr><tr><td class="no"><span class="badge">14</span></td><td>后袖·臂段</td><td class="jt">枢轴 871, 416</td><td class="jt">180×239</td></tr><tr><td class="no"><span class="badge">15</span></td><td>后袖·镂空一段</td><td class="jt">枢轴 961, 530</td><td class="jt">381×178</td></tr><tr><td class="no"><span class="badge">16</span></td><td>后袖·镂空二段</td><td class="jt">枢轴 991, 674</td><td class="jt">453×285</td></tr><tr><td class="no"><span class="badge">17</span></td><td>后袖·尾段</td><td class="jt">枢轴 1276, 659</td><td class="jt">215×188</td></tr><tr><td class="no"><span class="badge">18</span></td><td>后袖·下摆片</td><td class="jt">枢轴 1141, 802</td><td class="jt">332×189</td></tr><tr><td class="no"><span class="badge">19</span></td><td>裙·前片</td><td class="jt">枢轴 660, 788</td><td class="jt">239×437</td></tr><tr><td class="no"><span class="badge">20</span></td><td>裙·镂空侧片</td><td class="jt">枢轴 555, 874</td><td class="jt">38×27</td></tr><tr><td class="no"><span class="badge">21</span></td><td>裙·镂空中片</td><td class="jt">枢轴 810, 745</td><td class="jt">209×231</td></tr><tr><td class="no"><span class="badge">22</span></td><td>裙·内衬（红）</td><td class="jt">枢轴 736, 1060</td><td class="jt">290×260</td></tr><tr><td class="no"><span class="badge">23</span></td><td>袍角·后扬</td><td class="jt">枢轴 871, 817</td><td class="jt">375×315</td></tr><tr><td class="no"><span class="badge">24</span></td><td>大腿·前</td><td class="jt">枢轴 660, 817</td><td class="jt">110×91</td></tr><tr><td class="no"><span class="badge">25</span></td><td>小腿·前</td><td class="jt">枢轴 645, 1232</td><td class="jt">164×129</td></tr><tr><td class="no"><span class="badge">26</span></td><td>鞋·前</td><td class="jt">枢轴 645, 1347</td><td class="jt">221×82</td></tr><tr><td class="no"><span class="badge">27</span></td><td>大腿·后</td><td class="jt">枢轴 871, 817</td><td class="jt">118×157</td></tr><tr><td class="no"><span class="badge">28</span></td><td>小腿·后</td><td class="jt">枢轴 946, 1175</td><td class="jt">231×174</td></tr><tr><td class="no"><span class="badge">29</span></td><td>鞋·后</td><td class="jt">枢轴 1021, 1261</td><td class="jt">163×240</td></tr></table>
     </div>
-
-    <div class="card" data-char>
-      <h3>旦角 <span class="sub">佳人 · 团扇</span></h3>
+    <div class="card" data-char="danjiao">
+      <h3>旦角<span class="sub">凤冠水袖 · 团扇 · 33 件 · 画布 1613×1446</span></h3>
       <div class="duo">
-        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="旦角整图" src="piying-assets/danjiao-full.webp"></div>
-        <div class="plate dark"><span class="tag">枢轴</span><img class="fig" alt="旦角枢轴" src="piying-assets/danjiao-full.webp"><div class="rig" data-rig="danjiao"></div></div>
+        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="旦角整图" src="piying-assets-v3/danjiao-full.webp"></div>
+        <div class="plate dark"><span class="tag">枢轴 · 操纵杆</span><img class="fig" alt="旦角枢轴" src="piying-assets-v3/danjiao-full.webp"><div class="rig"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="26.00" y1="20.00" x2="18.00" y2="2.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/><line x1="13.00" y1="20.00" x2="2.00" y2="12.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/><line x1="33.00" y1="36.00" x2="46.00" y2="24.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/></svg><span class="rivet" style="left:26.00%;top:20.00%"></span><span class="rivet" style="left:23.00%;top:24.00%"></span><span class="rivet" style="left:19.00%;top:31.00%"></span><span class="rivet" style="left:13.00%;top:20.00%"></span><span class="rivet" style="left:28.00%;top:24.00%"></span><span class="rivet" style="left:33.00%;top:36.00%"></span><span class="rivet" style="left:27.00%;top:41.00%"></span><span class="rivet" style="left:18.00%;top:56.00%"></span><span class="rivet" style="left:17.00%;top:80.00%"></span><span class="rivet" style="left:16.00%;top:89.00%"></span><span class="rivet" style="left:33.00%;top:74.00%"></span><span class="rivet" style="left:35.00%;top:84.00%"></span><span class="rivet" style="left:36.00%;top:89.00%"></span></div></div>
       </div>
-      <div class="toggle"><button class="on" data-mode="color">上色</button><button data-mode="sil">剪影</button></div>
-      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件</span><img alt="旦角拆件" src="piying-assets/danjiao-exploded.webp"></div>
-      <table class="parts">
-        <tr><th>件</th><th>部件</th><th>枢轴</th></tr>
-        <tr><td class="no"><span class="badge">1</span></td><td>头（含凤冠）</td><td class="jt">颈</td></tr>
-        <tr><td class="no"><span class="badge">2</span></td><td>团扇</td><td class="jt">持于前手</td></tr>
-        <tr><td class="no"><span class="badge">3</span></td><td>小臂＋手 · 前（水袖）</td><td class="jt">肩 · 肘</td></tr>
-        <tr><td class="no"><span class="badge">4</span></td><td>躯干</td><td class="jt">颈 · 腰</td></tr>
-        <tr><td class="no"><span class="badge">5</span></td><td>绣鞋 · 前</td><td class="jt">踝（腿隐于裙）</td></tr>
-        <tr><td class="no"><span class="badge">6</span></td><td>腰裙 · 裙摆</td><td class="jt">腰 · 髋</td></tr>
-      </table>
+      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件 · 爆炸图</span><img alt="旦角拆件" src="piying-assets-v3/danjiao-exploded.webp"></div>
+      <div class="toggle"><button data-t="color" class="on">上色</button><button data-t="sil">剪影</button></div>
+      <div class="joints">关节骨眼（px）：<b>颈</b> 419,289 · <b>肩·前</b> 371,347 · <b>肘·前</b> 306,448 · <b>腕·前</b> 210,289 · <b>肩·后</b> 452,347 · <b>肘·后</b> 532,521 · <b>腰</b> 436,593 · <b>髋·前</b> 290,810 · <b>膝·前</b> 274,1157 · <b>踝·前</b> 258,1287 · <b>髋·后</b> 532,1070 · <b>膝·后</b> 564,1215 · <b>踝·后</b> 581,1287</div>
+      <table class="parts"><tr><th>№</th><th>部件（场记）</th><th>枢轴</th><th>尺寸</th></tr><tr><td class="no"><span class="badge">1</span></td><td>头</td><td class="jt">枢轴 419, 289</td><td class="jt">172×262</td></tr><tr><td class="no"><span class="badge">2</span></td><td>凤冠</td><td class="jt">枢轴 484, 116</td><td class="jt">204×130</td></tr><tr><td class="no"><span class="badge">3</span></td><td>垂珠·金红</td><td class="jt">枢轴 532, 159</td><td class="jt">100×230</td></tr><tr><td class="no"><span class="badge">4</span></td><td>垂珠·翠红</td><td class="jt">枢轴 629, 159</td><td class="jt">123×274</td></tr><tr><td class="no"><span class="badge">5</span></td><td>团扇（镂空）</td><td class="jt">枢轴 194, 289</td><td class="jt">220×219</td></tr><tr><td class="no"><span class="badge">6</span></td><td>前手</td><td class="jt">枢轴 306, 289</td><td class="jt">65×73</td></tr><tr><td class="no"><span class="badge">7</span></td><td>前臂（白袖臂）</td><td class="jt">枢轴 371, 347</td><td class="jt">178×165</td></tr><tr><td class="no"><span class="badge">8</span></td><td>水袖·垂一</td><td class="jt">枢轴 258, 405</td><td class="jt">108×177</td></tr><tr><td class="no"><span class="badge">9</span></td><td>水袖·垂二</td><td class="jt">枢轴 274, 593</td><td class="jt">138×264</td></tr><tr><td class="no"><span class="badge">10</span></td><td>躯干</td><td class="jt">枢轴 436, 593</td><td class="jt">258×334</td></tr><tr><td class="no"><span class="badge">11</span></td><td>腰封（石绿）</td><td class="jt">枢轴 500, 492</td><td class="jt">213×258</td></tr><tr><td class="no"><span class="badge">12</span></td><td>腰间牡丹</td><td class="jt">枢轴 403, 593</td><td class="jt">158×82</td></tr><tr><td class="no"><span class="badge">13</span></td><td>后臂·红袖盖</td><td class="jt">枢轴 452, 347</td><td class="jt">74×99</td></tr><tr><td class="no"><span class="badge">14</span></td><td>后臂·白臂</td><td class="jt">枢轴 532, 521</td><td class="jt">212×254</td></tr><tr><td class="no"><span class="badge">15</span></td><td>后手</td><td class="jt">枢轴 645, 680</td><td class="jt">146×135</td></tr><tr><td class="no"><span class="badge">16</span></td><td>大腿·前</td><td class="jt">枢轴 290, 810</td><td class="jt">63×290</td></tr><tr><td class="no"><span class="badge">17</span></td><td>小腿·前</td><td class="jt">枢轴 274, 1157</td><td class="jt">155×246</td></tr><tr><td class="no"><span class="badge">18</span></td><td>绣鞋·前</td><td class="jt">枢轴 258, 1287</td><td class="jt">209×110</td></tr><tr><td class="no"><span class="badge">19</span></td><td>腿·后（裙下）</td><td class="jt">枢轴 548, 1099</td><td class="jt">198×253</td></tr><tr><td class="no"><span class="badge">20</span></td><td>绣鞋·后</td><td class="jt">枢轴 581, 1287</td><td class="jt">380×188</td></tr><tr><td class="no"><span class="badge">21</span></td><td>水袖·链一</td><td class="jt">枢轴 661, 694</td><td class="jt">234×195</td></tr><tr><td class="no"><span class="badge">22</span></td><td>水袖·链二</td><td class="jt">枢轴 871, 694</td><td class="jt">263×145</td></tr><tr><td class="no"><span class="badge">23</span></td><td>水袖·链三（镂空）</td><td class="jt">枢轴 1081, 636</td><td class="jt">343×226</td></tr><tr><td class="no"><span class="badge">24</span></td><td>水袖·下链一</td><td class="jt">枢轴 710, 824</td><td class="jt">327×209</td></tr><tr><td class="no"><span class="badge">25</span></td><td>水袖·下链二</td><td class="jt">枢轴 968, 896</td><td class="jt">321×420</td></tr><tr><td class="no"><span class="badge">26</span></td><td>水袖·下链三（镂空）</td><td class="jt">枢轴 1194, 911</td><td class="jt">374×243</td></tr><tr><td class="no"><span class="badge">27</span></td><td>水袖·尾片</td><td class="jt">枢轴 1436, 882</td><td class="jt">140×114</td></tr><tr><td class="no"><span class="badge">28</span></td><td>裙·红前片</td><td class="jt">枢轴 339, 723</td><td class="jt">127×557</td></tr><tr><td class="no"><span class="badge">29</span></td><td>裙·金内片</td><td class="jt">枢轴 452, 795</td><td class="jt">146×590</td></tr><tr><td class="no"><span class="badge">30</span></td><td>裙·绿片一</td><td class="jt">枢轴 532, 694</td><td class="jt">128×289</td></tr><tr><td class="no"><span class="badge">31</span></td><td>裙·绿片二</td><td class="jt">枢轴 613, 868</td><td class="jt">252×176</td></tr><tr><td class="no"><span class="badge">32</span></td><td>裙·红纹片</td><td class="jt">枢轴 419, 896</td><td class="jt">61×92</td></tr><tr><td class="no"><span class="badge">33</span></td><td>裙·白镂空摆</td><td class="jt">枢轴 613, 1041</td><td class="jt">383×366</td></tr></table>
     </div>
-
-    <div class="card" data-char>
-      <h3>武将 <span class="sub">盔帽雉翎 · 宝剑</span></h3>
+    <div class="card" data-char="wujiang">
+      <h3>武将<span class="sub">鳞甲靠旗 · 长剑 · 33 件 · 画布 1505×1445</span></h3>
       <div class="duo">
-        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="武将整图" src="piying-assets/wujiang-full.webp"></div>
-        <div class="plate dark"><span class="tag">枢轴</span><img class="fig" alt="武将枢轴" src="piying-assets/wujiang-full.webp"><div class="rig" data-rig="wujiang"></div></div>
+        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="武将整图" src="piying-assets-v3/wujiang-full.webp"></div>
+        <div class="plate dark"><span class="tag">枢轴 · 操纵杆</span><img class="fig" alt="武将枢轴" src="piying-assets-v3/wujiang-full.webp"><div class="rig"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="38.00" y1="25.00" x2="28.00" y2="3.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/><line x1="21.00" y1="49.00" x2="6.00" y2="40.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/><line x1="54.00" y1="49.00" x2="70.00" y2="36.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/></svg><span class="rivet" style="left:38.00%;top:25.00%"></span><span class="rivet" style="left:36.00%;top:32.00%"></span><span class="rivet" style="left:33.00%;top:43.00%"></span><span class="rivet" style="left:21.00%;top:49.00%"></span><span class="rivet" style="left:50.00%;top:36.00%"></span><span class="rivet" style="left:54.00%;top:49.00%"></span><span class="rivet" style="left:44.00%;top:49.00%"></span><span class="rivet" style="left:30.00%;top:66.00%"></span><span class="rivet" style="left:30.00%;top:86.00%"></span><span class="rivet" style="left:30.00%;top:91.00%"></span><span class="rivet" style="left:52.00%;top:74.00%"></span><span class="rivet" style="left:56.00%;top:85.00%"></span><span class="rivet" style="left:58.00%;top:91.00%"></span><span class="rivet" style="left:56.00%;top:28.00%"></span><span class="rivet" style="left:60.00%;top:31.00%"></span><span class="rivet" style="left:64.00%;top:37.00%"></span><span class="rivet" style="left:68.00%;top:44.00%"></span><span class="rivet" style="left:44.00%;top:9.00%"></span></div></div>
       </div>
-      <div class="toggle"><button class="on" data-mode="color">上色</button><button data-mode="sil">剪影</button></div>
-      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件</span><img alt="武将拆件" src="piying-assets/wujiang-exploded.webp"></div>
-      <table class="parts">
-        <tr><th>件</th><th>部件</th><th>枢轴</th></tr>
-        <tr><td class="no"><span class="badge">1</span></td><td>头（含盔帽雉翎）</td><td class="jt">颈</td></tr>
-        <tr><td class="no"><span class="badge">2</span></td><td>宝剑</td><td class="jt">持于前手</td></tr>
-        <tr><td class="no"><span class="badge">3</span></td><td>小臂＋手 · 前（持剑）</td><td class="jt">肩 · 肘</td></tr>
-        <tr><td class="no"><span class="badge">4</span></td><td>躯干（鳞甲）</td><td class="jt">颈 · 腰</td></tr>
-        <tr><td class="no"><span class="badge">5</span></td><td>小腿＋战靴 · 后</td><td class="jt">膝 · 踝</td></tr>
-        <tr><td class="no"><span class="badge">6</span></td><td>小腿＋战靴 · 前</td><td class="jt">膝 · 踝</td></tr>
-        <tr><td class="no"><span class="badge">7</span></td><td>战裙 · 波浪摆</td><td class="jt">腰 · 髋</td></tr>
-      </table>
+      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件 · 爆炸图</span><img alt="武将拆件" src="piying-assets-v3/wujiang-exploded.webp"></div>
+      <div class="toggle"><button data-t="color" class="on">上色</button><button data-t="sil">剪影</button></div>
+      <div class="joints">关节骨眼（px）：<b>颈</b> 572,361 · <b>肩·前</b> 542,462 · <b>肘·前</b> 497,621 · <b>腕·前</b> 316,708 · <b>肩·后</b> 752,520 · <b>肘·后</b> 813,708 · <b>腰</b> 662,708 · <b>髋·前</b> 452,954 · <b>膝·前</b> 452,1243 · <b>踝·前</b> 452,1315 · <b>髋·后</b> 783,1069 · <b>膝·后</b> 843,1228 · <b>踝·后</b> 873,1315</div>
+      <table class="parts"><tr><th>№</th><th>部件（场记）</th><th>枢轴</th><th>尺寸</th></tr><tr><td class="no"><span class="badge">1</span></td><td>头</td><td class="jt">枢轴 572, 361</td><td class="jt">33×179</td></tr><tr><td class="no"><span class="badge">2</span></td><td>盔帽</td><td class="jt">枢轴 602, 202</td><td class="jt">149×262</td></tr><tr><td class="no"><span class="badge">3</span></td><td>雉翎（双弧）</td><td class="jt">枢轴 662, 130</td><td class="jt">363×211</td></tr><tr><td class="no"><span class="badge">4</span></td><td>靠旗·红一</td><td class="jt">枢轴 843, 405</td><td class="jt">382×326</td></tr><tr><td class="no"><span class="badge">5</span></td><td>靠旗·白</td><td class="jt">枢轴 903, 448</td><td class="jt">397×430</td></tr><tr><td class="no"><span class="badge">6</span></td><td>靠旗·绿</td><td class="jt">枢轴 963, 535</td><td class="jt">530×409</td></tr><tr><td class="no"><span class="badge">7</span></td><td>靠旗·红二（含穗）</td><td class="jt">枢轴 1023, 636</td><td class="jt">589×584</td></tr><tr><td class="no"><span class="badge">8</span></td><td>前手</td><td class="jt">枢轴 316, 708</td><td class="jt">152×121</td></tr><tr><td class="no"><span class="badge">9</span></td><td>宝剑</td><td class="jt">枢轴 316, 708</td><td class="jt">401×293</td></tr><tr><td class="no"><span class="badge">10</span></td><td>前臂·上（白）</td><td class="jt">枢轴 542, 520</td><td class="jt">154×187</td></tr><tr><td class="no"><span class="badge">11</span></td><td>前臂·下（绿）</td><td class="jt">枢轴 497, 621</td><td class="jt">174×79</td></tr><tr><td class="no"><span class="badge">12</span></td><td>躯干（鳞甲）</td><td class="jt">枢轴 662, 708</td><td class="jt">226×381</td></tr><tr><td class="no"><span class="badge">13</span></td><td>肩甲</td><td class="jt">枢轴 692, 390</td><td class="jt">161×226</td></tr><tr><td class="no"><span class="badge">14</span></td><td>后臂·上</td><td class="jt">枢轴 752, 520</td><td class="jt">135×104</td></tr><tr><td class="no"><span class="badge">15</span></td><td>后臂·下</td><td class="jt">枢轴 813, 708</td><td class="jt">204×116</td></tr><tr><td class="no"><span class="badge">16</span></td><td>后手</td><td class="jt">枢轴 813, 722</td><td class="jt">215×186</td></tr><tr><td class="no"><span class="badge">17</span></td><td>腰带</td><td class="jt">枢轴 662, 708</td><td class="jt">255×69</td></tr><tr><td class="no"><span class="badge">18</span></td><td>甲裙·札一</td><td class="jt">枢轴 452, 751</td><td class="jt">184×231</td></tr><tr><td class="no"><span class="badge">19</span></td><td>甲裙·札二</td><td class="jt">枢轴 602, 751</td><td class="jt">153×231</td></tr><tr><td class="no"><span class="badge">20</span></td><td>甲裙·札三</td><td class="jt">枢轴 707, 751</td><td class="jt">135×202</td></tr><tr><td class="no"><span class="badge">21</span></td><td>甲裙·札四</td><td class="jt">枢轴 783, 737</td><td class="jt">108×111</td></tr><tr><td class="no"><span class="badge">22</span></td><td>裙·绿片一</td><td class="jt">枢轴 452, 954</td><td class="jt">167×238</td></tr><tr><td class="no"><span class="badge">23</span></td><td>裙·绿片二</td><td class="jt">枢轴 632, 954</td><td class="jt">234×319</td></tr><tr><td class="no"><span class="badge">24</span></td><td>裙·内衬（白）</td><td class="jt">枢轴 692, 1012</td><td class="jt">223×301</td></tr><tr><td class="no"><span class="badge">25</span></td><td>飘带·绿链一</td><td class="jt">枢轴 843, 910</td><td class="jt">331×444</td></tr><tr><td class="no"><span class="badge">26</span></td><td>飘带·绿链二</td><td class="jt">枢轴 933, 983</td><td class="jt">164×337</td></tr><tr><td class="no"><span class="badge">27</span></td><td>飘带·白链</td><td class="jt">枢轴 963, 910</td><td class="jt">409×290</td></tr><tr><td class="no"><span class="badge">28</span></td><td>大腿·前</td><td class="jt">枢轴 452, 954</td><td class="jt">147×68</td></tr><tr><td class="no"><span class="badge">29</span></td><td>小腿·前（红鳞）</td><td class="jt">枢轴 452, 1243</td><td class="jt">136×69</td></tr><tr><td class="no"><span class="badge">30</span></td><td>战靴·前</td><td class="jt">枢轴 452, 1315</td><td class="jt">223×160</td></tr><tr><td class="no"><span class="badge">31</span></td><td>大腿·后</td><td class="jt">枢轴 783, 1069</td><td class="jt">191×165</td></tr><tr><td class="no"><span class="badge">32</span></td><td>小腿·后</td><td class="jt">枢轴 843, 1228</td><td class="jt">260×208</td></tr><tr><td class="no"><span class="badge">33</span></td><td>战靴·后</td><td class="jt">枢轴 873, 1315</td><td class="jt">396×219</td></tr></table>
     </div>
-
-    <div class="card" data-char>
-      <h3>老者 <span class="sub">长髯 · 拂尘</span></h3>
+    <div class="card" data-char="laozhe">
+      <h3>老者<span class="sub">三绺长髯 · 拂尘 · 30 件 · 画布 1065×1387</span></h3>
       <div class="duo">
-        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="老者整图" src="piying-assets/laozhe-full.webp"></div>
-        <div class="plate dark"><span class="tag">枢轴</span><img class="fig" alt="老者枢轴" src="piying-assets/laozhe-full.webp"><div class="rig" data-rig="laozhe"></div></div>
+        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="老者整图" src="piying-assets-v3/laozhe-full.webp"></div>
+        <div class="plate dark"><span class="tag">枢轴 · 操纵杆</span><img class="fig" alt="老者枢轴" src="piying-assets-v3/laozhe-full.webp"><div class="rig"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="47.00" y1="17.00" x2="38.00" y2="0.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/><line x1="16.00" y1="17.00" x2="4.00" y2="10.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/><line x1="63.00" y1="32.00" x2="78.00" y2="20.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/></svg><span class="rivet" style="left:47.00%;top:17.00%"></span><span class="rivet" style="left:24.00%;top:20.00%"></span><span class="rivet" style="left:33.00%;top:29.00%"></span><span class="rivet" style="left:16.00%;top:17.00%"></span><span class="rivet" style="left:53.00%;top:20.00%"></span><span class="rivet" style="left:63.00%;top:32.00%"></span><span class="rivet" style="left:74.00%;top:44.00%"></span><span class="rivet" style="left:46.00%;top:41.00%"></span><span class="rivet" style="left:34.00%;top:72.00%"></span><span class="rivet" style="left:35.00%;top:86.00%"></span><span class="rivet" style="left:34.00%;top:90.00%"></span><span class="rivet" style="left:63.00%;top:80.00%"></span><span class="rivet" style="left:64.00%;top:85.00%"></span><span class="rivet" style="left:66.00%;top:90.00%"></span></div></div>
       </div>
-      <div class="toggle"><button class="on" data-mode="color">上色</button><button data-mode="sil">剪影</button></div>
-      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件</span><img alt="老者拆件" src="piying-assets/laozhe-exploded.webp"></div>
-      <table class="parts">
-        <tr><th>件</th><th>部件</th><th>枢轴</th></tr>
-        <tr><td class="no"><span class="badge">1</span></td><td>头（含巾帽 · 长髯）</td><td class="jt">颈</td></tr>
-        <tr><td class="no"><span class="badge">2</span></td><td>拂尘</td><td class="jt">持于前手</td></tr>
-        <tr><td class="no"><span class="badge">3</span></td><td>小臂＋手 · 前（持拂尘）</td><td class="jt">肩 · 肘</td></tr>
-        <tr><td class="no"><span class="badge">4</span></td><td>大臂 · 后（垂袖）</td><td class="jt">肩</td></tr>
-        <tr><td class="no"><span class="badge">5</span></td><td>躯干</td><td class="jt">颈 · 腰</td></tr>
-        <tr><td class="no"><span class="badge">6</span></td><td>小腿＋鞋 · 后</td><td class="jt">膝 · 踝</td></tr>
-        <tr><td class="no"><span class="badge">7</span></td><td>小腿＋鞋 · 前</td><td class="jt">膝 · 踝</td></tr>
-        <tr><td class="no"><span class="badge">8</span></td><td>腰裙 · 波纹摆</td><td class="jt">腰 · 髋</td></tr>
-      </table>
+      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件 · 爆炸图</span><img alt="老者拆件" src="piying-assets-v3/laozhe-exploded.webp"></div>
+      <div class="toggle"><button data-t="color" class="on">上色</button><button data-t="sil">剪影</button></div>
+      <div class="joints">关节骨眼（px）：<b>颈</b> 501,236 · <b>肩·前</b> 256,277 · <b>肘·前</b> 351,402 · <b>腕·前</b> 170,236 · <b>肩·后</b> 564,277 · <b>肘·后</b> 671,444 · <b>腕·后</b> 788,610 · <b>腰</b> 490,569 · <b>髋·前</b> 362,999 · <b>膝·前</b> 373,1193 · <b>踝·前</b> 362,1248 · <b>髋·后</b> 671,1110 · <b>膝·后</b> 682,1179 · <b>踝·后</b> 703,1248</div>
+      <table class="parts"><tr><th>№</th><th>部件（场记）</th><th>枢轴</th><th>尺寸</th></tr><tr><td class="no"><span class="badge">1</span></td><td>头</td><td class="jt">枢轴 501, 236</td><td class="jt">130×223</td></tr><tr><td class="no"><span class="badge">2</span></td><td>巾帽</td><td class="jt">枢轴 532, 111</td><td class="jt">191×230</td></tr><tr><td class="no"><span class="badge">3</span></td><td>髯·左绺</td><td class="jt">枢轴 426, 222</td><td class="jt">58×261</td></tr><tr><td class="no"><span class="badge">4</span></td><td>髯·中绺</td><td class="jt">枢轴 458, 222</td><td class="jt">55×271</td></tr><tr><td class="no"><span class="badge">5</span></td><td>髯·右绺</td><td class="jt">枢轴 501, 208</td><td class="jt">51×179</td></tr><tr><td class="no"><span class="badge">6</span></td><td>拂尘</td><td class="jt">枢轴 149, 236</td><td class="jt">170×330</td></tr><tr><td class="no"><span class="badge">7</span></td><td>前手</td><td class="jt">枢轴 213, 236</td><td class="jt">84×79</td></tr><tr><td class="no"><span class="badge">8</span></td><td>前袖·上段</td><td class="jt">枢轴 256, 277</td><td class="jt">174×244</td></tr><tr><td class="no"><span class="badge">9</span></td><td>前臂（露臂）</td><td class="jt">枢轴 351, 402</td><td class="jt">9×79</td></tr><tr><td class="no"><span class="badge">10</span></td><td>前袖·垂段</td><td class="jt">枢轴 298, 444</td><td class="jt">193×169</td></tr><tr><td class="no"><span class="badge">11</span></td><td>前袖·镂空尖</td><td class="jt">枢轴 309, 596</td><td class="jt">126×81</td></tr><tr><td class="no"><span class="badge">12</span></td><td>躯干</td><td class="jt">枢轴 490, 569</td><td class="jt">224×377</td></tr><tr><td class="no"><span class="badge">13</span></td><td>披帛（米白）</td><td class="jt">枢轴 554, 277</td><td class="jt">143×240</td></tr><tr><td class="no"><span class="badge">14</span></td><td>后臂（袖）</td><td class="jt">枢轴 671, 444</td><td class="jt">194×305</td></tr><tr><td class="no"><span class="badge">15</span></td><td>后手</td><td class="jt">枢轴 788, 610</td><td class="jt">271×268</td></tr><tr><td class="no"><span class="badge">16</span></td><td>腰带（红）</td><td class="jt">枢轴 490, 569</td><td class="jt">273×87</td></tr><tr><td class="no"><span class="badge">17</span></td><td>垂带（红）</td><td class="jt">枢轴 586, 624</td><td class="jt">228×208</td></tr><tr><td class="no"><span class="badge">18</span></td><td>裙·金中片</td><td class="jt">枢轴 447, 638</td><td class="jt">180×339</td></tr><tr><td class="no"><span class="badge">19</span></td><td>裙·绿片一</td><td class="jt">枢轴 554, 666</td><td class="jt">176×202</td></tr><tr><td class="no"><span class="badge">20</span></td><td>裙·绿片二（扬）</td><td class="jt">枢轴 660, 860</td><td class="jt">448×449</td></tr><tr><td class="no"><span class="badge">21</span></td><td>裙·绿片三（尾）</td><td class="jt">枢轴 788, 1026</td><td class="jt">373×375</td></tr><tr><td class="no"><span class="badge">22</span></td><td>裙·米白片一</td><td class="jt">枢轴 341, 804</td><td class="jt">148×300</td></tr><tr><td class="no"><span class="badge">23</span></td><td>裙·米白片二</td><td class="jt">枢轴 405, 999</td><td class="jt">261×330</td></tr><tr><td class="no"><span class="badge">24</span></td><td>裙·米白片三</td><td class="jt">枢轴 703, 1054</td><td class="jt">248×221</td></tr><tr><td class="no"><span class="badge">25</span></td><td>裙·镂空片</td><td class="jt">枢轴 288, 874</td><td class="jt">37×94</td></tr><tr><td class="no"><span class="badge">26</span></td><td>大腿·前</td><td class="jt">枢轴 362, 999</td><td class="jt">75×76</td></tr><tr><td class="no"><span class="badge">27</span></td><td>小腿·前</td><td class="jt">枢轴 373, 1193</td><td class="jt">222×48</td></tr><tr><td class="no"><span class="badge">28</span></td><td>鞋·前</td><td class="jt">枢轴 362, 1248</td><td class="jt">192×104</td></tr><tr><td class="no"><span class="badge">29</span></td><td>腿·后</td><td class="jt">枢轴 671, 1110</td><td class="jt">220×230</td></tr><tr><td class="no"><span class="badge">30</span></td><td>鞋·后</td><td class="jt">枢轴 703, 1248</td><td class="jt">167×165</td></tr></table>
+    </div>
+    <div class="card" data-char="huyao">
+      <h3>狐妖旦角<span class="sub">模仿样本体 · 39 件 · 画布 1392×1422</span></h3>
+      <div class="duo">
+        <div class="plate screen"><span class="tag">整图</span><div class="halo"></div><img class="fig" alt="狐妖旦角整图" src="piying-assets-v3/huyao-full.webp"></div>
+        <div class="plate dark"><span class="tag">枢轴 · 操纵杆</span><img class="fig" alt="狐妖旦角枢轴" src="piying-assets-v3/huyao-full.webp"><div class="rig"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="29.00" y1="20.00" x2="22.00" y2="2.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/><line x1="13.00" y1="19.00" x2="3.00" y2="9.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/><line x1="41.00" y1="37.00" x2="54.00" y2="26.00" stroke="#d9a84e" stroke-width="0.45" stroke-dasharray="1.6 1.2" opacity="0.85"/></svg><span class="rivet" style="left:29.00%;top:20.00%"></span><span class="rivet" style="left:19.00%;top:23.00%"></span><span class="rivet" style="left:24.00%;top:31.00%"></span><span class="rivet" style="left:13.00%;top:19.00%"></span><span class="rivet" style="left:36.00%;top:24.00%"></span><span class="rivet" style="left:41.00%;top:37.00%"></span><span class="rivet" style="left:32.00%;top:40.00%"></span><span class="rivet" style="left:23.00%;top:67.00%"></span><span class="rivet" style="left:21.00%;top:80.00%"></span><span class="rivet" style="left:21.00%;top:90.00%"></span><span class="rivet" style="left:34.00%;top:71.00%"></span><span class="rivet" style="left:43.00%;top:84.00%"></span><span class="rivet" style="left:44.00%;top:90.00%"></span><span class="rivet" style="left:50.00%;top:47.00%"></span><span class="rivet" style="left:54.00%;top:30.00%"></span><span class="rivet" style="left:62.00%;top:38.00%"></span><span class="rivet" style="left:66.00%;top:47.00%"></span><span class="rivet" style="left:56.00%;top:42.00%"></span><span class="rivet" style="left:62.00%;top:52.00%"></span><span class="rivet" style="left:62.00%;top:61.00%"></span><span class="rivet" style="left:62.00%;top:68.00%"></span><span class="rivet" style="left:49.00%;top:40.00%"></span><span class="rivet" style="left:50.00%;top:56.00%"></span></div></div>
+      </div>
+      <div class="plate dark wide" style="margin-top:10px"><span class="tag">拆件 · 爆炸图</span><img alt="狐妖旦角拆件" src="piying-assets-v3/huyao-exploded.webp"></div>
+      <div class="toggle"><button data-t="color" class="on">上色</button><button data-t="sil">剪影</button></div>
+      <div class="joints">关节骨眼（px）：<b>颈</b> 404,284 · <b>肩·前</b> 264,327 · <b>肘·前</b> 334,441 · <b>腕·前</b> 181,270 · <b>肩·后</b> 501,341 · <b>肘·后</b> 571,526 · <b>腰</b> 445,569 · <b>髋·前</b> 320,953 · <b>膝·前</b> 292,1138 · <b>踝·前</b> 292,1280 · <b>髋·后</b> 473,1010 · <b>膝·后</b> 599,1194 · <b>踝·后</b> 612,1280</div>
+      <table class="parts"><tr><th>№</th><th>部件（场记）</th><th>枢轴</th><th>尺寸</th></tr><tr><td class="no"><span class="badge">1</span></td><td>头</td><td class="jt">枢轴 404, 284</td><td class="jt">123×242</td></tr><tr><td class="no"><span class="badge">2</span></td><td>狐耳·前</td><td class="jt">枢轴 418, 128</td><td class="jt">33×56</td></tr><tr><td class="no"><span class="badge">3</span></td><td>狐耳·后</td><td class="jt">枢轴 501, 128</td><td class="jt">97×151</td></tr><tr><td class="no"><span class="badge">4</span></td><td>发髻</td><td class="jt">枢轴 557, 171</td><td class="jt">216×283</td></tr><tr><td class="no"><span class="badge">5</span></td><td>发饰（花簪组）</td><td class="jt">枢轴 585, 142</td><td class="jt">98×193</td></tr><tr><td class="no"><span class="badge">6</span></td><td>发带（红飘带）</td><td class="jt">枢轴 612, 270</td><td class="jt">202×190</td></tr><tr><td class="no"><span class="badge">7</span></td><td>灯笼</td><td class="jt">枢轴 153, 284</td><td class="jt">203×302</td></tr><tr><td class="no"><span class="badge">8</span></td><td>灯穗</td><td class="jt">枢轴 70, 540</td><td class="jt">80×154</td></tr><tr><td class="no"><span class="badge">9</span></td><td>前手</td><td class="jt">枢轴 209, 270</td><td class="jt">56×74</td></tr><tr><td class="no"><span class="badge">10</span></td><td>前袖·红纹段</td><td class="jt">枢轴 264, 327</td><td class="jt">162×333</td></tr><tr><td class="no"><span class="badge">11</span></td><td>前袖·镂空垂段</td><td class="jt">枢轴 278, 626</td><td class="jt">154×255</td></tr><tr><td class="no"><span class="badge">12</span></td><td>袖坠（珠串）</td><td class="jt">枢轴 237, 796</td><td class="jt">47×121</td></tr><tr><td class="no"><span class="badge">13</span></td><td>胸花</td><td class="jt">枢轴 404, 441</td><td class="jt">140×164</td></tr><tr><td class="no"><span class="badge">14</span></td><td>躯干</td><td class="jt">枢轴 445, 569</td><td class="jt">237×340</td></tr><tr><td class="no"><span class="badge">15</span></td><td>后臂·红袖</td><td class="jt">枢轴 501, 341</td><td class="jt">104×220</td></tr><tr><td class="no"><span class="badge">16</span></td><td>后臂·垂臂</td><td class="jt">枢轴 571, 540</td><td class="jt">239×219</td></tr><tr><td class="no"><span class="badge">17</span></td><td>后手</td><td class="jt">枢轴 654, 654</td><td class="jt">115×117</td></tr><tr><td class="no"><span class="badge">18</span></td><td>腰间牡丹</td><td class="jt">枢轴 418, 612</td><td class="jt">153×138</td></tr><tr><td class="no"><span class="badge">19</span></td><td>腰封（石绿）</td><td class="jt">枢轴 501, 569</td><td class="jt">166×240</td></tr><tr><td class="no"><span class="badge">20</span></td><td>裙·红片一</td><td class="jt">枢轴 362, 654</td><td class="jt">181×324</td></tr><tr><td class="no"><span class="badge">21</span></td><td>裙·米白内片</td><td class="jt">枢轴 376, 825</td><td class="jt">195×399</td></tr><tr><td class="no"><span class="badge">22</span></td><td>裙·红片二</td><td class="jt">枢轴 459, 910</td><td class="jt">226×468</td></tr><tr><td class="no"><span class="badge">23</span></td><td>裙·绿片一</td><td class="jt">枢轴 543, 739</td><td class="jt">271×286</td></tr><tr><td class="no"><span class="badge">24</span></td><td>裙·绿片二</td><td class="jt">枢轴 612, 910</td><td class="jt">206×305</td></tr><tr><td class="no"><span class="badge">25</span></td><td>裙带·红绸</td><td class="jt">枢轴 668, 1109</td><td class="jt">478×332</td></tr><tr><td class="no"><span class="badge">26</span></td><td>腿·红镂空片</td><td class="jt">枢轴 264, 995</td><td class="jt">160×171</td></tr><tr><td class="no"><span class="badge">27</span></td><td>小腿·前</td><td class="jt">枢轴 306, 1223</td><td class="jt">230×193</td></tr><tr><td class="no"><span class="badge">28</span></td><td>绣鞋·前</td><td class="jt">枢轴 292, 1280</td><td class="jt">190×106</td></tr><tr><td class="no"><span class="badge">29</span></td><td>腿·后（裙下）</td><td class="jt">枢轴 585, 1123</td><td class="jt">50×42</td></tr><tr><td class="no"><span class="badge">30</span></td><td>绣鞋·后</td><td class="jt">枢轴 612, 1280</td><td class="jt">328×155</td></tr><tr><td class="no"><span class="badge">31</span></td><td>尾·根左</td><td class="jt">枢轴 682, 569</td><td class="jt">167×242</td></tr><tr><td class="no"><span class="badge">32</span></td><td>尾·一（上）</td><td class="jt">枢轴 752, 427</td><td class="jt">441×474</td></tr><tr><td class="no"><span class="badge">33</span></td><td>尾·金</td><td class="jt">枢轴 780, 597</td><td class="jt">279×223</td></tr><tr><td class="no"><span class="badge">34</span></td><td>尾·二</td><td class="jt">枢轴 863, 540</td><td class="jt">420×313</td></tr><tr><td class="no"><span class="badge">35</span></td><td>尾·根下</td><td class="jt">枢轴 696, 796</td><td class="jt">147×254</td></tr><tr><td class="no"><span class="badge">36</span></td><td>尾·三</td><td class="jt">枢轴 919, 668</td><td class="jt">549×463</td></tr><tr><td class="no"><span class="badge">37</span></td><td>尾·五</td><td class="jt">枢轴 863, 739</td><td class="jt">451×185</td></tr><tr><td class="no"><span class="badge">38</span></td><td>尾·六</td><td class="jt">枢轴 863, 867</td><td class="jt">567×304</td></tr><tr><td class="no"><span class="badge">39</span></td><td>尾·七（下）</td><td class="jt">枢轴 863, 967</td><td class="jt">652×516</td></tr></table>
     </div>
   </section>
 
-  <!-- ============ 场景模板 ============ -->
   <section id="changjing">
     <div class="sec-head"><span class="seal">贰</span><h2>场景模板</h2><div class="flex-line"></div></div>
-    <div class="grid2">
-      <div class="card">
-        <h3>月夜江边 <span class="sub">同管线重做 · 五层</span></h3>
-        <div class="scene-stack" data-scene="jiang">
-          <img src="piying-assets/jiang-far.webp" alt="月夜江边 · 远层">
-          <img src="piying-assets/jiang-water.webp" alt="月夜江边 · 水面层">
-          <img src="piying-assets/jiang-mid.webp" alt="月夜江边 · 中层">
-          <img class="light" data-light src="piying-assets/jiang-moon.webp" alt="月夜江边 · 光源层 月">
-          <img src="piying-assets/jiang-near.webp" alt="月夜江边 · 近层">
-          <span class="tag">光源 · 月（独立件）</span>
-        </div>
-        <div class="light-ctl">
-          <button data-lightbtn data-label="月" class="on">月 · 亮</button>
-          <input type="range" min="-30" max="10" value="0" step="1" data-lightmove aria-label="月位移">
-          <span class="ctl-note">光源件独立亮灭 / 位移</span>
-        </div>
-        <table class="parts">
-          <tr><th>层</th><th>内容</th><th>登记</th></tr>
-          <tr><td class="no"><span class="badge">1</span></td><td>远层 · 远山叠嶂＋祥云</td><td class="jt">全幅底 1600×1000</td></tr>
-          <tr><td class="no"><span class="badge">2</span></td><td>水面层 · 镂空波纹水带＋月影光柱</td><td class="jt">底锚全幅宽 · 光柱 x≈78% 与月对位</td></tr>
-          <tr><td class="no"><span class="badge">3</span></td><td>中层 · 水榭亮窗＋乌篷船＋船头灯</td><td class="jt">宽 92% · 底线 y=98.5%</td></tr>
-          <tr><td class="no"><span class="badge">4</span></td><td>光源层 · 雕花月轮</td><td class="jt">独立件 · 中心 (78%, 19%) · 可亮灭/位移</td></tr>
-          <tr><td class="no"><span class="badge">5</span></td><td>近层 · 松枝压角＋芦苇</td><td class="jt">双子件 · 左上 / 右下前景框</td></tr>
-        </table>
-      </div>
-      <div class="card">
-        <h3>庭院灯下 <span class="sub">同管线重做 · 五层</span></h3>
-        <div class="scene-stack" data-scene="ting">
-          <img src="piying-assets/ting-far.webp" alt="庭院灯下 · 远层">
-          <img src="piying-assets/ting-ground.webp" alt="庭院灯下 · 地面层">
-          <img src="piying-assets/ting-mid.webp" alt="庭院灯下 · 中层">
-          <img class="light" data-light src="piying-assets/ting-lantern.webp" alt="庭院灯下 · 光源层 宫灯">
-          <img src="piying-assets/ting-near.webp" alt="庭院灯下 · 近层">
-          <span class="tag">光源 · 宫灯（独立件）</span>
-        </div>
-        <div class="light-ctl">
-          <button data-lightbtn data-label="宫灯" class="on">宫灯 · 亮</button>
-          <input type="range" min="-24" max="24" value="0" step="1" data-lightmove aria-label="宫灯位移">
-          <span class="ctl-note">光源件独立亮灭 / 位移</span>
-        </div>
-        <table class="parts">
-          <tr><th>层</th><th>内容</th><th>登记</th></tr>
-          <tr><td class="no"><span class="badge">1</span></td><td>远层 · 重檐屋脊＋格栅墙面</td><td class="jt">全幅底 1600×1000</td></tr>
-          <tr><td class="no"><span class="badge">2</span></td><td>地面层 · 石板铺地（铜钱纹拼缝）</td><td class="jt">底锚全幅宽</td></tr>
-          <tr><td class="no"><span class="badge">3</span></td><td>中层 · 屏风＋茶桌＋双凳＋茶具</td><td class="jt">宽 62.5% · 底线 y=92%</td></tr>
-          <tr><td class="no"><span class="badge">4</span></td><td>光源层 · 六角宫灯（含挂绳）</td><td class="jt">独立件 · 顶锚中心 x=50% · 可亮灭/位移</td></tr>
-          <tr><td class="no"><span class="badge">5</span></td><td>近层 · 梅枝压角＋石栏</td><td class="jt">双子件 · 右上 / 左下前景框</td></tr>
-        </table>
-      </div>
-      <div class="card">
-        <h3>酒肆 <span class="sub">旧 · 简笔矢量（对照）</span></h3>
-        <div class="scene-box"><span class="tag">光源 · 窗光</span><svg viewBox="0 0 800 500"><use href="#sc-jiusi"/></svg></div>
-      </div>
-      <div class="card">
-        <h3>桥畔楼阁 <span class="sub">旧 · 简笔矢量（对照）</span></h3>
-        <div class="scene-box"><span class="tag">光源 · 桥灯</span><svg viewBox="0 0 800 500"><use href="#sc-qiao"/></svg></div>
-      </div>
+    
+    <div class="card">
+      <h3>月夜江边<span class="sub">五层登记 · 光源件独立</span></h3>
+      <div class="scene-stack" data-scene="jiang"><img src="piying-assets-v3/jiang-far.webp" alt="月夜江边 · 远 · 山峦夜幕"><img src="piying-assets-v3/jiang-water.webp" alt="月夜江边 · 水面"><img src="piying-assets-v3/jiang-mid.webp" alt="月夜江边 · 中 · 渔舟芦苇"><img class="light" data-light src="piying-assets-v3/jiang-moon.webp" alt="月夜江边 · 光源 · 月轮"><img src="piying-assets-v3/jiang-near.webp" alt="月夜江边 · 近 · 垂柳岩石"><span class="tag">合成</span></div>
+      <div class="light-ctl"><button data-ltoggle class="on">光源 开</button><input type="range" min="-260" max="260" value="0" data-lmove><span class="ctl-note">光源件可单独亮灭 / 左右移位</span></div>
+      <div class="layers"><figure class="cream"><img src="piying-assets-v3/jiang-far.webp" alt="远 · 山峦夜幕"><figcaption>远 · 山峦夜幕</figcaption></figure><figure class="cream"><img src="piying-assets-v3/jiang-water.webp" alt="水面"><figcaption>水面</figcaption></figure><figure class="cream"><img src="piying-assets-v3/jiang-mid.webp" alt="中 · 渔舟芦苇"><figcaption>中 · 渔舟芦苇</figcaption></figure><figure class="darkb"><img src="piying-assets-v3/jiang-moon.webp" alt="光源 · 月轮"><figcaption>光源 · 月轮</figcaption></figure><figure class="cream"><img src="piying-assets-v3/jiang-near.webp" alt="近 · 垂柳岩石"><figcaption>近 · 垂柳岩石</figcaption></figure></div>
+    </div>
+    <div class="card">
+      <h3>庭院灯下<span class="sub">五层登记 · 光源件独立</span></h3>
+      <div class="scene-stack" data-scene="ting"><img src="piying-assets-v3/ting-far.webp" alt="庭院灯下 · 远 · 院墙屋顶"><img src="piying-assets-v3/ting-ground.webp" alt="庭院灯下 · 地面 · 石板"><img src="piying-assets-v3/ting-mid.webp" alt="庭院灯下 · 中 · 石桌盆栽"><img class="light" data-light src="piying-assets-v3/ting-lantern.webp" alt="庭院灯下 · 光源 · 宫灯"><img src="piying-assets-v3/ting-near.webp" alt="庭院灯下 · 近 · 格窗梅枝"><span class="tag">合成</span></div>
+      <div class="light-ctl"><button data-ltoggle class="on">光源 开</button><input type="range" min="-260" max="260" value="0" data-lmove><span class="ctl-note">光源件可单独亮灭 / 左右移位</span></div>
+      <div class="layers"><figure class="cream"><img src="piying-assets-v3/ting-far.webp" alt="远 · 院墙屋顶"><figcaption>远 · 院墙屋顶</figcaption></figure><figure class="cream"><img src="piying-assets-v3/ting-ground.webp" alt="地面 · 石板"><figcaption>地面 · 石板</figcaption></figure><figure class="cream"><img src="piying-assets-v3/ting-mid.webp" alt="中 · 石桌盆栽"><figcaption>中 · 石桌盆栽</figcaption></figure><figure class="darkb"><img src="piying-assets-v3/ting-lantern.webp" alt="光源 · 宫灯"><figcaption>光源 · 宫灯</figcaption></figure><figure class="cream"><img src="piying-assets-v3/ting-near.webp" alt="近 · 格窗梅枝"><figcaption>近 · 格窗梅枝</figcaption></figure></div>
+    </div>
+    <div class="card">
+      <h3>酒肆<span class="sub">五层登记 · 光源件独立</span></h3>
+      <div class="scene-stack" data-scene="jiusi"><img src="piying-assets-v3/jiusi-far.webp" alt="酒肆 · 远 · 后墙货架"><img src="piying-assets-v3/jiusi-ground.webp" alt="酒肆 · 地面 · 木地板"><img src="piying-assets-v3/jiusi-mid.webp" alt="酒肆 · 中 · 柜台酒坛"><img class="light" data-light src="piying-assets-v3/jiusi-light.webp" alt="酒肆 · 光源 · 灯笼"><img src="piying-assets-v3/jiusi-near.webp" alt="酒肆 · 近 · 幌子门框"><span class="tag">合成</span></div>
+      <div class="light-ctl"><button data-ltoggle class="on">光源 开</button><input type="range" min="-260" max="260" value="0" data-lmove><span class="ctl-note">光源件可单独亮灭 / 左右移位</span></div>
+      <div class="layers"><figure class="cream"><img src="piying-assets-v3/jiusi-far.webp" alt="远 · 后墙货架"><figcaption>远 · 后墙货架</figcaption></figure><figure class="cream"><img src="piying-assets-v3/jiusi-ground.webp" alt="地面 · 木地板"><figcaption>地面 · 木地板</figcaption></figure><figure class="cream"><img src="piying-assets-v3/jiusi-mid.webp" alt="中 · 柜台酒坛"><figcaption>中 · 柜台酒坛</figcaption></figure><figure class="darkb"><img src="piying-assets-v3/jiusi-light.webp" alt="光源 · 灯笼"><figcaption>光源 · 灯笼</figcaption></figure><figure class="cream"><img src="piying-assets-v3/jiusi-near.webp" alt="近 · 幌子门框"><figcaption>近 · 幌子门框</figcaption></figure></div>
+    </div>
+    <div class="card">
+      <h3>桥畔<span class="sub">五层登记 · 光源件独立</span></h3>
+      <div class="scene-stack" data-scene="qiao"><img src="piying-assets-v3/qiao-far.webp" alt="桥畔 · 远 · 远山灯火"><img src="piying-assets-v3/qiao-water.webp" alt="桥畔 · 水面"><img src="piying-assets-v3/qiao-mid.webp" alt="桥畔 · 中 · 石拱桥"><img class="light" data-light src="piying-assets-v3/qiao-light.webp" alt="桥畔 · 光源 · 桥灯串"><img src="piying-assets-v3/qiao-near.webp" alt="桥畔 · 近 · 柳枝岩石"><span class="tag">合成</span></div>
+      <div class="light-ctl"><button data-ltoggle class="on">光源 开</button><input type="range" min="-260" max="260" value="0" data-lmove><span class="ctl-note">光源件可单独亮灭 / 左右移位</span></div>
+      <div class="layers"><figure class="cream"><img src="piying-assets-v3/qiao-far.webp" alt="远 · 远山灯火"><figcaption>远 · 远山灯火</figcaption></figure><figure class="cream"><img src="piying-assets-v3/qiao-water.webp" alt="水面"><figcaption>水面</figcaption></figure><figure class="cream"><img src="piying-assets-v3/qiao-mid.webp" alt="中 · 石拱桥"><figcaption>中 · 石拱桥</figcaption></figure><figure class="darkb"><img src="piying-assets-v3/qiao-light.webp" alt="光源 · 桥灯串"><figcaption>光源 · 桥灯串</figcaption></figure><figure class="cream"><img src="piying-assets-v3/qiao-near.webp" alt="近 · 柳枝岩石"><figcaption>近 · 柳枝岩石</figcaption></figure></div>
     </div>
   </section>
 
-  <!-- ============ 元素搭配 ============ -->
   <section id="dapei">
     <div class="sec-head"><span class="seal">叁</span><h2>元素搭配</h2><div class="flex-line"></div></div>
-
+    
     <div class="card">
-      <div class="stage">
-        <div class="bgstack"><img src="piying-assets/jiang-far.webp"><img src="piying-assets/jiang-water.webp"><img src="piying-assets/jiang-mid.webp"><img src="piying-assets/jiang-moon.webp"><img src="piying-assets/jiang-near.webp"></div>
-        <div class="glow" style="left:58%;top:-4%;width:36%;aspect-ratio:1"></div>
-        <div class="cshadow" style="right:13%;bottom:5.5%;width:27%"></div>
-        <img class="actor" alt="旦角" src="piying-assets/danjiao-full.webp" style="height:90%;right:15%;bottom:6.5%">
-        <span class="petal" style="left:16%;top:30%"></span>
-        <span class="petal" style="left:26%;top:52%;transform:rotate(58deg)"></span>
-        <span class="petal" style="left:10%;top:64%;transform:rotate(-14deg)"></span>
-        <span class="petal" style="left:34%;top:22%;transform:rotate(40deg)"></span>
-        <span class="petal" style="left:44%;top:70%;transform:rotate(75deg)"></span>
-        <div class="sname">旦角 · 月夜江边</div>
-      </div>
+      <h3>江边送别<span class="sub">书生 · 老者</span></h3>
+      <div class="stage"><div class="bgstack"><img src="piying-assets-v3/jiang-far.webp"><img src="piying-assets-v3/jiang-water.webp"><img src="piying-assets-v3/jiang-mid.webp"><img src="piying-assets-v3/jiang-moon.webp"><img src="piying-assets-v3/jiang-near.webp"></div><div class="glow" style="width:56%;height:38%;left:0%;bottom:26%"></div><div class="cshadow" style="width:32%;left:10%;bottom:10%"></div><img class="actor" alt="shusheng" src="piying-assets-v3/shusheng-full.webp" style="height:62%;left:4%;bottom:8%"><div class="glow" style="width:56%;height:38%;left:48%;bottom:26%"></div><div class="cshadow" style="width:32%;left:58%;bottom:10%"></div><img class="actor" alt="laozhe" src="piying-assets-v3/laozhe-full.webp" style="height:62%;left:52%;bottom:8%"><span class="sname">江边送别</span></div>
     </div>
-
     <div class="card">
-      <div class="stage">
-        <svg class="bg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><use href="#sc-jiusi"/></svg>
-        <div class="glow" style="left:29%;top:24%;width:30%;aspect-ratio:1"></div>
-        <div class="cshadow" style="left:10%;bottom:4.5%;width:25%"></div>
-        <img class="actor" alt="书生" src="piying-assets/shusheng-full.webp" style="height:86%;left:11%;bottom:5.5%">
-        <svg style="position:absolute;z-index:6;left:37%;bottom:5%;width:21%" viewBox="0 0 170 90">
-          <rect x="6" y="52" width="158" height="9" rx="3" fill="#3c2a12"/>
-          <path d="M24 61 h11 v24 h-11 Z M135 61 h11 v24 h-11 Z" fill="#3c2a12"/>
-          <path d="M66 22 q14 -10 28 0 l3 30 h-34 Z" fill="#6b4423"/>
-          <path d="M80 12 v10 M74 16 q6 -5 12 0" stroke="#3c2a12" stroke-width="4" fill="none"/>
-          <ellipse cx="122" cy="42" rx="12" ry="8" fill="#8a2f1d"/>
-          <ellipse cx="44" cy="44" rx="10" ry="6" fill="#8a2f1d"/>
-          <path d="M94 30 q16 -4 20 8" stroke="#3c2a12" stroke-width="4" fill="none"/>
-        </svg>
-        <div class="sname">书生 · 酒肆小酌</div>
-      </div>
+      <h3>庭院灯下<span class="sub">旦角 · 狐妖旦角</span></h3>
+      <div class="stage"><div class="bgstack"><img src="piying-assets-v3/ting-far.webp"><img src="piying-assets-v3/ting-ground.webp"><img src="piying-assets-v3/ting-mid.webp"><img src="piying-assets-v3/ting-lantern.webp"><img src="piying-assets-v3/ting-near.webp"></div><div class="glow" style="width:59%;height:38%;left:4%;bottom:26%"></div><div class="cshadow" style="width:34%;left:15%;bottom:10%"></div><img class="actor" alt="danjiao" src="piying-assets-v3/danjiao-full.webp" style="height:66%;left:8%;bottom:8%"><div class="glow" style="width:59%;height:38%;left:51%;bottom:26%"></div><div class="cshadow" style="width:34%;left:62%;bottom:10%"></div><img class="actor" alt="huyao" src="piying-assets-v3/huyao-full.webp" style="height:66%;left:55%;bottom:8%"><span class="sname">庭院灯下</span></div>
     </div>
-
     <div class="card">
-      <div class="stage">
-        <svg class="bg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><use href="#sc-qiao"/></svg>
-        <div class="glow" style="left:26%;top:22%;width:22%;aspect-ratio:1"></div>
-        <div class="cshadow" style="left:35%;bottom:25%;width:26%"></div>
-        <img class="actor" alt="武将" src="piying-assets/wujiang-full.webp" style="height:88%;left:35%;bottom:26%">
-        <div class="sname">武将 · 桥畔巡夜</div>
-      </div>
+      <h3>酒肆话别<span class="sub">老者 · 书生</span></h3>
+      <div class="stage"><div class="bgstack"><img src="piying-assets-v3/jiusi-far.webp"><img src="piying-assets-v3/jiusi-ground.webp"><img src="piying-assets-v3/jiusi-mid.webp"><img src="piying-assets-v3/jiusi-light.webp"><img src="piying-assets-v3/jiusi-near.webp"></div><div class="glow" style="width:58%;height:38%;left:2%;bottom:26%"></div><div class="cshadow" style="width:33%;left:12%;bottom:10%"></div><img class="actor" alt="laozhe" src="piying-assets-v3/laozhe-full.webp" style="height:64%;left:6%;bottom:8%"><div class="glow" style="width:58%;height:38%;left:46%;bottom:26%"></div><div class="cshadow" style="width:33%;left:56%;bottom:10%"></div><img class="actor" alt="shusheng" src="piying-assets-v3/shusheng-full.webp" style="height:64%;left:50%;bottom:8%"><span class="sname">酒肆话别</span></div>
     </div>
-
     <div class="card">
-      <div class="stage">
-        <div class="bgstack"><img src="piying-assets/ting-far.webp"><img src="piying-assets/ting-ground.webp"><img src="piying-assets/ting-mid.webp"><img src="piying-assets/ting-lantern.webp"><img src="piying-assets/ting-near.webp"></div>
-        <div class="glow" style="left:37%;top:-2%;width:27%;aspect-ratio:1"></div>
-        <div class="cshadow" style="left:11%;bottom:4.5%;width:24%"></div>
-        <div class="cshadow" style="right:11%;bottom:4.5%;width:24%"></div>
-        <img class="actor" alt="书生" src="piying-assets/shusheng-full.webp" style="height:84%;left:12%;bottom:5.5%;transform:scaleX(-1)">
-        <img class="actor" alt="老者" src="piying-assets/laozhe-full.webp" style="height:84%;right:12%;bottom:5.5%">
-        <div class="sname">书生 · 老者 — 庭院对坐</div>
-      </div>
+      <h3>桥畔巡行<span class="sub">武将 · 旦角</span></h3>
+      <div class="stage"><div class="bgstack"><img src="piying-assets-v3/qiao-far.webp"><img src="piying-assets-v3/qiao-water.webp"><img src="piying-assets-v3/qiao-mid.webp"><img src="piying-assets-v3/qiao-light.webp"><img src="piying-assets-v3/qiao-near.webp"></div><div class="glow" style="width:61%;height:38%;left:2%;bottom:26%"></div><div class="cshadow" style="width:35%;left:13%;bottom:10%"></div><img class="actor" alt="wujiang" src="piying-assets-v3/wujiang-full.webp" style="height:68%;left:6%;bottom:8%"><div class="glow" style="width:61%;height:38%;left:52%;bottom:26%"></div><div class="cshadow" style="width:35%;left:63%;bottom:10%"></div><img class="actor" alt="danjiao" src="piying-assets-v3/danjiao-full.webp" style="height:68%;left:56%;bottom:8%"><span class="sname">桥畔巡行</span></div>
     </div>
   </section>
-</div>
 
+  <p class="note" style="text-align:center;margin-top:26px">资产目录 piying-assets-v3 · 拆件/枢轴/场记与舞台资产包 stage-pack-v2 同源（rig-v3.json）</p>
+</div>
 <script>
-  // 枢轴点位：黄铜铆钉 + 操纵杆（坐标为整图百分比）
-  var RIG = {
-    shusheng: { rivets: [[44,19],[52,30],[60,38],[35,28],[33,42],[45,50],[52,55],[33,55],[52,93],[24,90]],
-                rods: [[44,19,32,6],[72,39,84,30],[31,47,21,55]] },
-    danjiao:  { rivets: [[52,26],[58,33],[72,44],[38,32],[33,45],[50,54],[56,58],[36,58],[66,90],[26,90]],
-                rods: [[52,26,38,10],[82,42,92,32],[30,48,20,56]] },
-    wujiang:  { rivets: [[60,29],[64,37],[54,52],[38,34],[36,46],[55,55],[62,60],[38,60],[68,88],[28,88]],
-                rods: [[60,29,48,13],[49,60,59,47],[34,52,25,60]] },
-    laozhe:   { rivets: [[50,17],[54,30],[58,38],[30,30],[28,44],[44,52],[52,57],[30,57],[72,90],[30,93]],
-                rods: [[50,17,38,4],[68,37,79,29],[26,50,17,58]] }
-  };
-  document.querySelectorAll("[data-rig]").forEach(function(el){
-    var d = RIG[el.getAttribute("data-rig")]; if(!d) return;
-    var lines = d.rods.map(function(r){
-      return '<line x1="'+r[0]+'" y1="'+(r[1]*2)+'" x2="'+r[2]+'" y2="'+(r[3]*2)+'" stroke="#c8ab6d" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>';
-    }).join("");
-    el.innerHTML = '<svg viewBox="0 0 100 200" preserveAspectRatio="none">'+lines+'</svg>' +
-      d.rivets.map(function(p){ return '<span class="rivet" style="left:'+p[0]+'%;top:'+p[1]+'%"></span>'; }).join("");
-  });
-  // 上色 / 剪影切换
+  /* silhouette toggle */
   document.querySelectorAll("[data-char]").forEach(function(card){
     var btns = card.querySelectorAll(".toggle button");
-    btns.forEach(function(b){
-      b.addEventListener("click", function(){
-        btns.forEach(function(x){ x.classList.remove("on"); });
-        b.classList.add("on");
-        card.classList.toggle("sil-on", b.getAttribute("data-mode") === "sil");
-      });
-    });
+    btns.forEach(function(b){ b.addEventListener("click", function(){
+      btns.forEach(function(x){ x.classList.remove("on"); });
+      b.classList.add("on");
+      card.classList.toggle("sil-on", b.dataset.t === "sil");
+    }); });
   });
-
-  /* round2 scene light pieces: independent on/off + move */
+  /* scene light pieces: independent on/off + move */
   document.querySelectorAll("[data-scene]").forEach(function(box){
-    var light = box.querySelector("[data-light]");
     var card = box.closest(".card");
-    var btn = card.querySelector("[data-lightbtn]");
-    var slider = card.querySelector("[data-lightmove]");
-    var label = btn.getAttribute("data-label");
+    var light = box.querySelector("[data-light]");
+    var btn = card.querySelector("[data-ltoggle]");
+    var range = card.querySelector("[data-lmove]");
     btn.addEventListener("click", function(){
-      var off = light.style.opacity === "0";
-      light.style.opacity = off ? "1" : "0";
-      btn.classList.toggle("on", off);
-      btn.textContent = label + (off ? " · 亮" : " · 灭");
+      var on = btn.classList.toggle("on");
+      btn.textContent = on ? "光源 开" : "光源 关";
+      light.style.opacity = on ? "1" : "0";
     });
-    slider.addEventListener("input", function(){
-      light.style.transform = "translateX(" + slider.value + "%)";
+    range.addEventListener("input", function(){
+      light.style.transform = "translateX(" + range.value + "px)";
     });
   });
 </script>

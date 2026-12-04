@@ -1,0 +1,2996 @@
+{
+ "shusheng": {
+  "canvas": [
+   1501,
+   1433
+  ],
+  "parts": {
+   "head": {
+    "no": 1,
+    "label": "头（含方巾）",
+    "box": [
+     615,
+     6,
+     865,
+     287
+    ],
+    "pivot": [
+     705.5,
+     272.3
+    ],
+    "file": "shusheng-part-head.webp"
+   },
+   "capRibbon1": {
+    "no": 2,
+    "label": "巾带·上",
+    "box": [
+     839,
+     140,
+     967,
+     190
+    ],
+    "pivot": [
+     825.5,
+     157.6
+    ],
+    "file": "shusheng-part-capRibbon1.webp"
+   },
+   "capRibbon2": {
+    "no": 3,
+    "label": "巾带·下",
+    "box": [
+     817,
+     176,
+     1016,
+     306
+    ],
+    "pivot": [
+     825.5,
+     200.6
+    ],
+    "file": "shusheng-part-capRibbon2.webp"
+   },
+   "fan": {
+    "no": 4,
+    "label": "折扇",
+    "box": [
+     6,
+     234,
+     467,
+     488
+    ],
+    "pivot": [
+     270.2,
+     458.6
+    ],
+    "file": "shusheng-part-fan.webp"
+   },
+   "handF": {
+    "no": 5,
+    "label": "前手＋小臂",
+    "box": [
+     179,
+     455,
+     376,
+     520
+    ],
+    "pivot": [
+     420.3,
+     444.2
+    ],
+    "file": "shusheng-part-handF.webp"
+   },
+   "sleeveF1": {
+    "no": 6,
+    "label": "前袖·上段",
+    "box": [
+     230,
+     405,
+     586,
+     602
+    ],
+    "pivot": [
+     540.4,
+     429.9
+    ],
+    "file": "shusheng-part-sleeveF1.webp"
+   },
+   "sleeveF2": {
+    "no": 7,
+    "label": "前袖·垂段（镂空）",
+    "box": [
+     332,
+     530,
+     616,
+     860
+    ],
+    "pivot": [
+     510.3,
+     573.2
+    ],
+    "file": "shusheng-part-sleeveF2.webp"
+   },
+   "collar": {
+    "no": 8,
+    "label": "领片（朱红）",
+    "box": [
+     633,
+     218,
+     848,
+     330
+    ],
+    "pivot": [
+     705.5,
+     272.3
+    ],
+    "file": "shusheng-part-collar.webp"
+   },
+   "torso": {
+    "no": 9,
+    "label": "躯干（上衣）",
+    "box": [
+     557,
+     264,
+     934,
+     597
+    ],
+    "pivot": [
+     705.5,
+     573.2
+    ],
+    "file": "shusheng-part-torso.webp"
+   },
+   "belt": {
+    "no": 10,
+    "label": "腰带",
+    "box": [
+     616,
+     576,
+     886,
+     636
+    ],
+    "pivot": [
+     705.5,
+     573.2
+    ],
+    "file": "shusheng-part-belt.webp"
+   },
+   "pendant": {
+    "no": 11,
+    "label": "腰坠（链佩）",
+    "box": [
+     690,
+     631,
+     871,
+     774
+    ],
+    "pivot": [
+     750.5,
+     601.9
+    ],
+    "file": "shusheng-part-pendant.webp"
+   },
+   "strap1": {
+    "no": 12,
+    "label": "垂带·前",
+    "box": [
+     506,
+     631,
+     644,
+     967
+    ],
+    "pivot": [
+     555.4,
+     587.5
+    ],
+    "file": "shusheng-part-strap1.webp"
+   },
+   "strap2": {
+    "no": 13,
+    "label": "垂带·斜",
+    "box": [
+     633,
+     631,
+     946,
+     1018
+    ],
+    "pivot": [
+     690.5,
+     601.9
+    ],
+    "file": "shusheng-part-strap2.webp"
+   },
+   "sleeveB1": {
+    "no": 14,
+    "label": "后袖·臂段",
+    "box": [
+     886,
+     378,
+     1066,
+     617
+    ],
+    "pivot": [
+     870.6,
+     415.6
+    ],
+    "file": "shusheng-part-sleeveB1.webp"
+   },
+   "sleeveB2": {
+    "no": 15,
+    "label": "后袖·镂空一段",
+    "box": [
+     865,
+     539,
+     1246,
+     717
+    ],
+    "pivot": [
+     960.6,
+     530.2
+    ],
+    "file": "shusheng-part-sleeveB2.webp"
+   },
+   "sleeveB3": {
+    "no": 16,
+    "label": "后袖·镂空二段",
+    "box": [
+     860,
+     638,
+     1313,
+     923
+    ],
+    "pivot": [
+     990.7,
+     673.5
+    ],
+    "file": "shusheng-part-sleeveB3.webp"
+   },
+   "sleeveB4": {
+    "no": 17,
+    "label": "后袖·尾段",
+    "box": [
+     1281,
+     656,
+     1496,
+     844
+    ],
+    "pivot": [
+     1275.8,
+     659.2
+    ],
+    "file": "shusheng-part-sleeveB4.webp"
+   },
+   "sleeveB5": {
+    "no": 18,
+    "label": "后袖·下摆片",
+    "box": [
+     1118,
+     800,
+     1450,
+     989
+    ],
+    "pivot": [
+     1140.8,
+     802.5
+    ],
+    "file": "shusheng-part-sleeveB5.webp"
+   },
+   "skirtF": {
+    "no": 19,
+    "label": "裙·前片",
+    "box": [
+     557,
+     739,
+     796,
+     1176
+    ],
+    "pivot": [
+     660.4,
+     788.1
+    ],
+    "file": "shusheng-part-skirtF.webp"
+   },
+   "skirtLace": {
+    "no": 20,
+    "label": "裙·镂空侧片",
+    "box": [
+     558,
+     1149,
+     596,
+     1176
+    ],
+    "pivot": [
+     555.4,
+     874.1
+    ],
+    "file": "shusheng-part-skirtLace.webp"
+   },
+   "skirtMid": {
+    "no": 21,
+    "label": "裙·镂空中片",
+    "box": [
+     782,
+     830,
+     991,
+     1061
+    ],
+    "pivot": [
+     810.5,
+     745.2
+    ],
+    "file": "shusheng-part-skirtMid.webp"
+   },
+   "skirtInner": {
+    "no": 22,
+    "label": "裙·内衬（红）",
+    "box": [
+     626,
+     1024,
+     916,
+     1284
+    ],
+    "pivot": [
+     735.5,
+     1060.4
+    ],
+    "file": "shusheng-part-skirtInner.webp"
+   },
+   "robeTail": {
+    "no": 23,
+    "label": "袍角·后扬",
+    "box": [
+     887,
+     869,
+     1262,
+     1184
+    ],
+    "pivot": [
+     870.6,
+     816.8
+    ],
+    "file": "shusheng-part-robeTail.webp"
+   },
+   "thighF": {
+    "no": 24,
+    "label": "大腿·前",
+    "box": [
+     573,
+     1156,
+     683,
+     1247
+    ],
+    "pivot": [
+     660.4,
+     816.8
+    ],
+    "file": "shusheng-part-thighF.webp"
+   },
+   "shinF": {
+    "no": 25,
+    "label": "小腿·前",
+    "box": [
+     565,
+     1247,
+     729,
+     1376
+    ],
+    "pivot": [
+     645.4,
+     1232.4
+    ],
+    "file": "shusheng-part-shinF.webp"
+   },
+   "shoeF": {
+    "no": 26,
+    "label": "鞋·前",
+    "box": [
+     497,
+     1346,
+     718,
+     1428
+    ],
+    "pivot": [
+     645.4,
+     1347.0
+    ],
+    "file": "shusheng-part-shoeF.webp"
+   },
+   "thighB": {
+    "no": 27,
+    "label": "大腿·后",
+    "box": [
+     888,
+     1033,
+     1006,
+     1190
+    ],
+    "pivot": [
+     870.6,
+     816.8
+    ],
+    "file": "shusheng-part-thighB.webp"
+   },
+   "shinB": {
+    "no": 28,
+    "label": "小腿·后",
+    "box": [
+     841,
+     1116,
+     1072,
+     1290
+    ],
+    "pivot": [
+     945.6,
+     1175.1
+    ],
+    "file": "shusheng-part-shinB.webp"
+   },
+   "shoeB": {
+    "no": 29,
+    "label": "鞋·后",
+    "box": [
+     982,
+     1163,
+     1145,
+     1403
+    ],
+    "pivot": [
+     1020.7,
+     1261.0
+    ],
+    "file": "shusheng-part-shoeB.webp"
+   }
+  },
+  "joints": {
+   "neck": [
+    705.5,
+    272.3
+   ],
+   "shoulderF": [
+    555.4,
+    429.9
+   ],
+   "elbowF": [
+    510.3,
+    544.5
+   ],
+   "wristF": [
+    270.2,
+    458.6
+   ],
+   "shoulderB": [
+    870.6,
+    315.3
+   ],
+   "elbowB": [
+    960.6,
+    501.6
+   ],
+   "waist": [
+    705.5,
+    573.2
+   ],
+   "hipF": [
+    660.4,
+    816.8
+   ],
+   "kneeF": [
+    645.4,
+    1232.4
+   ],
+   "ankleF": [
+    645.4,
+    1347.0
+   ],
+   "hipB": [
+    870.6,
+    816.8
+   ],
+   "kneeB": [
+    945.6,
+    1175.1
+   ],
+   "ankleB": [
+    1020.7,
+    1261.0
+   ]
+  },
+  "rods": [
+   {
+    "attach": [
+     705.5,
+     272.3
+    ],
+    "end": [
+     540.4,
+     14.3
+    ]
+   },
+   {
+    "attach": [
+     270.2,
+     458.6
+    ],
+    "end": [
+     60.0,
+     315.3
+    ]
+   },
+   {
+    "attach": [
+     960.6,
+     501.6
+    ],
+    "end": [
+     1200.8,
+     315.3
+    ]
+   }
+  ]
+ },
+ "danjiao": {
+  "canvas": [
+   1613,
+   1446
+  ],
+  "parts": {
+   "head": {
+    "no": 1,
+    "label": "头",
+    "box": [
+     422,
+     57,
+     594,
+     319
+    ],
+    "pivot": [
+     419.4,
+     289.2
+    ],
+    "file": "danjiao-part-head.webp"
+   },
+   "crown": {
+    "no": 2,
+    "label": "凤冠",
+    "box": [
+     507,
+     6,
+     711,
+     136
+    ],
+    "pivot": [
+     483.9,
+     115.7
+    ],
+    "file": "danjiao-part-crown.webp"
+   },
+   "tassel1": {
+    "no": 3,
+    "label": "垂珠·金红",
+    "box": [
+     497,
+     132,
+     597,
+     362
+    ],
+    "pivot": [
+     532.3,
+     159.1
+    ],
+    "file": "danjiao-part-tassel1.webp"
+   },
+   "tassel2": {
+    "no": 4,
+    "label": "垂珠·翠红",
+    "box": [
+     597,
+     99,
+     720,
+     373
+    ],
+    "pivot": [
+     629.1,
+     159.1
+    ],
+    "file": "danjiao-part-tassel2.webp"
+   },
+   "fan": {
+    "no": 5,
+    "label": "团扇（镂空）",
+    "box": [
+     6,
+     227,
+     226,
+     446
+    ],
+    "pivot": [
+     193.6,
+     289.2
+    ],
+    "file": "danjiao-part-fan.webp"
+   },
+   "handF": {
+    "no": 6,
+    "label": "前手",
+    "box": [
+     226,
+     275,
+     291,
+     348
+    ],
+    "pivot": [
+     306.5,
+     289.2
+    ],
+    "file": "danjiao-part-handF.webp"
+   },
+   "armF": {
+    "no": 7,
+    "label": "前臂（白袖臂）",
+    "box": [
+     226,
+     327,
+     404,
+     492
+    ],
+    "pivot": [
+     371.0,
+     347.0
+    ],
+    "file": "danjiao-part-armF.webp"
+   },
+   "sleeveF1": {
+    "no": 8,
+    "label": "水袖·垂一",
+    "box": [
+     231,
+     441,
+     339,
+     618
+    ],
+    "pivot": [
+     258.1,
+     404.9
+    ],
+    "file": "danjiao-part-sleeveF1.webp"
+   },
+   "sleeveF2": {
+    "no": 9,
+    "label": "水袖·垂二",
+    "box": [
+     233,
+     563,
+     371,
+     827
+    ],
+    "pivot": [
+     274.2,
+     592.9
+    ],
+    "file": "danjiao-part-sleeveF2.webp"
+   },
+   "torso": {
+    "no": 10,
+    "label": "躯干",
+    "box": [
+     339,
+     317,
+     597,
+     651
+    ],
+    "pivot": [
+     435.5,
+     592.9
+    ],
+    "file": "danjiao-part-torso.webp"
+   },
+   "sash": {
+    "no": 11,
+    "label": "腰封（石绿）",
+    "box": [
+     449,
+     437,
+     662,
+     695
+    ],
+    "pivot": [
+     500.0,
+     491.6
+    ],
+    "file": "danjiao-part-sash.webp"
+   },
+   "peony": {
+    "no": 12,
+    "label": "腰间牡丹",
+    "box": [
+     359,
+     627,
+     517,
+     709
+    ],
+    "pivot": [
+     403.2,
+     592.9
+    ],
+    "file": "danjiao-part-peony.webp"
+   },
+   "armB1": {
+    "no": 13,
+    "label": "后臂·红袖盖",
+    "box": [
+     567,
+     362,
+     641,
+     461
+    ],
+    "pivot": [
+     451.6,
+     347.0
+    ],
+    "file": "danjiao-part-armB1.webp"
+   },
+   "armB2": {
+    "no": 14,
+    "label": "后臂·白臂",
+    "box": [
+     530,
+     513,
+     742,
+     767
+    ],
+    "pivot": [
+     532.3,
+     520.6
+    ],
+    "file": "danjiao-part-armB2.webp"
+   },
+   "handB": {
+    "no": 15,
+    "label": "后手",
+    "box": [
+     596,
+     632,
+     742,
+     767
+    ],
+    "pivot": [
+     645.2,
+     679.6
+    ],
+    "file": "danjiao-part-handB.webp"
+   },
+   "thighF": {
+    "no": 16,
+    "label": "大腿·前",
+    "box": [
+     325,
+     766,
+     388,
+     1056
+    ],
+    "pivot": [
+     290.3,
+     809.8
+    ],
+    "file": "danjiao-part-thighF.webp"
+   },
+   "shinF": {
+    "no": 17,
+    "label": "小腿·前",
+    "box": [
+     213,
+     1056,
+     368,
+     1302
+    ],
+    "pivot": [
+     274.2,
+     1156.8
+    ],
+    "file": "danjiao-part-shinF.webp"
+   },
+   "shoeF": {
+    "no": 18,
+    "label": "绣鞋·前",
+    "box": [
+     137,
+     1291,
+     346,
+     1401
+    ],
+    "pivot": [
+     258.1,
+     1286.9
+    ],
+    "file": "danjiao-part-shoeF.webp"
+   },
+   "legB": {
+    "no": 19,
+    "label": "腿·后（裙下）",
+    "box": [
+     451,
+     1055,
+     649,
+     1308
+    ],
+    "pivot": [
+     548.4,
+     1099.0
+    ],
+    "file": "danjiao-part-legB.webp"
+   },
+   "shoeB": {
+    "no": 20,
+    "label": "绣鞋·后",
+    "box": [
+     451,
+     1253,
+     831,
+     1441
+    ],
+    "pivot": [
+     580.7,
+     1286.9
+    ],
+    "file": "danjiao-part-shoeB.webp"
+   },
+   "sleeveB1": {
+    "no": 21,
+    "label": "水袖·链一",
+    "box": [
+     638,
+     644,
+     872,
+     839
+    ],
+    "pivot": [
+     661.3,
+     694.1
+    ],
+    "file": "danjiao-part-sleeveB1.webp"
+   },
+   "sleeveB2": {
+    "no": 22,
+    "label": "水袖·链二",
+    "box": [
+     872,
+     694,
+     1135,
+     839
+    ],
+    "pivot": [
+     871.0,
+     694.1
+    ],
+    "file": "danjiao-part-sleeveB2.webp"
+   },
+   "sleeveB3": {
+    "no": 23,
+    "label": "水袖·链三（镂空）",
+    "box": [
+     1097,
+     598,
+     1440,
+     824
+    ],
+    "pivot": [
+     1080.7,
+     636.2
+    ],
+    "file": "danjiao-part-sleeveB3.webp"
+   },
+   "sleeveC1": {
+    "no": 24,
+    "label": "水袖·下链一",
+    "box": [
+     657,
+     839,
+     984,
+     1048
+    ],
+    "pivot": [
+     709.7,
+     824.2
+    ],
+    "file": "danjiao-part-sleeveC1.webp"
+   },
+   "sleeveC2": {
+    "no": 25,
+    "label": "水袖·下链二",
+    "box": [
+     890,
+     801,
+     1211,
+     1221
+    ],
+    "pivot": [
+     967.8,
+     896.5
+    ],
+    "file": "danjiao-part-sleeveC2.webp"
+   },
+   "sleeveC3": {
+    "no": 26,
+    "label": "水袖·下链三（镂空）",
+    "box": [
+     1114,
+     903,
+     1488,
+     1146
+    ],
+    "pivot": [
+     1193.6,
+     911.0
+    ],
+    "file": "danjiao-part-sleeveC3.webp"
+   },
+   "sleeveC4": {
+    "no": 27,
+    "label": "水袖·尾片",
+    "box": [
+     1468,
+     903,
+     1608,
+     1017
+    ],
+    "pivot": [
+     1435.6,
+     882.1
+    ],
+    "file": "danjiao-part-sleeveC4.webp"
+   },
+   "skirtF": {
+    "no": 28,
+    "label": "裙·红前片",
+    "box": [
+     357,
+     709,
+     484,
+     1266
+    ],
+    "pivot": [
+     338.7,
+     723.0
+    ],
+    "file": "danjiao-part-skirtF.webp"
+   },
+   "skirtGold": {
+    "no": 29,
+    "label": "裙·金内片",
+    "box": [
+     430,
+     683,
+     576,
+     1273
+    ],
+    "pivot": [
+     451.6,
+     795.3
+    ],
+    "file": "danjiao-part-skirtGold.webp"
+   },
+   "skirtG1": {
+    "no": 30,
+    "label": "裙·绿片一",
+    "box": [
+     551,
+     706,
+     679,
+     995
+    ],
+    "pivot": [
+     532.3,
+     694.1
+    ],
+    "file": "danjiao-part-skirtG1.webp"
+   },
+   "skirtG2": {
+    "no": 31,
+    "label": "裙·绿片二",
+    "box": [
+     571,
+     947,
+     823,
+     1123
+    ],
+    "pivot": [
+     612.9,
+     867.6
+    ],
+    "file": "danjiao-part-skirtG2.webp"
+   },
+   "skirtRed2": {
+    "no": 32,
+    "label": "裙·红纹片",
+    "box": [
+     416,
+     1203,
+     477,
+     1295
+    ],
+    "pivot": [
+     419.4,
+     896.5
+    ],
+    "file": "danjiao-part-skirtRed2.webp"
+   },
+   "skirtLace": {
+    "no": 33,
+    "label": "裙·白镂空摆",
+    "box": [
+     646,
+     1005,
+     1029,
+     1371
+    ],
+    "pivot": [
+     612.9,
+     1041.1
+    ],
+    "file": "danjiao-part-skirtLace.webp"
+   }
+  },
+  "joints": {
+   "neck": [
+    419.4,
+    289.2
+   ],
+   "shoulderF": [
+    371.0,
+    347.0
+   ],
+   "elbowF": [
+    306.5,
+    448.3
+   ],
+   "wristF": [
+    209.7,
+    289.2
+   ],
+   "shoulderB": [
+    451.6,
+    347.0
+   ],
+   "elbowB": [
+    532.3,
+    520.6
+   ],
+   "waist": [
+    435.5,
+    592.9
+   ],
+   "hipF": [
+    290.3,
+    809.8
+   ],
+   "kneeF": [
+    274.2,
+    1156.8
+   ],
+   "ankleF": [
+    258.1,
+    1286.9
+   ],
+   "hipB": [
+    532.3,
+    1070.0
+   ],
+   "kneeB": [
+    564.5,
+    1214.6
+   ],
+   "ankleB": [
+    580.7,
+    1286.9
+   ]
+  },
+  "rods": [
+   {
+    "attach": [
+     419.4,
+     289.2
+    ],
+    "end": [
+     290.3,
+     28.9
+    ]
+   },
+   {
+    "attach": [
+     209.7,
+     289.2
+    ],
+    "end": [
+     32.3,
+     173.5
+    ]
+   },
+   {
+    "attach": [
+     532.3,
+     520.6
+    ],
+    "end": [
+     742.0,
+     347.0
+    ]
+   }
+  ]
+ },
+ "wujiang": {
+  "canvas": [
+   1505,
+   1445
+  ],
+  "parts": {
+   "head": {
+    "no": 1,
+    "label": "头",
+    "box": [
+     600,
+     187,
+     633,
+     366
+    ],
+    "pivot": [
+     571.9,
+     361.2
+    ],
+    "file": "wujiang-part-head.webp"
+   },
+   "helmet": {
+    "no": 2,
+    "label": "盔帽",
+    "box": [
+     631,
+     115,
+     780,
+     377
+    ],
+    "pivot": [
+     602.0,
+     202.3
+    ],
+    "file": "wujiang-part-helmet.webp"
+   },
+   "plume": {
+    "no": 3,
+    "label": "雉翎（双弧）",
+    "box": [
+     699,
+     6,
+     1062,
+     217
+    ],
+    "pivot": [
+     662.2,
+     130.1
+    ],
+    "file": "wujiang-part-plume.webp"
+   },
+   "banner1": {
+    "no": 4,
+    "label": "靠旗·红一",
+    "box": [
+     692,
+     137,
+     1074,
+     463
+    ],
+    "pivot": [
+     842.8,
+     404.6
+    ],
+    "file": "wujiang-part-banner1.webp"
+   },
+   "banner2": {
+    "no": 5,
+    "label": "靠旗·白",
+    "box": [
+     833,
+     105,
+     1230,
+     535
+    ],
+    "pivot": [
+     903.0,
+     447.9
+    ],
+    "file": "wujiang-part-banner2.webp"
+   },
+   "banner3": {
+    "no": 6,
+    "label": "靠旗·绿",
+    "box": [
+     857,
+     242,
+     1387,
+     651
+    ],
+    "pivot": [
+     963.2,
+     534.6
+    ],
+    "file": "wujiang-part-banner3.webp"
+   },
+   "banner4": {
+    "no": 7,
+    "label": "靠旗·红二（含穗）",
+    "box": [
+     911,
+     407,
+     1500,
+     991
+    ],
+    "pivot": [
+     1023.4,
+     635.8
+    ],
+    "file": "wujiang-part-banner4.webp"
+   },
+   "handF": {
+    "no": 8,
+    "label": "前手",
+    "box": [
+     225,
+     664,
+     377,
+     785
+    ],
+    "pivot": [
+     316.1,
+     708.0
+    ],
+    "file": "wujiang-part-handF.webp"
+   },
+   "sword": {
+    "no": 9,
+    "label": "宝剑",
+    "box": [
+     6,
+     497,
+     407,
+     790
+    ],
+    "pivot": [
+     316.1,
+     708.0
+    ],
+    "file": "wujiang-part-sword.webp"
+   },
+   "armF1": {
+    "no": 10,
+    "label": "前臂·上（白）",
+    "box": [
+     509,
+     491,
+     663,
+     678
+    ],
+    "pivot": [
+     541.8,
+     520.2
+    ],
+    "file": "wujiang-part-armF1.webp"
+   },
+   "armF2": {
+    "no": 11,
+    "label": "前臂·下（绿）",
+    "box": [
+     398,
+     673,
+     572,
+     752
+    ],
+    "pivot": [
+     496.6,
+     621.4
+    ],
+    "file": "wujiang-part-armF2.webp"
+   },
+   "torso": {
+    "no": 12,
+    "label": "躯干（鳞甲）",
+    "box": [
+     572,
+     339,
+     798,
+     720
+    ],
+    "pivot": [
+     662.2,
+     708.0
+    ],
+    "file": "wujiang-part-torso.webp"
+   },
+   "shoulderPad": {
+    "no": 13,
+    "label": "肩甲",
+    "box": [
+     712,
+     324,
+     873,
+     550
+    ],
+    "pivot": [
+     692.3,
+     390.1
+    ],
+    "file": "wujiang-part-shoulderPad.webp"
+   },
+   "armB1": {
+    "no": 14,
+    "label": "后臂·上",
+    "box": [
+     779,
+     532,
+     914,
+     636
+    ],
+    "pivot": [
+     752.5,
+     520.2
+    ],
+    "file": "wujiang-part-armB1.webp"
+   },
+   "armB2": {
+    "no": 15,
+    "label": "后臂·下",
+    "box": [
+     716,
+     636,
+     920,
+     752
+    ],
+    "pivot": [
+     812.7,
+     708.0
+    ],
+    "file": "wujiang-part-armB2.webp"
+   },
+   "handB": {
+    "no": 16,
+    "label": "后手",
+    "box": [
+     760,
+     664,
+     975,
+     850
+    ],
+    "pivot": [
+     812.7,
+     722.5
+    ],
+    "file": "wujiang-part-handB.webp"
+   },
+   "belt": {
+    "no": 17,
+    "label": "腰带",
+    "box": [
+     508,
+     712,
+     763,
+     781
+    ],
+    "pivot": [
+     662.2,
+     708.0
+    ],
+    "file": "wujiang-part-belt.webp"
+   },
+   "tab1": {
+    "no": 18,
+    "label": "甲裙·札一",
+    "box": [
+     388,
+     752,
+     572,
+     983
+    ],
+    "pivot": [
+     451.5,
+     751.4
+    ],
+    "file": "wujiang-part-tab1.webp"
+   },
+   "tab2": {
+    "no": 19,
+    "label": "甲裙·札二",
+    "box": [
+     540,
+     781,
+     693,
+     1012
+    ],
+    "pivot": [
+     602.0,
+     751.4
+    ],
+    "file": "wujiang-part-tab2.webp"
+   },
+   "tab3": {
+    "no": 20,
+    "label": "甲裙·札三",
+    "box": [
+     693,
+     781,
+     828,
+     983
+    ],
+    "pivot": [
+     707.4,
+     751.4
+    ],
+    "file": "wujiang-part-tab3.webp"
+   },
+   "tab4": {
+    "no": 21,
+    "label": "甲裙·札四",
+    "box": [
+     820,
+     829,
+     928,
+     940
+    ],
+    "pivot": [
+     782.6,
+     737.0
+    ],
+    "file": "wujiang-part-tab4.webp"
+   },
+   "skirtG1": {
+    "no": 22,
+    "label": "裙·绿片一",
+    "box": [
+     451,
+     983,
+     618,
+     1221
+    ],
+    "pivot": [
+     451.5,
+     953.7
+    ],
+    "file": "wujiang-part-skirtG1.webp"
+   },
+   "skirtG2": {
+    "no": 23,
+    "label": "裙·绿片二",
+    "box": [
+     594,
+     983,
+     828,
+     1302
+    ],
+    "pivot": [
+     632.1,
+     953.7
+    ],
+    "file": "wujiang-part-skirtG2.webp"
+   },
+   "skirtInner": {
+    "no": 24,
+    "label": "裙·内衬（白）",
+    "box": [
+     665,
+     940,
+     888,
+     1241
+    ],
+    "pivot": [
+     692.3,
+     1011.5
+    ],
+    "file": "wujiang-part-skirtInner.webp"
+   },
+   "streamer1": {
+    "no": 25,
+    "label": "飘带·绿链一",
+    "box": [
+     858,
+     884,
+     1189,
+     1328
+    ],
+    "pivot": [
+     842.8,
+     910.4
+    ],
+    "file": "wujiang-part-streamer1.webp"
+   },
+   "streamer2": {
+    "no": 26,
+    "label": "飘带·绿链二",
+    "box": [
+     1086,
+     1021,
+     1250,
+     1358
+    ],
+    "pivot": [
+     933.1,
+     982.6
+    ],
+    "file": "wujiang-part-streamer2.webp"
+   },
+   "streamerW": {
+    "no": 27,
+    "label": "飘带·白链",
+    "box": [
+     914,
+     813,
+     1323,
+     1103
+    ],
+    "pivot": [
+     963.2,
+     910.4
+    ],
+    "file": "wujiang-part-streamerW.webp"
+   },
+   "thighF": {
+    "no": 28,
+    "label": "大腿·前",
+    "box": [
+     460,
+     1190,
+     607,
+     1258
+    ],
+    "pivot": [
+     451.5,
+     953.7
+    ],
+    "file": "wujiang-part-thighF.webp"
+   },
+   "shinF": {
+    "no": 29,
+    "label": "小腿·前（红鳞）",
+    "box": [
+     406,
+     1275,
+     542,
+     1344
+    ],
+    "pivot": [
+     451.5,
+     1242.7
+    ],
+    "file": "wujiang-part-shinF.webp"
+   },
+   "bootF": {
+    "no": 30,
+    "label": "战靴·前",
+    "box": [
+     408,
+     1258,
+     631,
+     1418
+    ],
+    "pivot": [
+     451.5,
+     1315.0
+    ],
+    "file": "wujiang-part-bootF.webp"
+   },
+   "thighB": {
+    "no": 31,
+    "label": "大腿·后",
+    "box": [
+     729,
+     1077,
+     920,
+     1242
+    ],
+    "pivot": [
+     782.6,
+     1069.3
+    ],
+    "file": "wujiang-part-thighB.webp"
+   },
+   "shinB": {
+    "no": 32,
+    "label": "小腿·后",
+    "box": [
+     740,
+     1122,
+     1000,
+     1330
+    ],
+    "pivot": [
+     842.8,
+     1228.2
+    ],
+    "file": "wujiang-part-shinB.webp"
+   },
+   "bootB": {
+    "no": 33,
+    "label": "战靴·后",
+    "box": [
+     726,
+     1221,
+     1122,
+     1440
+    ],
+    "pivot": [
+     872.9,
+     1315.0
+    ],
+    "file": "wujiang-part-bootB.webp"
+   }
+  },
+  "joints": {
+   "neck": [
+    571.9,
+    361.2
+   ],
+   "shoulderF": [
+    541.8,
+    462.4
+   ],
+   "elbowF": [
+    496.6,
+    621.4
+   ],
+   "wristF": [
+    316.1,
+    708.0
+   ],
+   "shoulderB": [
+    752.5,
+    520.2
+   ],
+   "elbowB": [
+    812.7,
+    708.0
+   ],
+   "waist": [
+    662.2,
+    708.0
+   ],
+   "hipF": [
+    451.5,
+    953.7
+   ],
+   "kneeF": [
+    451.5,
+    1242.7
+   ],
+   "ankleF": [
+    451.5,
+    1315.0
+   ],
+   "hipB": [
+    782.6,
+    1069.3
+   ],
+   "kneeB": [
+    842.8,
+    1228.2
+   ],
+   "ankleB": [
+    872.9,
+    1315.0
+   ],
+   "banner1": [
+    842.8,
+    404.6
+   ],
+   "banner2": [
+    903.0,
+    447.9
+   ],
+   "banner3": [
+    963.2,
+    534.6
+   ],
+   "banner4": [
+    1023.4,
+    635.8
+   ],
+   "plume": [
+    662.2,
+    130.1
+   ]
+  },
+  "rods": [
+   {
+    "attach": [
+     571.9,
+     361.2
+    ],
+    "end": [
+     421.4,
+     43.4
+    ]
+   },
+   {
+    "attach": [
+     316.1,
+     708.0
+    ],
+    "end": [
+     90.3,
+     578.0
+    ]
+   },
+   {
+    "attach": [
+     812.7,
+     708.0
+    ],
+    "end": [
+     1053.5,
+     520.2
+    ]
+   }
+  ]
+ },
+ "laozhe": {
+  "canvas": [
+   1065,
+   1387
+  ],
+  "parts": {
+   "head": {
+    "no": 1,
+    "label": "头",
+    "box": [
+     425,
+     41,
+     555,
+     264
+    ],
+    "pivot": [
+     500.6,
+     235.8
+    ],
+    "file": "laozhe-part-head.webp"
+   },
+   "cap": {
+    "no": 2,
+    "label": "巾帽",
+    "box": [
+     482,
+     6,
+     673,
+     236
+    ],
+    "pivot": [
+     532.5,
+     111.0
+    ],
+    "file": "laozhe-part-cap.webp"
+   },
+   "beard1": {
+    "no": 3,
+    "label": "髯·左绺",
+    "box": [
+     390,
+     225,
+     448,
+     486
+    ],
+    "pivot": [
+     426.0,
+     221.9
+    ],
+    "file": "laozhe-part-beard1.webp"
+   },
+   "beard2": {
+    "no": 4,
+    "label": "髯·中绺",
+    "box": [
+     435,
+     257,
+     490,
+     528
+    ],
+    "pivot": [
+     457.9,
+     221.9
+    ],
+    "file": "laozhe-part-beard2.webp"
+   },
+   "beard3": {
+    "no": 5,
+    "label": "髯·右绺",
+    "box": [
+     490,
+     251,
+     541,
+     430
+    ],
+    "pivot": [
+     500.6,
+     208.1
+    ],
+    "file": "laozhe-part-beard3.webp"
+   },
+   "whisk": {
+    "no": 6,
+    "label": "拂尘",
+    "box": [
+     6,
+     200,
+     176,
+     530
+    ],
+    "pivot": [
+     149.1,
+     235.8
+    ],
+    "file": "laozhe-part-whisk.webp"
+   },
+   "handF": {
+    "no": 7,
+    "label": "前手",
+    "box": [
+     172,
+     213,
+     256,
+     292
+    ],
+    "pivot": [
+     213.0,
+     235.8
+    ],
+    "file": "laozhe-part-handF.webp"
+   },
+   "sleeveF1": {
+    "no": 8,
+    "label": "前袖·上段",
+    "box": [
+     220,
+     242,
+     394,
+     486
+    ],
+    "pivot": [
+     255.6,
+     277.4
+    ],
+    "file": "laozhe-part-sleeveF1.webp"
+   },
+   "armF": {
+    "no": 9,
+    "label": "前臂（露臂）",
+    "box": [
+     384,
+     355,
+     393,
+     434
+    ],
+    "pivot": [
+     351.4,
+     402.2
+    ],
+    "file": "laozhe-part-armF.webp"
+   },
+   "sleeveF2": {
+    "no": 10,
+    "label": "前袖·垂段",
+    "box": [
+     219,
+     439,
+     412,
+     608
+    ],
+    "pivot": [
+     298.2,
+     443.8
+    ],
+    "file": "laozhe-part-sleeveF2.webp"
+   },
+   "sleeveF3": {
+    "no": 11,
+    "label": "前袖·镂空尖",
+    "box": [
+     276,
+     597,
+     402,
+     678
+    ],
+    "pivot": [
+     308.9,
+     596.4
+    ],
+    "file": "laozhe-part-sleeveF3.webp"
+   },
+   "torso": {
+    "no": 12,
+    "label": "躯干",
+    "box": [
+     405,
+     220,
+     629,
+     597
+    ],
+    "pivot": [
+     489.9,
+     568.7
+    ],
+    "file": "laozhe-part-torso.webp"
+   },
+   "drape": {
+    "no": 13,
+    "label": "披帛（米白）",
+    "box": [
+     567,
+     228,
+     710,
+     468
+    ],
+    "pivot": [
+     553.8,
+     277.4
+    ],
+    "file": "laozhe-part-drape.webp"
+   },
+   "armB": {
+    "no": 14,
+    "label": "后臂（袖）",
+    "box": [
+     609,
+     369,
+     803,
+     674
+    ],
+    "pivot": [
+     671.0,
+     443.8
+    ],
+    "file": "laozhe-part-armB.webp"
+   },
+   "handB": {
+    "no": 15,
+    "label": "后手",
+    "box": [
+     725,
+     531,
+     996,
+     799
+    ],
+    "pivot": [
+     788.1,
+     610.3
+    ],
+    "file": "laozhe-part-handB.webp"
+   },
+   "sash": {
+    "no": 16,
+    "label": "腰带（红）",
+    "box": [
+     398,
+     593,
+     671,
+     680
+    ],
+    "pivot": [
+     489.9,
+     568.7
+    ],
+    "file": "laozhe-part-sash.webp"
+   },
+   "strap": {
+    "no": 17,
+    "label": "垂带（红）",
+    "box": [
+     521,
+     652,
+     749,
+     860
+    ],
+    "pivot": [
+     585.8,
+     624.1
+    ],
+    "file": "laozhe-part-strap.webp"
+   },
+   "skirtGold": {
+    "no": 18,
+    "label": "裙·金中片",
+    "box": [
+     374,
+     674,
+     554,
+     1013
+    ],
+    "pivot": [
+     447.3,
+     638.0
+    ],
+    "file": "laozhe-part-skirtGold.webp"
+   },
+   "skirtG1": {
+    "no": 19,
+    "label": "裙·绿片一",
+    "box": [
+     538,
+     783,
+     714,
+     985
+    ],
+    "pivot": [
+     553.8,
+     665.8
+    ],
+    "file": "laozhe-part-skirtG1.webp"
+   },
+   "skirtG2": {
+    "no": 20,
+    "label": "裙·绿片二（扬）",
+    "box": [
+     556,
+     730,
+     1004,
+     1179
+    ],
+    "pivot": [
+     660.3,
+     859.9
+    ],
+    "file": "laozhe-part-skirtG2.webp"
+   },
+   "skirtG3": {
+    "no": 21,
+    "label": "裙·绿片三（尾）",
+    "box": [
+     687,
+     864,
+     1060,
+     1239
+    ],
+    "pivot": [
+     788.1,
+     1026.4
+    ],
+    "file": "laozhe-part-skirtG3.webp"
+   },
+   "skirtCream1": {
+    "no": 22,
+    "label": "裙·米白片一",
+    "box": [
+     310,
+     824,
+     458,
+     1124
+    ],
+    "pivot": [
+     340.8,
+     804.5
+    ],
+    "file": "laozhe-part-skirtCream1.webp"
+   },
+   "skirtCream2": {
+    "no": 23,
+    "label": "裙·米白片二",
+    "box": [
+     308,
+     938,
+     569,
+     1268
+    ],
+    "pivot": [
+     404.7,
+     998.6
+    ],
+    "file": "laozhe-part-skirtCream2.webp"
+   },
+   "skirtCream3": {
+    "no": 24,
+    "label": "裙·米白片三",
+    "box": [
+     568,
+     1005,
+     816,
+     1226
+    ],
+    "pivot": [
+     702.9,
+     1054.1
+    ],
+    "file": "laozhe-part-skirtCream3.webp"
+   },
+   "skirtLace": {
+    "no": 25,
+    "label": "裙·镂空片",
+    "box": [
+     303,
+     1084,
+     340,
+     1178
+    ],
+    "pivot": [
+     287.6,
+     873.8
+    ],
+    "file": "laozhe-part-skirtLace.webp"
+   },
+   "thighF": {
+    "no": 26,
+    "label": "大腿·前",
+    "box": [
+     305,
+     1159,
+     380,
+     1235
+    ],
+    "pivot": [
+     362.1,
+     998.6
+    ],
+    "file": "laozhe-part-thighF.webp"
+   },
+   "shinF": {
+    "no": 27,
+    "label": "小腿·前",
+    "box": [
+     293,
+     1235,
+     515,
+     1283
+    ],
+    "pivot": [
+     372.8,
+     1192.8
+    ],
+    "file": "laozhe-part-shinF.webp"
+   },
+   "shoeF": {
+    "no": 28,
+    "label": "鞋·前",
+    "box": [
+     193,
+     1236,
+     385,
+     1340
+    ],
+    "pivot": [
+     362.1,
+     1248.3
+    ],
+    "file": "laozhe-part-shoeF.webp"
+   },
+   "legB": {
+    "no": 29,
+    "label": "腿·后",
+    "box": [
+     559,
+     1033,
+     779,
+     1263
+    ],
+    "pivot": [
+     671.0,
+     1109.6
+    ],
+    "file": "laozhe-part-legB.webp"
+   },
+   "shoeB": {
+    "no": 30,
+    "label": "鞋·后",
+    "box": [
+     673,
+     1217,
+     840,
+     1382
+    ],
+    "pivot": [
+     702.9,
+     1248.3
+    ],
+    "file": "laozhe-part-shoeB.webp"
+   }
+  },
+  "joints": {
+   "neck": [
+    500.6,
+    235.8
+   ],
+   "shoulderF": [
+    255.6,
+    277.4
+   ],
+   "elbowF": [
+    351.4,
+    402.2
+   ],
+   "wristF": [
+    170.4,
+    235.8
+   ],
+   "shoulderB": [
+    564.5,
+    277.4
+   ],
+   "elbowB": [
+    671.0,
+    443.8
+   ],
+   "wristB": [
+    788.1,
+    610.3
+   ],
+   "waist": [
+    489.9,
+    568.7
+   ],
+   "hipF": [
+    362.1,
+    998.6
+   ],
+   "kneeF": [
+    372.8,
+    1192.8
+   ],
+   "ankleF": [
+    362.1,
+    1248.3
+   ],
+   "hipB": [
+    671.0,
+    1109.6
+   ],
+   "kneeB": [
+    681.6,
+    1179.0
+   ],
+   "ankleB": [
+    702.9,
+    1248.3
+   ]
+  },
+  "rods": [
+   {
+    "attach": [
+     500.6,
+     235.8
+    ],
+    "end": [
+     404.7,
+     0.0
+    ]
+   },
+   {
+    "attach": [
+     170.4,
+     235.8
+    ],
+    "end": [
+     42.6,
+     138.7
+    ]
+   },
+   {
+    "attach": [
+     671.0,
+     443.8
+    ],
+    "end": [
+     830.7,
+     277.4
+    ]
+   }
+  ]
+ },
+ "huyao": {
+  "canvas": [
+   1392,
+   1422
+  ],
+  "parts": {
+   "head": {
+    "no": 1,
+    "label": "头",
+    "box": [
+     420,
+     71,
+     543,
+     313
+    ],
+    "pivot": [
+     403.7,
+     284.4
+    ],
+    "file": "huyao-part-head.webp"
+   },
+   "earF": {
+    "no": 2,
+    "label": "狐耳·前",
+    "box": [
+     441,
+     15,
+     474,
+     71
+    ],
+    "pivot": [
+     417.6,
+     128.0
+    ],
+    "file": "huyao-part-earF.webp"
+   },
+   "earB": {
+    "no": 3,
+    "label": "狐耳·后",
+    "box": [
+     474,
+     6,
+     571,
+     157
+    ],
+    "pivot": [
+     501.1,
+     128.0
+    ],
+    "file": "huyao-part-earB.webp"
+   },
+   "hair": {
+    "no": 4,
+    "label": "发髻",
+    "box": [
+     508,
+     45,
+     724,
+     328
+    ],
+    "pivot": [
+     556.8,
+     170.6
+    ],
+    "file": "huyao-part-hair.webp"
+   },
+   "hairOrn": {
+    "no": 5,
+    "label": "发饰（花簪组）",
+    "box": [
+     699,
+     56,
+     797,
+     249
+    ],
+    "pivot": [
+     584.6,
+     142.2
+    ],
+    "file": "huyao-part-hairOrn.webp"
+   },
+   "hairRibbon": {
+    "no": 6,
+    "label": "发带（红飘带）",
+    "box": [
+     550,
+     242,
+     752,
+     432
+    ],
+    "pivot": [
+     612.5,
+     270.2
+    ],
+    "file": "huyao-part-hairRibbon.webp"
+   },
+   "lantern": {
+    "no": 7,
+    "label": "灯笼",
+    "box": [
+     6,
+     267,
+     209,
+     569
+    ],
+    "pivot": [
+     153.1,
+     284.4
+    ],
+    "file": "huyao-part-lantern.webp"
+   },
+   "lanternTassel": {
+    "no": 8,
+    "label": "灯穗",
+    "box": [
+     42,
+     569,
+     122,
+     723
+    ],
+    "pivot": [
+     69.6,
+     540.4
+    ],
+    "file": "huyao-part-lanternTassel.webp"
+   },
+   "handF": {
+    "no": 9,
+    "label": "前手",
+    "box": [
+     209,
+     268,
+     265,
+     342
+    ],
+    "pivot": [
+     208.8,
+     270.2
+    ],
+    "file": "huyao-part-handF.webp"
+   },
+   "sleeveF1": {
+    "no": 10,
+    "label": "前袖·红纹段",
+    "box": [
+     200,
+     304,
+     362,
+     637
+    ],
+    "pivot": [
+     264.5,
+     327.1
+    ],
+    "file": "huyao-part-sleeveF1.webp"
+   },
+   "sleeveF2": {
+    "no": 11,
+    "label": "前袖·镂空垂段",
+    "box": [
+     222,
+     583,
+     376,
+     838
+    ],
+    "pivot": [
+     278.4,
+     625.7
+    ],
+    "file": "huyao-part-sleeveF2.webp"
+   },
+   "sleeveBead": {
+    "no": 12,
+    "label": "袖坠（珠串）",
+    "box": [
+     246,
+     834,
+     293,
+     955
+    ],
+    "pivot": [
+     236.6,
+     796.3
+    ],
+    "file": "huyao-part-sleeveBead.webp"
+   },
+   "flowerChest": {
+    "no": 13,
+    "label": "胸花",
+    "box": [
+     362,
+     377,
+     502,
+     541
+    ],
+    "pivot": [
+     403.7,
+     440.8
+    ],
+    "file": "huyao-part-flowerChest.webp"
+   },
+   "torso": {
+    "no": 14,
+    "label": "躯干",
+    "box": [
+     362,
+     272,
+     599,
+     612
+    ],
+    "pivot": [
+     445.4,
+     568.8
+    ],
+    "file": "huyao-part-torso.webp"
+   },
+   "armB1": {
+    "no": 15,
+    "label": "后臂·红袖",
+    "box": [
+     557,
+     321,
+     661,
+     541
+    ],
+    "pivot": [
+     501.1,
+     341.3
+    ],
+    "file": "huyao-part-armB1.webp"
+   },
+   "armB2": {
+    "no": 16,
+    "label": "后臂·垂臂",
+    "box": [
+     513,
+     521,
+     752,
+     740
+    ],
+    "pivot": [
+     570.7,
+     540.4
+    ],
+    "file": "huyao-part-armB2.webp"
+   },
+   "handB": {
+    "no": 17,
+    "label": "后手",
+    "box": [
+     651,
+     623,
+     766,
+     740
+    ],
+    "pivot": [
+     654.2,
+     654.1
+    ],
+    "file": "huyao-part-handB.webp"
+   },
+   "peony": {
+    "no": 18,
+    "label": "腰间牡丹",
+    "box": [
+     376,
+     588,
+     529,
+     726
+    ],
+    "pivot": [
+     417.6,
+     611.5
+    ],
+    "file": "huyao-part-peony.webp"
+   },
+   "sash": {
+    "no": 19,
+    "label": "腰封（石绿）",
+    "box": [
+     463,
+     514,
+     629,
+     754
+    ],
+    "pivot": [
+     501.1,
+     568.8
+    ],
+    "file": "huyao-part-sash.webp"
+   },
+   "skirtR1": {
+    "no": 20,
+    "label": "裙·红片一",
+    "box": [
+     293,
+     715,
+     474,
+     1039
+    ],
+    "pivot": [
+     361.9,
+     654.1
+    ],
+    "file": "huyao-part-skirtR1.webp"
+   },
+   "skirtCream": {
+    "no": 21,
+    "label": "裙·米白内片",
+    "box": [
+     293,
+     753,
+     488,
+     1152
+    ],
+    "pivot": [
+     375.8,
+     824.8
+    ],
+    "file": "huyao-part-skirtCream.webp"
+   },
+   "skirtR2": {
+    "no": 22,
+    "label": "裙·红片二",
+    "box": [
+     401,
+     810,
+     627,
+     1278
+    ],
+    "pivot": [
+     459.4,
+     910.1
+    ],
+    "file": "huyao-part-skirtR2.webp"
+   },
+   "skirtG1": {
+    "no": 23,
+    "label": "裙·绿片一",
+    "box": [
+     467,
+     725,
+     738,
+     1011
+    ],
+    "pivot": [
+     542.9,
+     739.4
+    ],
+    "file": "huyao-part-skirtG1.webp"
+   },
+   "skirtG2": {
+    "no": 24,
+    "label": "裙·绿片二",
+    "box": [
+     604,
+     838,
+     810,
+     1143
+    ],
+    "pivot": [
+     612.5,
+     910.1
+    ],
+    "file": "huyao-part-skirtG2.webp"
+   },
+   "skirtTail1": {
+    "no": 25,
+    "label": "裙带·红绸",
+    "box": [
+     576,
+     1055,
+     1054,
+     1387
+    ],
+    "pivot": [
+     668.2,
+     1109.2
+    ],
+    "file": "huyao-part-skirtTail1.webp"
+   },
+   "legF1": {
+    "no": 26,
+    "label": "腿·红镂空片",
+    "box": [
+     202,
+     1010,
+     362,
+     1181
+    ],
+    "pivot": [
+     264.5,
+     995.4
+    ],
+    "file": "huyao-part-legF1.webp"
+   },
+   "shinF": {
+    "no": 27,
+    "label": "小腿·前",
+    "box": [
+     216,
+     1130,
+     446,
+     1323
+    ],
+    "pivot": [
+     306.2,
+     1222.9
+    ],
+    "file": "huyao-part-shinF.webp"
+   },
+   "shoeF": {
+    "no": 28,
+    "label": "绣鞋·前",
+    "box": [
+     138,
+     1271,
+     328,
+     1377
+    ],
+    "pivot": [
+     292.3,
+     1279.8
+    ],
+    "file": "huyao-part-shoeF.webp"
+   },
+   "legB": {
+    "no": 29,
+    "label": "腿·后（裙下）",
+    "box": [
+     567,
+     1187,
+     617,
+     1229
+    ],
+    "pivot": [
+     584.6,
+     1123.4
+    ],
+    "file": "huyao-part-legB.webp"
+   },
+   "shoeB": {
+    "no": 30,
+    "label": "绣鞋·后",
+    "box": [
+     440,
+     1262,
+     768,
+     1417
+    ],
+    "pivot": [
+     612.5,
+     1279.8
+    ],
+    "file": "huyao-part-shoeB.webp"
+   },
+   "tail8": {
+    "no": 31,
+    "label": "尾·根左",
+    "box": [
+     627,
+     455,
+     794,
+     697
+    ],
+    "pivot": [
+     682.1,
+     568.8
+    ],
+    "file": "huyao-part-tail8.webp"
+   },
+   "tail1": {
+    "no": 32,
+    "label": "尾·一（上）",
+    "box": [
+     660,
+     102,
+     1101,
+     576
+    ],
+    "pivot": [
+     751.7,
+     426.6
+    ],
+    "file": "huyao-part-tail1.webp"
+   },
+   "tail4": {
+    "no": 33,
+    "label": "尾·金",
+    "box": [
+     766,
+     503,
+     1045,
+     726
+    ],
+    "pivot": [
+     779.5,
+     597.2
+    ],
+    "file": "huyao-part-tail4.webp"
+   },
+   "tail2": {
+    "no": 34,
+    "label": "尾·二",
+    "box": [
+     898,
+     301,
+     1318,
+     614
+    ],
+    "pivot": [
+     863.0,
+     540.4
+    ],
+    "file": "huyao-part-tail2.webp"
+   },
+   "tail9": {
+    "no": 35,
+    "label": "尾·根下",
+    "box": [
+     703,
+     756,
+     850,
+     1010
+    ],
+    "pivot": [
+     696.0,
+     796.3
+    ],
+    "file": "huyao-part-tail9.webp"
+   },
+   "tail3": {
+    "no": 36,
+    "label": "尾·三",
+    "box": [
+     838,
+     447,
+     1387,
+     910
+    ],
+    "pivot": [
+     918.7,
+     668.3
+    ],
+    "file": "huyao-part-tail3.webp"
+   },
+   "tail5": {
+    "no": 37,
+    "label": "尾·五",
+    "box": [
+     725,
+     726,
+     1176,
+     911
+    ],
+    "pivot": [
+     863.0,
+     739.4
+    ],
+    "file": "huyao-part-tail5.webp"
+   },
+   "tail6": {
+    "no": 38,
+    "label": "尾·六",
+    "box": [
+     720,
+     735,
+     1287,
+     1039
+    ],
+    "pivot": [
+     863.0,
+     867.4
+    ],
+    "file": "huyao-part-tail6.webp"
+   },
+   "tail7": {
+    "no": 39,
+    "label": "尾·七（下）",
+    "box": [
+     706,
+     735,
+     1358,
+     1251
+    ],
+    "pivot": [
+     863.0,
+     967.0
+    ],
+    "file": "huyao-part-tail7.webp"
+   }
+  },
+  "joints": {
+   "neck": [
+    403.7,
+    284.4
+   ],
+   "shoulderF": [
+    264.5,
+    327.1
+   ],
+   "elbowF": [
+    334.1,
+    440.8
+   ],
+   "wristF": [
+    181.0,
+    270.2
+   ],
+   "shoulderB": [
+    501.1,
+    341.3
+   ],
+   "elbowB": [
+    570.7,
+    526.1
+   ],
+   "waist": [
+    445.4,
+    568.8
+   ],
+   "hipF": [
+    320.2,
+    952.7
+   ],
+   "kneeF": [
+    292.3,
+    1137.6
+   ],
+   "ankleF": [
+    292.3,
+    1279.8
+   ],
+   "hipB": [
+    473.3,
+    1009.6
+   ],
+   "kneeB": [
+    598.6,
+    1194.5
+   ],
+   "ankleB": [
+    612.5,
+    1279.8
+   ],
+   "tailRoot": [
+    696.0,
+    668.3
+   ],
+   "tail1": [
+    751.7,
+    426.6
+   ],
+   "tail2": [
+    863.0,
+    540.4
+   ],
+   "tail3": [
+    918.7,
+    668.3
+   ],
+   "tail4": [
+    779.5,
+    597.2
+   ],
+   "tail5": [
+    863.0,
+    739.4
+   ],
+   "tail6": [
+    863.0,
+    867.4
+   ],
+   "tail7": [
+    863.0,
+    967.0
+   ],
+   "tail8": [
+    682.1,
+    568.8
+   ],
+   "tail9": [
+    696.0,
+    796.3
+   ]
+  },
+  "rods": [
+   {
+    "attach": [
+     403.7,
+     284.4
+    ],
+    "end": [
+     306.2,
+     28.4
+    ]
+   },
+   {
+    "attach": [
+     181.0,
+     270.2
+    ],
+    "end": [
+     41.8,
+     128.0
+    ]
+   },
+   {
+    "attach": [
+     570.7,
+     526.1
+    ],
+    "end": [
+     751.7,
+     369.7
+    ]
+   }
+  ]
+ }
+}
