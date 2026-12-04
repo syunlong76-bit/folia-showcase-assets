@@ -2,584 +2,966 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>纸月坊 · 皮影戏台（样板）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>纸月坊 · 皮影戏台</title>
 <style>
-  html,body{margin:0;padding:0;background:#0b0705;height:100%;overflow:hidden}
-  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-  canvas{display:block}
-  #readout{position:fixed;left:10px;bottom:8px;color:rgba(255,220,170,.75);
-    font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre;
-    text-shadow:0 1px 2px #000;pointer-events:none;z-index:5}
+  html,body{margin:0;padding:0;background:#17100a;color:#e8d9b0;font-family:"PingFang SC","Microsoft YaHei",sans-serif;}
+  body{display:flex;flex-direction:column;align-items:center;min-height:100vh;}
+  header{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;padding:10px 14px 6px;box-sizing:border-box;}
+  header .t{font-family:"Kaiti SC","STKaiti",serif;font-size:20px;letter-spacing:3px;color:#f0d9a0;}
+  header .t small{display:block;font-size:10px;letter-spacing:2px;color:#9a7f52;font-family:inherit;}
+  .tabs{display:flex;gap:6px;}
+  .tabs button{background:#2a1d10;color:#c8ab6d;border:1px solid #6b5322;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;}
+  .tabs button.on{background:#8a2f1d;color:#ffe9bb;border-color:#c8ab6d;}
+  #stageWrap{width:100%;max-width:560px;position:relative;}
+  canvas#stage{display:block;width:100%;height:auto;background:#241708;}
+  #lyric{width:100%;max-width:560px;box-sizing:border-box;padding:10px 18px 4px;text-align:center;
+    background:linear-gradient(180deg,#1d130a,#17100a);}
+  #lyric .frame{border:1px solid #6b5322;border-radius:10px;padding:10px 8px 12px;position:relative;
+    background:radial-gradient(ellipse at 50% 0%,rgba(255,190,90,.10),rgba(0,0,0,0) 70%);}
+  #lyric .frame:before,#lyric .frame:after{content:"❖";position:absolute;top:2px;color:#8a6d35;font-size:10px;}
+  #lyric .frame:before{left:8px;} #lyric .frame:after{right:8px;}
+  #lyricPrev{font-size:12px;color:#7d6742;min-height:16px;font-family:"Kaiti SC","STKaiti",serif;}
+  #lyricCur{font-family:"Kaiti SC","STKaiti",serif;font-size:25px;letter-spacing:2px;line-height:1.5;color:#a98f5e;min-height:38px;}
+  #lyricCur .ch{display:inline-block;transition:color .3s,text-shadow .3s,transform .3s;}
+  #lyricCur .ch.lit{color:#ffe9b0;text-shadow:0 0 14px rgba(255,180,70,.85),0 0 3px rgba(255,220,150,.9);transform:translateY(-1px);}
+  #controls{width:100%;max-width:560px;box-sizing:border-box;padding:8px 16px 4px;display:flex;align-items:center;gap:10px;}
+  #playBtn{width:44px;height:44px;border-radius:50%;border:1px solid #c8ab6d;background:#8a2f1d;color:#ffe9bb;font-size:17px;cursor:pointer;flex:none;}
+  #seek{flex:1;accent-color:#c8ab6d;}
+  #timeLab{font-size:11px;color:#9a7f52;min-width:74px;text-align:right;font-variant-numeric:tabular-nums;}
+  #dbg{width:100%;max-width:560px;box-sizing:border-box;padding:2px 16px 14px;font-size:11px;color:#8a744a;line-height:1.7;font-variant-numeric:tabular-nums;}
+  #dbg b{color:#d8bc7a;font-weight:normal;}
+  #dbgBtn{background:none;border:1px solid #4a381c;color:#8a744a;border-radius:6px;font-size:10px;padding:2px 8px;cursor:pointer;margin-left:8px;}
+  .hint{font-size:10px;color:#5f4c2a;padding:0 16px 16px;max-width:560px;box-sizing:border-box;width:100%;}
+
+  #boot{position:fixed;inset:0;background:#17100a;z-index:50;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;color:#c8ab6d;font-family:"Kaiti SC","STKaiti",serif;letter-spacing:4px;font-size:15px;transition:opacity .6s;}
+  #boot.hide{opacity:0;pointer-events:none;}
+  #boot .spin{width:34px;height:34px;border-radius:50%;border:2px solid #6b5322;border-top-color:#f0d9a0;animation:bsp 1s linear infinite;}
+  @keyframes bsp{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<div id="wrap"><canvas id="stage" width="1280" height="720"></canvas></div>
-<div id="readout"></div>
+<header>
+  <div class="t">纸月坊 · 皮影戏台<small>SHADOW PUPPET LYRIC STAGE — MVP</small></div>
+  <div class="tabs">
+    <button id="tab0" class="on">送别</button>
+    <button id="tab1">水调歌头</button>
+  </div>
+</header>
+<div id="boot"><div class="spin"></div><div>幕布升起中…</div></div>
+<div id="stageWrap"><canvas id="stage" width="900" height="1125"></canvas></div>
+<div id="lyric"><div class="frame">
+  <div id="lyricPrev"></div>
+  <div id="lyricCur"></div>
+</div></div>
+<div id="controls">
+  <button id="playBtn">▶</button>
+  <input id="seek" type="range" min="0" max="1000" value="0">
+  <div id="timeLab">0:00 / 0:00</div>
+</div>
+<div id="dbg"><span id="dbgText">载入中…</span><button id="dbgBtn">隐藏调试</button></div>
+<div class="hint">样板说明：影偶/景片为模板库真资产；歌词触发走意象引擎（含消歧规则）；音频为合成演示音轨。点幕布也可暂停/播放。</div>
+<audio id="audio" preload="auto" playsinline></audio>
+
 <script>
-'use strict';
-/* ============================================================
-   纸月坊 · 皮影戏台 — 第一版网页样板
-   单文件 Canvas 2D。零图片素材，影偶全部程序化关节绘制。
-   三层适配机制（真实运行，非写死动画）：
-     结构层：时间轴段落(verse/chorus/interlude/outro)决定动作池与幅度
-     节奏层：96 BPM 节拍时钟锁点头/袖摆相位；PiyingAPI.setEnergy 留音频能量接口
-     意象层：词库扫描当前行 → 程式动作(月/剑/酒/别/归/梦) + 环境(花/雪/风/雨)
-             未命中走通用池洗牌袋
-   歌词：字偶升幕入场、灯随字走逐字唱亮、谢幕式退场。
-   调试：URL hash #t=秒 可冻结时刻取帧；H 键隐藏左下读数。
-   ============================================================ */
+/* 纸月坊·皮影戏台 — 意象触发引擎（MVP）
+ * 内置证伪实验 A 消歧规则子集（confusion-matrix-2026-12-04.md 第 7 节 14 条中的 1/2/3/4/5/9/10/11/12/13/14 落地版）。
+ * 纯逻辑，无 DOM 依赖：浏览器与 Node 共用（统计脚本直接 require）。
+ */
+"use strict";
 
-const W = 1280, H = 720;
-const cv = document.getElementById('stage');
-const ctx = cv.getContext('2d');
-
-function fit(){
-  const s = Math.min(innerWidth / W, innerHeight / H);
-  cv.style.width  = (W * s) + 'px';
-  cv.style.height = (H * s) + 'px';
-}
-addEventListener('resize', fit); fit();
-
-/* ---------------- 测试歌词时间轴（原创测试句） ----------------
-   t: 起始秒  d: 时长  sec: 段落  text: 唱词（空 = 无词段）        */
-const LOOP = 72;
-const TIMELINE = [
-  { t: 0,  d: 6,  sec: 'verse',     text: '推窗望月照故乡' },                 // 月 → 指月
-  { t: 6,  d: 6,  sec: 'verse',     text: '花落无声过短墙' },                 // 花 → 落瓣
-  { t: 12, d: 6,  sec: 'verse',     text: '三杯浊酒敬流年' },                 // 酒 → 举杯
-  { t: 18, d: 6,  sec: 'verse',     text: '风卷残雪入梦来' },                 // 风+雪(环境) 梦 → 梦摇
-  { t: 24, d: 6,  sec: 'verse',     text: '细雨敲窗夜未央' },                 // 雨 → 雨丝
-  { t: 30, d: 12, sec: 'chorus',    text: '腰间长剑鸣秋水踏遍千山不负少年狂' }, // 剑 → 舞剑（高潮长句）
-  { t: 42, d: 6,  sec: 'chorus',    text: '纵马高歌向远方' },                 // 无意象 → 通用大池
-  { t: 48, d: 8,  sec: 'interlude', text: '' },                               // 纯间奏 → 耍场
-  { t: 56, d: 7,  sec: 'verse',     text: '此别经年何处逢' },                 // 别 → 挥别
-  { t: 63, d: 7,  sec: 'verse',     text: '灯下归人影成双' },                 // 归 → 归步
-  { t: 70, d: 2,  sec: 'outro',     text: '' },                               // 谢幕鞠躬
+/* ---------- 核心意象 30 词 ----------
+ * mode: 'bare' 裸字可触发（实验 A 实测低误率） | 'wl' 仅白名单复合词可触发（毒性词防线，规则 4/5/9/10）
+ * action: 程式动作 id（null = 仅环境层）；env: 环境层 id；scene: 场景提示
+ */
+const LEXICON = [
+  { w: "月", mode: "wl", compounds: ["月光", "月色", "月下", "月夜", "明月", "月亮", "寒月", "月圆", "月明", "孤月"], action: "point", env: "moon", scene: "jiang" },
+  { w: "花", mode: "bare", action: "admire", env: "petals" },
+  { w: "雪", mode: "bare", action: null, env: "snow" },
+  { w: "雨", mode: "bare", action: null, env: "rain" },
+  { w: "风", mode: "bare", action: "windSleeve", env: "wind" },
+  { w: "星", mode: "bare", action: null, env: "stars" },
+  { w: "夜", mode: "bare", action: null, env: "night" },
+  { w: "剑", mode: "bare", action: "sword", env: null },
+  { w: "酒", mode: "wl", compounds: ["把酒", "浊酒", "美酒", "酒杯", "酒香", "饮酒", "一壶酒", "杯酒", "酒意", "壶酒"], action: "drink", env: null, scene: "jiusi" },
+  { w: "灯", mode: "bare", action: "point", env: "lamp", scene: "ting" },
+  { w: "桥", mode: "bare", action: "walk", env: null, scene: "qiao" },
+  { w: "烛", mode: "bare", action: null, env: "lamp" },
+  { w: "归", mode: "bare", action: "return", env: null },
+  { w: "醉", mode: "bare", action: "drunk", env: null },
+  { w: "泪", mode: "bare", action: "weep", env: null },
+  { w: "盼", mode: "bare", action: "gaze", env: null },
+  { w: "哭", mode: "bare", action: "weep", env: null },
+  { w: "笑", mode: "bare", action: "smile", env: null },
+  { w: "等", mode: "bare", action: "wait", env: null },
+  { w: "念", mode: "bare", action: "longing", env: null },
+  { w: "忘", mode: "bare", action: "sigh", env: null },
+  { w: "别", mode: "wl", compounds: ["离别", "告别", "分别", "送别", "吻别", "道别", "挥别", "别离", "别后", "别梦"], action: "farewell", env: null },
+  { w: "梦", mode: "wl", compounds: ["梦里", "梦中", "梦醒", "入梦", "残梦", "春梦", "梦寒", "寻梦", "梦回", "别梦"], action: "dream", env: "dreamMist" },
+  { w: "马", mode: "wl", compounds: ["策马", "马蹄", "骑马", "白马", "铁马", "马背"], action: "ride", env: null },
+  { w: "书", mode: "wl", compounds: ["书信", "家书", "情书", "读书", "读信", "信笺", "展卷"], action: "read", env: null },
+  { w: "窗", mode: "bare", action: null, env: "lamp", scene: "ting" },
+  { w: "舟", mode: "wl", compounds: ["孤舟", "扁舟", "轻舟", "渔舟", "归舟"], action: "gaze", env: "boat", scene: "jiang" },
+  { w: "柳", mode: "wl", compounds: ["柳枝", "柳絮", "拂柳", "垂柳", "柳叶", "折柳"], action: "point", env: "willow" },
+  { w: "舞", mode: "wl", compounds: ["起舞", "弄舞", "舞如", "跳舞"], action: "dance", env: null },
+  { w: "古道", mode: "bare", action: "walk", env: null, scene: "qiao" },
 ];
 
-/* ---------------- 意象词库 ---------------- */
-const ACTION_KW = { '月':'pointMoon', '剑':'swordDance', '酒':'drink',
-                    '别':'farewell',  '归':'returnWalk', '梦':'dreamSway' };
-const ENV_KW    = { '花':'petals', '雪':'snow', '风':'wind', '雨':'rain' };
-const AMP       = { verse: 0.7, chorus: 1.25, interlude: 1.1, outro: 0.5 };
-const ENERGY    = { verse: 0.45, chorus: 0.9, interlude: 0.7, outro: 0.25 };
+/* 规则 3：复合词黑名单（构词防线）——裸字命中落入这些词跨度内一律抑制 */
+const BLACKLIST = ["天天", "每天", "今天", "明天", "昨天", "那天", "这天", "当天", "有一天",
+  "夏天", "冬天", "秋天", "春天", "聊天", "下雨天", "岁月", "寻常", "秋千", "秋刀鱼", "酒窝",
+  "镜头", "马上", "风景", "风骚", "脑海", "念头", "香水", "水袖", "寒窗", "宁夏", "三月", "五月",
+  "何年何月", "别人", "别的", "特别", "相信", "信任", "信仰", "自信", "希望", "愿望", "期望",
+  "渴望", "绝望", "失望", "无望", "梦想", "追梦", "天分", "天使", "天生"];
 
-/* 洗牌袋：抽完一轮才重复 */
-function ShuffleBag(items){
-  this.src = items.slice(); this.bag = [];
-}
-ShuffleBag.prototype.next = function(){
-  if (!this.bag.length){
-    this.bag = this.src.slice();
-    for (let i = this.bag.length - 1; i > 0; i--){
-      const j = Math.floor(Math.random() * (i + 1));
-      [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
-    }
-  }
-  return this.bag.pop();
+/* 规则 12：熟语/比喻——只许氛围层，不许道具/动作 */
+const IDIOMS = ["人海", "苦海", "海誓山盟", "山穷水尽", "地老天荒", "江山", "江湖", "风月",
+  "行云流水", "温柔如水", "烟花", "花色", "老树根", "车窗", "橱窗", "等一等"];
+
+/* 规则 11：否定窗（命中点 ±4 字） */
+const NEGATORS = ["不再", "没有", "不是", "不必", "不会", "不曾", "未曾", "莫再", "不", "没", "无", "莫", "未"];
+
+/* 规则 1：credits 过滤 */
+const CREDITS_RE = /(作词|作曲|编曲|制作人|制作|吉他|贝斯|提琴|横笛|竖笛|箫|录音|混音|监制|统筹|出品|发行|和声|弦乐|Producer|Arrangement|Editor)\s*[:：]/;
+
+/* 否定时的「缺席」变体（规则 11 后半） */
+const ABSENCE = { farewell: "turnAway", wait: "turnAway", dream: "sigh", weep: "sigh", drink: "sigh", return: "turnAway" };
+
+/* 情绪层极性字（降级链第二级） */
+const SAD = ["悲", "离", "寒", "残", "愁", "泪", "哭", "恨", "痛", "孤", "独", "冷", "伤", "断", "逝", "零落", "别"];
+const JOY = ["欢", "笑", "喜", "乐", "甜", "晴", "暖", "共"];
+
+/* 通用动作池（分池，洗牌袋） */
+const POOLS = {
+  verse: ["nod", "fanTap", "stroll", "ponder", "sleeve", "gaze"],
+  chorus: ["flourish", "turn", "stride", "sleeveGrand", "bow", "spinStep"],
+  interlude: ["flourish", "spinStep", "turn", "sleeveGrand"],
+  outro: ["bow"],
 };
-const verseBag  = new ShuffleBag(['walk', 'bow', 'talk', 'sleeve']);
-const chorusBag = new ShuffleBag(['grandPose', 'spinLeap', 'sleeveBig']);
 
-/* 每行在进入时解析一次：主动作 + 环境效果集（缓存） */
-const linePlan = new Map();
-function planFor(seg){
-  if (linePlan.has(seg)) return linePlan.get(seg);
-  let action = null, hitKw = null;
-  const envs = [];
-  if (seg.text){
-    let best = 1e9;
-    for (const kw in ACTION_KW){
-      const i = seg.text.indexOf(kw);
-      if (i >= 0 && i < best){ best = i; action = ACTION_KW[kw]; hitKw = kw; }
-    }
-    for (const kw in ENV_KW) if (seg.text.includes(kw)) envs.push(ENV_KW[kw]);
-  }
-  if (!action){
-    if (seg.sec === 'chorus')        action = chorusBag.next();
-    else if (seg.sec === 'interlude') action = 'flourish';
-    else if (seg.sec === 'outro')     action = 'bow';
-    else                              action = verseBag.next();
-  }
-  const plan = { action, hitKw, envs };
-  linePlan.set(seg, plan);
-  return plan;
-}
-
-/* ---------------- 节奏层：节拍时钟 + 能量接口 ---------------- */
-const BPM = 96, BEAT = 60 / BPM;
-let energy = 0.4, energyOverride = -1, energyOverrideAt = -99;
-window.PiyingAPI = {
-  setEnergy(v){ energyOverride = Math.max(0, Math.min(1, v)); energyOverrideAt = perfT; },
-  getEnergy(){ return energy; },
-  BPM
-};
-let perfT = 0;
-
-/* ---------------- 预渲染：纸纹 ---------------- */
-const grain = document.createElement('canvas'); grain.width = W; grain.height = H;
-(function(){
-  const g = grain.getContext('2d');
-  const img = g.createImageData(W, H), d = img.data;
-  let seed = 12345;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < d.length; i += 4){
-    const n = (rnd() - 0.5) * 14;
-    d[i] = 120 + n; d[i + 1] = 88 + n; d[i + 2] = 52 + n; d[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  g.globalAlpha = 0.05; g.strokeStyle = '#5a3a1a';
-  for (let x = 0; x < W; x += 7){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 3, H); g.stroke(); }
-})();
-
-/* ---------------- 场景静态层（远山/楼阁/松影） ---------------- */
-function drawScenery(c, camX){
-  c.save();
-  // 远山
-  c.fillStyle = 'rgba(46,30,18,0.55)';
-  c.beginPath(); c.moveTo(-60 + camX * 0.3, 470);
-  const peaks = [[120,330],[300,395],[470,300],[660,385],[830,315],[1010,390],[1180,330],[1340,410]];
-  peaks.forEach(p => c.lineTo(p[0] + camX * 0.3, p[1]));
-  c.lineTo(1360, 470); c.closePath(); c.fill();
-  // 中景楼阁（左）与松（右）
-  c.fillStyle = 'rgba(30,19,11,0.8)';
-  const lx = 60 + camX * 0.6;
-  c.fillRect(lx, 330, 150, 150);
-  c.beginPath(); c.moveTo(lx - 22, 332); c.lineTo(lx + 75, 282); c.lineTo(lx + 172, 332); c.closePath(); c.fill();
-  c.beginPath(); c.moveTo(lx + 8, 292); c.lineTo(lx + 75, 252); c.lineTo(lx + 142, 292); c.closePath(); c.fill();
-  c.fillRect(lx + 66, 226, 18, 30);
-  const px = 1130 + camX * 0.6;
-  c.fillRect(px, 350, 13, 130);
-  c.beginPath(); // 松冠三层
-  [[0,352,120],[10,318,92],[20,288,60]].forEach(([o,y,w]) => {
-    c.moveTo(px + 6 - w, y); c.quadraticCurveTo(px + 6, y - 26, px + 6 + w, y);
-    c.quadraticCurveTo(px + 6, y + 10, px + 6 - w, y);
-  });
-  c.fill();
-  // 小屋（归的去处，右）
-  const hx = 980 + camX * 0.6;
-  c.fillStyle = 'rgba(30,19,11,0.75)';
-  c.fillRect(hx, 408, 92, 72);
-  c.beginPath(); c.moveTo(hx - 12, 410); c.lineTo(hx + 46, 372); c.lineTo(hx + 104, 410); c.closePath(); c.fill();
-  c.fillStyle = 'rgba(255,176,84,0.85)'; // 屋里一盏灯
-  c.fillRect(hx + 36, 430, 20, 24);
-  // 地面线
-  c.fillStyle = 'rgba(24,15,9,0.9)';
-  c.fillRect(-60, 480, W + 120, 6);
-  c.restore();
-}
-
-/* ---------------- 纸月 ---------------- */
-let moonLift = 0; // 0 藏于幕下, 1 升起
-function drawMoon(c, lift, lampGlow){
-  if (lift <= 0.01) return;
-  const x = 990, y = 300 - lift * 165, r = 46;
-  c.save();
-  c.globalAlpha = lift;
-  const g = c.createRadialGradient(x, y, r * 0.4, x, y, r * 2.1);
-  g.addColorStop(0, 'rgba(255,214,150,' + (0.35 * lampGlow) + ')');
-  g.addColorStop(1, 'rgba(255,214,150,0)');
-  c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 2.1, 0, 7); c.fill();
-  c.fillStyle = '#e9cf9e';
-  c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-  c.strokeStyle = 'rgba(120,74,30,0.65)'; c.lineWidth = 2.5; c.stroke();
-  c.fillStyle = 'rgba(150,105,55,0.35)'; // 月面斑
-  [[-14,-8,10],[12,14,8],[16,-16,6],[-4,20,5]].forEach(([dx,dy,rr]) => {
-    c.beginPath(); c.arc(x + dx, y + dy, rr, 0, 7); c.fill();
-  });
-  c.restore();
-}
-
-/* ---------------- 影偶（程序化关节） ----------------
-   pose: {head,torso, shF,elF, shB,elB, hipF,kneeF, hipB,kneeB} 角度(度)
-         F=前侧(朝向面) B=后侧                                            */
-const BASE_POSE = { head: 0, torso: 0, shF: 12, elF: -18, shB: -10, elB: -14,
-                    hipF: 9, kneeF: -6, hipB: -9, kneeB: 6 };
-function mkPuppet(kind){
-  const oc = document.createElement('canvas'); oc.width = 320; oc.height = 420;
-  return { kind, oc, octx: oc.getContext('2d'), x: 0, tx: 0, face: 1, spin: 0 };
-}
-const hero    = mkPuppet('sheng'); hero.x = hero.tx = 450;    hero.face = 1;
-const partner = mkPuppet('dan');   partner.x = partner.tx = 810; partner.face = -1;
-
-function limb(c, x, y, ang, len, wdt, col){
-  const a = ang * Math.PI / 180, ex = x + Math.sin(a) * len, ey = y + Math.cos(a) * len;
-  c.lineCap = 'round';
-  c.strokeStyle = 'rgba(255,166,77,0.30)'; c.lineWidth = wdt + 3; // 暖边底描，保证肢体在袍身上可读
-  c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey); c.stroke();
-  c.strokeStyle = col; c.lineWidth = wdt;
-  c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey); c.stroke();
-  return [ex, ey];
-}
-
-function renderPuppet(p, pose, opts){
-  const c = p.octx, S = '#191008', RIM = 'rgba(255,166,77,0.5)';
-  c.clearRect(0, 0, 320, 420);
-  c.save(); c.translate(160, 392); // 地面原点
-  const hipY = -84, shY = hipY - 56;
-  const tA = pose.torso * Math.PI / 180;
-  const shX = Math.sin(tA) * 56, shYY = hipY - Math.cos(tA) * 56;
-  const dark = 'rgba(10,6,4,0.55)';
-  // 后腿、后臂
-  let [kx, ky] = limb(c, 0, hipY, pose.hipB, 42, 12, dark);
-  limb(c, kx, ky, pose.hipB + pose.kneeB, 40, 10, dark);
-  const [ebx, eby] = limb(c, shX, shYY, pose.shB, 32, 12, dark);
-  limb(c, ebx, eby, pose.shB + pose.elB, 30, 10, dark);
-  // 前腿
-  [kx, ky] = limb(c, 0, hipY, pose.hipF, 42, 14, S);
-  limb(c, kx, ky, pose.hipF + pose.kneeF, 40, 12, S);
-  // 袍身（肩→摆）
-  c.fillStyle = S; c.strokeStyle = RIM; c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(shX - 15, shYY); c.lineTo(shX + 15, shYY);
-  c.lineTo(30, hipY + 24); c.quadraticCurveTo(0, hipY + 33, -30, hipY + 24);
-  c.closePath(); c.fill(); c.stroke();
-  // 头（侧面像：鼻尖朝向面）
-  const hx = shX + Math.sin((pose.torso + pose.head) * Math.PI / 180) * 24;
-  const hy = shYY - Math.cos((pose.torso + pose.head) * Math.PI / 180) * 24 - 8;
-  c.beginPath(); c.arc(hx, hy, 16, 0, 7); c.fill(); c.stroke();
-  c.beginPath(); // 鼻
-  c.moveTo(hx + 13, hy - 2); c.lineTo(hx + 20, hy + 3); c.lineTo(hx + 13, hy + 6); c.closePath(); c.fill();
-  if (p.kind === 'sheng'){ // 幞头双翅
-    c.fillRect(hx - 13, hy - 24, 26, 9);
-    c.beginPath(); c.arc(hx - 16, hy - 12, 5, 0, 7); c.arc(hx + 16, hy - 12, 5, 0, 7); c.fill();
-  } else { // 旦角发髻 + 簪
-    c.beginPath(); c.arc(hx - 2, hy - 19, 8, 0, 7); c.fill(); c.stroke();
-    c.strokeStyle = RIM; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(hx - 10, hy - 24); c.lineTo(hx + 10, hy - 15); c.stroke();
-  }
-  // 前臂（带水袖）
-  const [efx, efy] = limb(c, shX, shYY, pose.shF, 32, 14, S);
-  const [hfx, hfy] = limb(c, efx, efy, pose.shF + pose.elF, 30, 12, S);
-  c.fillStyle = S; // 袖口喇叭
-  c.beginPath(); c.arc(efx, efy, 12, 0, 7); c.fill();
-  // 道具
-  if (opts.sword){
-    const a = (pose.shF + pose.elF) * Math.PI / 180;
-    const sx = hfx + Math.sin(a) * 52, sy = hfy + Math.cos(a) * 52;
-    c.strokeStyle = '#241407'; c.lineWidth = 5;
-    c.beginPath(); c.moveTo(hfx, hfy); c.lineTo(sx, sy); c.stroke();
-    c.strokeStyle = RIM; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(hfx, hfy); c.lineTo(sx, sy); c.stroke();
-  }
-  if (opts.cup){
-    c.fillStyle = '#241407'; c.strokeStyle = RIM; c.lineWidth = 1.5;
-    c.beginPath(); c.arc(hfx + 4, hfy - 2, 6, Math.PI, 0); c.lineTo(hfx + 10, hfy + 4); c.lineTo(hfx - 2, hfy + 4); c.closePath(); c.fill(); c.stroke();
-  }
-  /* 镂空雕花：打孔透光 */
-  c.globalCompositeOperation = 'destination-out';
-  c.fillStyle = '#000';
-  for (let r = 0; r < 3; r++) for (let i = -1; i <= 1; i++){
-    c.beginPath(); c.arc(i * 13, hipY + 1 + r * 8, 2.4, 0, 7); c.fill();
-  }
-  [[-9, -30], [9, -30], [0, -16]].forEach(([dx, dy]) => {
-    c.beginPath(); c.arc(shX + dx, shYY + 26 + dy + 26, 2.6, 0, 7); c.fill();
-  });
-  c.globalCompositeOperation = 'source-atop';
-  // 半透染色：胸甲朱红、袍摆靛蓝（灯透皮色）
-  c.fillStyle = p.kind === 'sheng' ? 'rgba(178,44,32,0.34)' : 'rgba(38,84,124,0.36)';
-  c.fillRect(shX - 14, shYY + 2, 28, 26);
-  c.fillStyle = 'rgba(46,64,120,0.30)';
-  c.fillRect(-29, hipY + 13, 58, 10);
-  c.globalCompositeOperation = 'source-over';
-  c.restore();
-}
-
-function blitPuppet(c, p, groundY, scale, alpha){
-  // 贴地影
-  c.save();
-  c.fillStyle = 'rgba(20,10,4,0.35)';
-  c.beginPath(); c.ellipse(p.x, groundY + 6, 52 * scale, 8, 0, 0, 7); c.fill();
-  c.globalAlpha = alpha;
-  const w = 320 * scale, h = 420 * scale;
-  const rawFlip = p.face * (p.spin ? Math.cos(p.spin * Math.PI) : 1);
-  const flip = Math.sign(rawFlip || 1) * Math.max(0.35, Math.abs(rawFlip)); // 转身不许瘦成一条线
-  c.translate(p.x, groundY); c.scale(flip, 1);
-  c.drawImage(p.oc, -w / 2, -h, w, h);
-  c.restore();
-}
-
-/* ---------------- 动作库（关节角偏移，phase 为动作内 0..1） ----------------
-   每个动作返回对 BASE_POSE 的增量；amp 为结构层幅度系数。          */
-function ease(x){ return x * x * (3 - 2 * x); }
-function pulse(ph, a, b){ return ph < a ? 0 : ph > b ? 0 : Math.sin((ph - a) / (b - a) * Math.PI); }
-const ACTIONS = {
-  idle(ph, amp, bt){ return { head: Math.sin(bt * Math.PI * 2) * 2,
-    shF: Math.sin(bt * Math.PI * 2) * 3 * amp, elF: Math.sin(bt * Math.PI * 2 + 1) * 4 * amp,
-    shB: -Math.sin(bt * Math.PI * 2) * 3 * amp, torso: Math.sin(bt * Math.PI * 2) * 1.2 }; },
-  walk(ph, amp, bt){ const s = Math.sin(ph * Math.PI * 6);
-    return { hipF: s * 22 * amp, kneeF: Math.max(0, -s) * 18, hipB: -s * 22 * amp,
-      kneeB: Math.max(0, s) * 18, shF: -s * 14 * amp, shB: s * 14 * amp,
-      torso: 3, head: Math.sin(bt * Math.PI * 2) * 2 }; },
-  bow(ph, amp){ const p = pulse(ph, 0.15, 0.85);
-    return { torso: p * 26 * amp, head: p * 10, shF: p * 34, elF: p * -52, shB: p * 30, elB: p * -48 }; },
-  talk(ph, amp, bt){ return { head: Math.sin(ph * Math.PI * 8) * 5,
-      shF: 18 + Math.sin(ph * Math.PI * 4) * 16 * amp, elF: -26 + Math.cos(ph * Math.PI * 4) * 12,
-      torso: Math.sin(bt * Math.PI * 2) * 1.5 }; },
-  sleeve(ph, amp){ const p = pulse(ph, 0.1, 0.9);
-    return { shF: p * 36 * amp, elF: p * -105 * amp + Math.sin(ph * Math.PI * 6) * 12,
-      torso: p * 5, head: p * -4 }; },
-  sleeveBig(ph, amp){ const p = pulse(ph, 0.05, 0.95);
-    return { shF: p * 55 * amp, elF: p * -135 * amp, shB: p * -45 * amp, elB: p * -95 * amp,
-      torso: Math.sin(ph * Math.PI * 2) * 6, head: p * -6 }; },
-  pointMoon(ph, amp){ const p = pulse(ph, 0.08, 0.92);
-    return { shF: p * 128 * amp, elF: p * 10, head: p * -16, torso: p * -5,
-      shB: p * -18, hipF: p * 6, hipB: p * -6 }; },
-  drink(ph, amp){ const p = pulse(ph, 0.2, 0.8);
-    return { shF: p * 56, elF: p * -130 * amp, head: p * -18 * amp, torso: p * -4 }; },
-  farewell(ph, amp){ return { shF: 100 * amp, elF: Math.sin(ph * Math.PI * 10) * 34,
-      head: Math.sin(ph * Math.PI * 2) * 3, torso: -3, hipF: 5, hipB: -5 }; },
-  swordDance(ph, amp, bt){ const s1 = Math.sin(ph * Math.PI * 4), s2 = Math.sin(ph * Math.PI * 2);
-    return { shF: (75 - s1 * 50) * amp, elF: (-35 + s2 * 30) * amp,
-      shB: (-25 + s1 * 18) * amp, torso: s2 * 9, head: s1 * 6,
-      hipF: s2 * 16 * amp, kneeF: Math.max(0, s2) * 14, hipB: -s2 * 16 * amp,
-      kneeB: Math.max(0, -s2) * 14 }; },
-  grandPose(ph, amp){ const p = pulse(ph, 0.12, 0.88);
-    return { shF: p * 95 * amp, elF: p * -14, shB: p * -55 * amp, elB: p * -20,
-      head: p * -10, torso: p * -4, hipF: p * 12, hipB: p * -12 }; },
-  spinLeap(ph, amp, bt){ return { shF: -80 * amp, elF: -30, shB: 55 * amp, elB: -25,
-      head: Math.sin(bt * Math.PI * 2) * 3, hipF: 14, hipB: -14, kneeF: 10, kneeB: 10 }; },
-  flourish(ph, amp){ const s = Math.sin(ph * Math.PI * 4);
-    return { shF: (55 - s * 50) * amp, elF: (-80 + Math.cos(ph * Math.PI * 4) * 45) * amp,
-      shB: (-40 + s * 30) * amp, elB: (-70 + Math.sin(ph * Math.PI * 4 + 2) * 40) * amp,
-      torso: s * 7, head: Math.sin(ph * Math.PI * 2) * 5, hipF: s * 10, hipB: -s * 10 }; },
-  dreamSway(ph, amp, bt){ return { torso: Math.sin(ph * Math.PI * 2) * 7 * amp,
-      head: Math.sin(ph * Math.PI * 2 + 0.7) * 8, shF: 14 + Math.sin(bt * Math.PI * 2) * 4,
-      elF: -30, shB: -16, elB: -22 }; },
-  returnWalk(ph, amp, bt){ const s = Math.sin(ph * Math.PI * 8);
-    return { hipF: s * 18 * amp, kneeF: Math.max(0, -s) * 14, hipB: -s * 18 * amp,
-      kneeB: Math.max(0, s) * 14, shF: -s * 10, shB: s * 10,
-      head: ph > 0.78 ? -14 : 2, torso: 3 }; },
-};
-function poseFor(action, ph, amp, bt, base){
-  const d = (ACTIONS[action] || ACTIONS.idle)(ph, amp, bt);
-  const out = Object.assign({}, base || BASE_POSE);
-  for (const k in d) out[k] = (out[k] || 0) + d[k];
-  /* 节奏层：点头与袖摆锁节拍（所有动作共用底） */
-  const beatPulse = Math.pow(1 - ((perfT / BEAT) % 1), 2);
-  out.head += -beatPulse * 3.2 * energy;
-  out.torso += beatPulse * 1.4 * energy;
-  out.elF += Math.sin(perfT / BEAT * Math.PI * 2) * 3.5 * energy;
+function spansOf(text, word) {
+  const out = [];
+  let i = text.indexOf(word);
+  while (i >= 0) { out.push([i, i + word.length]); i = text.indexOf(word, i + 1); }
   return out;
 }
+function overlaps(a, b) { return a[0] < b[1] && b[0] < a[1]; }
 
-/* ---------------- 环境粒子 ---------------- */
-const particles = [];
-function spawnEnv(envs, tNow){
-  for (const e of envs){
-    const n = e === 'snow' ? 3 : e === 'rain' ? 6 : e === 'petals' ? 2 : 0;
-    for (let i = 0; i < n; i++){
-      if (particles.length > 260) return;
-      particles.push({ type: e, x: Math.random() * W, y: -12 - Math.random() * 30,
-        vx: (Math.random() - 0.5) * 12, vy: 26 + Math.random() * 30,
-        rot: Math.random() * 7, life: 0, max: 6 + Math.random() * 4 });
+/* 单行匹配：返回 hits [{entry, span, via, negated, idiomOnly}] */
+function matchLine(text) {
+  if (!text) return { skip: false, hits: [] };
+  if (CREDITS_RE.test(text)) return { skip: true, hits: [] };
+  const blackSpans = [];
+  for (const b of BLACKLIST) for (const s of spansOf(text, b)) blackSpans.push(s);
+  const idiomSpans = [];
+  for (const b of IDIOMS) for (const s of spansOf(text, b)) idiomSpans.push(s);
+
+  const hits = [];
+  for (const e of LEXICON) {
+    const found = [];
+    if (e.mode === "wl") {
+      for (const c of e.compounds) for (const s of spansOf(text, c)) found.push({ span: s, via: c });
+    } else {
+      for (const s of spansOf(text, e.w)) {
+        if (blackSpans.some((b) => overlaps(s, b))) continue; // 规则 3
+        found.push({ span: s, via: e.w });
+      }
+    }
+    for (const f of found) {
+      const [a, b] = f.span;
+      /* 规则 11 落地修正：否定词须在命中点之前 ≤4 字、且与命中点之间无标点
+       * （否则会把「高处不胜寒，起舞」里隔着逗号的「不」误判成否定起舞——实测踩过） */
+      const before = text.slice(Math.max(0, a - 4), a);
+      const negated = NEGATORS.some((n) => {
+        const j = before.lastIndexOf(n);
+        if (j < 0) return false;
+        const between = before.slice(j + n.length);
+        return !/[，。；、！？,.]/.test(between);
+      });
+      hits.push({ entry: e, span: f.span, via: f.via, negated,
+                  idiomOnly: idiomSpans.some((s) => overlaps(f.span, s)) });
     }
   }
-}
-function drawParticles(c, dt, tNow, windOn){
-  for (let i = particles.length - 1; i >= 0; i--){
-    const p = particles[i]; p.life += dt;
-    p.x += (p.vx + (windOn ? 46 : 0)) * dt; p.y += p.vy * dt; p.rot += dt * 1.4;
-    if (p.y > 500 || p.life > p.max || p.x > W + 30){ particles.splice(i, 1); continue; }
-    c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
-    if (p.type === 'snow'){ c.fillStyle = 'rgba(40,26,14,0.75)'; c.beginPath(); c.arc(0, 0, 3.2, 0, 7); c.fill(); }
-    else if (p.type === 'rain'){ c.strokeStyle = 'rgba(40,26,14,0.6)'; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(0, -9); c.lineTo(-3, 9); c.stroke(); }
-    else if (p.type === 'petals'){ c.fillStyle = 'rgba(60,24,16,0.8)';
-      c.beginPath(); c.ellipse(0, 0, 6, 3.4, 0, 0, 7); c.fill(); }
-    c.restore();
-  }
-  if (windOn){ // 风带：三道弧线飘过
-    c.strokeStyle = 'rgba(60,36,16,0.4)'; c.lineWidth = 2.5;
-    for (let k = 0; k < 3; k++){
-      const off = ((tNow * 130 + k * 430) % (W + 300)) - 150, y = 190 + k * 62;
-      c.beginPath(); c.moveTo(off - 130, y);
-      c.quadraticCurveTo(off, y - 22, off + 130, y + 4); c.stroke();
-    }
-  }
+  hits.sort((x, y) => x.span[0] - y.span[0]);
+  return { skip: false, hits };
 }
 
-/* ---------------- 歌词字偶 ---------------- */
-function drawLyrics(c, seg, lt, lampX, lampY){
-  if (!seg.text) return;
-  const chars = [...seg.text];
-  const n = chars.length;
-  const fs = n > 10 ? 44 : 56;
-  const gap = fs * 1.12;
-  const totalW = gap * (n - 1);
-  const cx = W / 2, cy = 168;
-  const per = seg.d / n;
-  const sung = Math.min(n, Math.floor(lt / per) + (lt > 0 ? 1 : 0));
-  const exitP = Math.max(0, (lt - (seg.d - 0.55)) / 0.55); // 退场进度
-  // 雕花边框
-  c.save();
-  c.globalAlpha = 0.55 * (1 - exitP);
-  c.strokeStyle = 'rgba(96,54,20,0.8)'; c.lineWidth = 2;
-  const bw = totalW + fs * 1.5, bh = fs * 1.7;
-  c.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
-  c.lineWidth = 1; c.strokeRect(cx - bw / 2 + 5, cy - bh / 2 + 5, bw - 10, bh - 10);
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
-    c.beginPath();
-    c.arc(cx + sx * (bw / 2 - 2), cy + sy * (bh / 2 - 2), 7, 0, 7); c.stroke();
+function emotionOf(text) {
+  let sad = 0, joy = 0;
+  for (const c of SAD) if (text.includes(c)) sad++;
+  for (const c of JOY) if (text.includes(c)) joy++;
+  if (sad > joy) return "sad";
+  if (joy > sad) return "joy";
+  return "neutral";
+}
+const EMOTION_ACTIONS = { sad: ["bowHead", "sigh", "gaze"], joy: ["smile", "fanWave", "nod"], neutral: ["ponder", "nod", "sleeve"] };
+
+function makeBag(items, rng) {
+  let bag = [];
+  return function () {
+    if (!bag.length) {
+      bag = items.slice();
+      for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+    }
+    return bag.pop();
+  };
+}
+
+/* 整歌规划：逐行产出 {tier, action, word, env[], scene, negated}
+ * tier: imagery | imagery-env | emotion | generic | ambience | interlude | skip
+ */
+function planSong(song, seed) {
+  let s = seed || 7;
+  const rng = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const bags = {};
+  for (const k of Object.keys(POOLS)) bags[k] = makeBag(POOLS[k], rng);
+  const emoBags = {};
+  for (const k of Object.keys(EMOTION_ACTIONS)) emoBags[k] = makeBag(EMOTION_ACTIONS[k], rng);
+
+  let scene = song.baseScene, sceneAge = 99, sinceAction = 0, prevSec = null;
+  const plans = [];
+  for (const line of song.lines) {
+    const sec = line.section;
+    if (prevSec !== null && sec !== prevSec) { scene = song.baseScene; sceneAge = 99; } // 段切景：新段落先回主景
+    prevSec = sec;
+    if (sec === "interlude" || !line.text) {
+      plans.push({ tier: "interlude", action: "flourish", word: null, env: [], scene, negated: false });
+      sinceAction = 0; sceneAge++;
+      continue;
+    }
+    const { skip, hits } = matchLine(line.text);
+    if (skip) { plans.push({ tier: "skip", action: null, word: null, env: [], scene, negated: false }); continue; }
+    sceneAge++;
+    const actHits = hits.filter((h) => h.entry.action && !h.idiomOnly);
+    const envHits = hits.filter((h) => h.entry.env && !h.negated);
+    const env = [...new Set(envHits.map((h) => h.entry.env))];
+    let plan = null;
+    const act = actHits.find((h) => !h.negated) || actHits[0];
+    if (act) {
+      const neg = act.negated;
+      plan = { tier: "imagery", action: neg ? (ABSENCE[act.entry.action] || "sigh") : act.entry.action,
+               word: act.via, env, scene, negated: neg };
+      if (act.entry.scene && act.entry.scene !== scene && sceneAge >= 2) { scene = act.entry.scene; sceneAge = 0; plan.scene = scene; }
+    } else if (env.length) {
+      plan = { tier: "imagery-env", action: null, word: actHits[0] ? actHits[0].via : (hits[0] ? hits[0].via : null), env, scene, negated: false };
+      const sh = hits.find((h) => h.entry.scene);
+      if (sh && sh.entry.scene !== scene && sceneAge >= 2) { scene = sh.entry.scene; sceneAge = 0; plan.scene = scene; }
+    }
+    if (!plan) {
+      const emo = emotionOf(line.text);
+      if (emo !== "neutral" || sec === "chorus") {
+        plan = { tier: "emotion", action: emoBags[emo](), word: null, env, scene, negated: false };
+      }
+    }
+    if (!plan) {
+      /* 硬指标：每 3–4 行必有一次人物动作——连续 3 行无动作则本行强制通用动作 */
+      if (sinceAction >= 3) {
+        plan = { tier: "generic", action: bags[sec === "chorus" ? "chorus" : "verse"](), word: null, env, scene, negated: false, forced: true };
+      } else if (sec === "outro") {
+        plan = { tier: "generic", action: "bow", word: null, env, scene, negated: false };
+      } else {
+        plan = { tier: "ambience", action: null, word: null, env, scene, negated: false };
+      }
+    }
+    if (plan.action) sinceAction = 0; else sinceAction++;
+    plans.push(plan);
+  }
+  return plans;
+}
+
+function statsFor(song, plans) {
+  const st = { total: 0, imagery: 0, imageryEnv: 0, emotion: 0, generic: 0, ambience: 0, interlude: 0, skip: 0, negated: 0 };
+  song.lines.forEach((line, i) => {
+    if (!line.text) { st.interlude++; return; }
+    st.total++;
+    const p = plans[i];
+    if (p.tier === "imagery") st.imagery++;
+    else if (p.tier === "imagery-env") st.imageryEnv++;
+    else if (p.tier === "emotion") st.emotion++;
+    else if (p.tier === "generic") st.generic++;
+    else if (p.tier === "ambience") st.ambience++;
+    else if (p.tier === "skip") st.skip++;
+    if (p.negated) st.negated++;
   });
-  c.restore();
-  c.save();
-  c.font = '600 ' + fs + 'px "STKaiti","KaiTi","楷体",serif';
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  chars.forEach((ch, i) => {
-    const rise = Math.max(0, Math.min(1, (lt - i * 0.07) / 0.45));
-    const y = cy + (1 - ease(rise)) * 46;
-    let x = cx - totalW / 2 + gap * i;
-    if (exitP > 0) x += (i < n / 2 ? -1 : 1) * ease(exitP) * 130;
-    const isCur = i === sung - 1 && exitP === 0;
-    const wasSung = i < sung;
-    c.save();
-    c.translate(x, y); c.rotate(Math.sin(i * 2.3) * 0.03 + Math.sin(perfT * 1.3 + i) * 0.006);
-    c.globalAlpha = rise * (1 - exitP * 0.7);
-    if (isCur){ // 灯随字走：当前字背后暖晕
-      const g = c.createRadialGradient(0, 0, 4, 0, 0, fs * 1.15);
-      g.addColorStop(0, 'rgba(255,186,92,0.75)'); g.addColorStop(1, 'rgba(255,186,92,0)');
-      c.fillStyle = g; c.fillRect(-fs * 1.2, -fs * 1.2, fs * 2.4, fs * 2.4);
-    }
-    c.fillStyle = isCur ? '#120a04' : wasSung ? 'rgba(24,14,6,0.92)' : 'rgba(24,14,6,0.78)';
-    c.fillText(ch, 0, 0);
-    if (isCur){ c.strokeStyle = 'rgba(255,170,70,0.9)'; c.lineWidth = 1.4; c.strokeText(ch, 0, 0); }
-    c.restore();
-  });
-  c.restore();
+  return st;
 }
 
-/* ---------------- 主循环 ---------------- */
-const readout = document.getElementById('readout');
-let showReadout = true;
-addEventListener('keydown', e => { if (e.key === 'h' || e.key === 'H'){ showReadout = !showReadout; readout.style.display = showReadout ? 'block' : 'none'; } });
+const Engine = { LEXICON, BLACKLIST, IDIOMS, POOLS, matchLine, planSong, statsFor, emotionOf };
+if (typeof module !== "undefined" && module.exports) module.exports = Engine;
+if (typeof window !== "undefined") window.PiyingEngine = Engine;
 
-const freezeM = location.hash.match(/t=([\d.]+)/);
-const startStamp = performance.now();
-let lastReal = performance.now(), fpsEMA = 60, lastSeg = null, gongT = -9, readoutAt = 0;
+</script>
+<script>
+const SONGS = [{"id":"songbie","title":"送别","sub":"词：李叔同（1915）· 合成演示音轨（原创五声音阶旋律）","audio":"audio-songbie.mp3","bpm":88,"total":86,"cast":["shusheng","laozhe"],"baseScene":"qiao","lines":[{"dur":5.5,"section":"verse","t":4,"text":"长亭外，古道边，芳草碧连天"},{"dur":5.5,"section":"verse","t":9.5,"text":"晚风拂柳笛声残，夕阳山外山"},{"dur":5.5,"section":"verse","t":15,"text":"天之涯，地之角，知交半零落"},{"dur":5.5,"section":"verse","t":20.5,"text":"一壶浊酒尽余欢，今宵别梦寒"},{"dur":5.5,"section":"chorus","t":26,"text":"长亭外，古道边，芳草碧连天"},{"dur":5.5,"section":"chorus","t":31.5,"text":"晚风拂柳笛声残，夕阳山外山"},{"dur":5.5,"section":"chorus","t":37,"text":"天之涯，地之角，知交半零落"},{"dur":5.5,"section":"chorus","t":42.5,"text":"一壶浊酒尽余欢，今宵别梦寒"},{"dur":8,"section":"interlude","t":48,"text":""},{"dur":5.5,"section":"verse","t":56,"text":"问君此去几时还，来时莫徘徊"},{"dur":5.5,"section":"verse","t":61.5,"text":"天之涯，地之角，知交半零落"},{"dur":5.5,"section":"verse","t":67,"text":"一壶浊酒尽余欢，今宵别梦寒"},{"dur":7,"section":"outro","t":72.5,"text":"今宵别梦寒"}]},{"id":"shuidiao","title":"水调歌头 · 明月几时有","sub":"词：苏轼 · 合成演示音轨（原创五声音阶旋律）","audio":"audio-shuidiao.mp3","bpm":76,"total":92,"cast":["danjiao","shusheng"],"baseScene":"jiang","lines":[{"dur":6,"section":"verse","t":4,"text":"明月几时有，把酒问青天"},{"dur":6,"section":"verse","t":10,"text":"不知天上宫阙，今夕是何年"},{"dur":6,"section":"verse","t":16,"text":"我欲乘风归去，又恐琼楼玉宇"},{"dur":6,"section":"verse","t":22,"text":"高处不胜寒，起舞弄清影"},{"dur":6,"section":"verse","t":28,"text":"何似在人间"},{"dur":6,"section":"chorus","t":34,"text":"转朱阁，低绮户，照无眠"},{"dur":6,"section":"chorus","t":40,"text":"不应有恨，何事长向别时圆"},{"dur":6,"section":"chorus","t":46,"text":"人有悲欢离合，月有阴晴圆缺"},{"dur":6,"section":"chorus","t":52,"text":"此事古难全"},{"dur":8,"section":"interlude","t":58,"text":""},{"dur":6,"section":"verse","t":66,"text":"明月几时有，把酒问青天"},{"dur":6,"section":"verse","t":72,"text":"人有悲欢离合，月有阴晴圆缺"},{"dur":8,"section":"outro","t":78,"text":"但愿人长久，千里共婵娟"}]}];
+</script>
+<script>
+"use strict";
+/* ================= 基础数据 ================= */
+const ASSET = "piying-assets/";
+const SCENES = {
+  jiang: { layers: ["far", "water", "mid", "moon", "near"], lightPos: [1248, 190], shadowDir: [-0.35, 0.25], groundY: 895 },
+  ting:  { layers: ["far", "ground", "mid", "lantern", "near"], lightPos: [800, 210], shadowDir: [0.08, 0.30], groundY: 925, swayLight: 3 },
+  jiusi: { layers: ["far", "ground", "mid", "light", "near"], lightPos: [1210, 200], shadowDir: [-0.20, 0.28], groundY: 930, swayLight: 3 },
+  qiao:  { layers: ["far", "water", "mid", "light", "near"], lightPos: [240, 560], shadowDir: [-0.30, 0.25], groundY: 935 },
+};
+const CHAR_LABEL = { shusheng: "书生", danjiao: "旦角", wujiang: "武将", laozhe: "老者" };
+/* 部件绘制序（后→前）与各自枢轴关节 */
+const PART_ORDER = ["armB", "legB", "skirt", "legF", "torso", "armF", "head", "prop"];
+const PART_JOINT = { head: "neck", armF: "elbowF", armB: "shoulderB", skirt: "waist", legF: "kneeF", legB: "kneeB" };
+const PROP_OF = { shusheng: "fan", danjiao: "fan", wujiang: "sword", laozhe: "whisk" };
 
-function frame(){
-  requestAnimationFrame(frame);
-  const nowMs = performance.now();
-  const dtReal = Math.min(0.05, (nowMs - lastReal) / 1000); lastReal = nowMs;
-  if (dtReal > 0) fpsEMA += ((1 / dtReal) - fpsEMA) * 0.05;
-  perfT = (window.__freezeT != null) ? window.__freezeT
-        : freezeM ? parseFloat(freezeM[1]) : ((nowMs - startStamp) / 1000);
-  const t = perfT % LOOP;
+/* ================= 程式动作（关节角关键帧，角度=度，t=归一化） =================
+ * joints: head neck / armF elbow / armB shoulder / skirt waist / legF kneeF / legB kneeB / lean 腰倾
+ * move: {dx 场景单位, dy} 在动作时长内的位移；loop: 行走类用相位程序生成，不在此表
+ */
+const ACTIONS = {
+  walk:      { prog: "walk", move: { dx: 130 } },
+  stroll:    { prog: "walk", move: { dx: 55 }, amp: 0.55 },
+  stride:    { prog: "walk", move: { dx: 190 }, amp: 1.25 },
+  ride:      { prog: "ride", move: { dx: 240 } },
+  farewell:  { keys: { armF: [[0, 0], [0.25, -95], [0.45, -75], [0.6, -98], [0.75, -78], [1, -6]], head: [[0, 0], [0.3, 7], [1, 2]], lean: [[0, 0], [0.3, 3], [1, 0]] } },
+  drink:     { keys: { armF: [[0, 0], [0.3, -52], [0.5, -88], [0.68, -92], [1, -4]], head: [[0, 0], [0.5, -13], [0.68, -16], [1, 0]], armB: [[0, 0], [0.4, 14], [1, 2]] } },
+  point:     { keys: { armF: [[0, 0], [0.3, -68], [0.75, -64], [1, -4]], head: [[0, 0], [0.3, -7], [1, 0]] } },
+  sword:     { keys: { armF: [[0, 0], [0.18, -120], [0.36, 28], [0.52, -95], [0.68, 38], [0.84, -60], [1, 0]], lean: [[0, 0], [0.3, 6], [0.6, -4], [1, 0]], head: [[0, 0], [0.4, 5], [1, 0]], legF: [[0, 0], [0.3, 14], [1, 2]], legB: [[0, 0], [0.3, -10], [1, -2]] }, move: { dx: 60 } },
+  return:    { keys: { head: [[0, 0], [0.35, 24], [0.7, 24], [1, 3]], lean: [[0, 0], [0.35, -3], [1, 0]], armB: [[0, 0], [0.4, 10], [1, 0]] }, move: { dx: -46 } },
+  sit:       { keys: { legF: [[0, 0], [0.4, 34], [1, 32]], legB: [[0, 0], [0.4, 27], [1, 25]], skirt: [[0, 0], [0.4, -6], [1, -5]], lean: [[0, 0], [0.4, 6], [1, 5]], armF: [[0, 0], [0.4, -14], [1, -10]], head: [[0, 0], [0.4, 6], [1, 5]] }, dy: 58 },
+  flourish: { keys: { armF: [[0, 0], [0.2, -130], [0.45, -40], [0.7, -150], [1, -8]], armB: [[0, 0], [0.3, 55], [0.65, 20], [1, 4]], head: [[0, 0], [0.3, -6], [0.7, 5], [1, 0]], lean: [[0, 0], [0.4, 7], [1, 0]], skirt: [[0, 0], [0.5, 9], [1, 0]] }, depth: 0.55 },
+  spinStep:  { prog: "spin", depth: 0.5 },
+  turn:      { prog: "spin" },
+  turnAway:  { prog: "spin", move: { dx: -70 } },
+  gaze:      { keys: { head: [[0, 0], [0.3, -9], [0.8, -8], [1, -2]], armF: [[0, 0], [0.4, -18], [1, -4]] } },
+  weep:      { keys: { armF: [[0, 0], [0.3, -105], [0.55, -100], [0.75, -108], [1, -10]], head: [[0, 0], [0.3, 13], [1, 4]], lean: [[0, 0], [0.35, 6], [1, 2]] } },
+  drunk:     { keys: { lean: [[0, 0], [0.25, 8], [0.5, -6], [0.75, 7], [1, 0]], armF: [[0, 0], [0.3, -70], [0.6, -45], [1, -6]], head: [[0, 0], [0.4, 9], [0.8, -5], [1, 0]] }, move: { dx: 66 } },
+  dream:     { keys: { lean: [[0, 0], [0.3, 5], [0.6, -4], [0.85, 3], [1, 0]], head: [[0, 0], [0.4, 8], [0.8, -4], [1, 0]], armF: [[0, 0], [0.5, -34], [1, -6]], armB: [[0, 0], [0.5, 16], [1, 2]] } },
+  read:      { keys: { armF: [[0, 0], [0.3, -46], [0.85, -42], [1, -4]], head: [[0, 0], [0.3, 11], [0.85, 10], [1, 2]], armB: [[0, 0], [0.3, 8], [1, 0]] } },
+  dance:     { keys: { armF: [[0, 0], [0.25, -120], [0.5, -60], [0.75, -140], [1, -6]], armB: [[0, 0], [0.3, 60], [0.7, 25], [1, 3]], skirt: [[0, 0], [0.5, 12], [1, 0]], lean: [[0, 0], [0.5, 5], [1, 0]] }, prog2: "spin2" },
+  smile:     { keys: { head: [[0, 0], [0.3, -5], [0.55, 3], [1, 0]], armF: [[0, 0], [0.4, -38], [1, -4]] } },
+  sigh:      { keys: { head: [[0, 0], [0.35, 12], [0.7, 12], [1, 3]], lean: [[0, 0], [0.35, 5], [1, 1]], armB: [[0, 0], [0.4, 12], [1, 0]] } },
+  wait:      { keys: { head: [[0, 0], [0.3, -8], [0.85, -7], [1, -2]], armB: [[0, 0], [0.5, 6], [1, 0]] } },
+  longing:   { keys: { armF: [[0, 0], [0.35, -58], [0.8, -52], [1, -6]], head: [[0, 0], [0.35, 9], [1, 2]] } },
+  admire:    { keys: { armF: [[0, 0], [0.3, -56], [0.7, -48], [1, -4]], head: [[0, 0], [0.3, 7], [1, 1]] } },
+  windSleeve:{ keys: { armB: [[0, 0], [0.3, 42], [0.6, 18], [1, 4]], armF: [[0, 0], [0.4, -30], [1, -4]], skirt: [[0, 0], [0.5, 8], [1, 0]] } },
+  nod:       { keys: { head: [[0, 0], [0.3, 8], [0.6, 2], [1, 0]] } },
+  bowHead:   { keys: { head: [[0, 0], [0.35, 15], [0.8, 13], [1, 3]], lean: [[0, 0], [0.35, 4], [1, 1]] } },
+  bow:       { keys: { lean: [[0, 0], [0.35, 17], [0.7, 17], [1, 0]], head: [[0, 0], [0.35, 10], [1, 0]], armF: [[0, 0], [0.35, -24], [1, 0]], armB: [[0, 0], [0.35, -14], [1, 0]] } },
+  fanTap:    { keys: { armF: [[0, 0], [0.25, -32], [0.5, -18], [0.75, -32], [1, -4]] } },
+  fanWave:   { keys: { armF: [[0, 0], [0.25, -48], [0.5, -24], [0.75, -48], [1, -4]], head: [[0, 0], [0.5, -4], [1, 0]] } },
+  ponder:    { keys: { armF: [[0, 0], [0.35, -40], [0.8, -36], [1, -4]], head: [[0, 0], [0.35, 8], [1, 2]] } },
+  sleeve:    { keys: { armB: [[0, 0], [0.35, 34], [1, 2]], armF: [[0, 0], [0.35, -16], [1, -2]] } },
+  sleeveGrand:{ keys: { armB: [[0, 0], [0.3, 62], [0.7, 30], [1, 4]], armF: [[0, 0], [0.3, -84], [1, -6]], skirt: [[0, 0], [0.5, 10], [1, 0]] } },
+};
+const SECTION_ENERGY = { verse: 0.62, chorus: 1.15, interlude: 0.9, outro: 0.5 };
+</script>
+<script>
+"use strict";
+/* ================= 纸月坊·皮影戏台 MVP 主脚本 ================= */
+const cv = document.getElementById("stage");
+const ctx = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+const SCENE_W = 1600, SCENE_H = 1000;
+const PUPPET_H = 560;                 // 影偶高（场景单位）
+const CHAR_ASSET = "piying-stage-assets/"; // 行当拆件＋rig（舞台专用，随资产线换图更新）
+let RIG = null;
+const IMG = {};                        // key -> HTMLImageElement
+let STATS = { draws: 0, frames: 0, fps: 0, drawsPerFrame: 0, renderMs: 0 };
+function drawImg(img, x, y, w, h) { STATS.draws++; ctx.drawImage(img, x, y, w, h); }
 
-  /* 当前段 */
-  let seg = TIMELINE[TIMELINE.length - 1];
-  for (const s of TIMELINE) if (t >= s.t && t < s.t + s.d){ seg = s; break; }
-  const lt = t - seg.t;
-  const plan = planFor(seg);
-  if (seg !== lastSeg){ lastSeg = seg; gongT = perfT; }
+/* ---------- 资源加载 ---------- */
+function loadImg(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+async function loadAll() {
+  RIG = await (await fetch(CHAR_ASSET + "rig-stage.json")).json();
+  const jobs = [];
+  for (const c of Object.keys(RIG)) {
+    for (const pk of Object.keys(RIG[c].parts)) {
+      const key = c + ":" + pk;
+      jobs.push(loadImg(CHAR_ASSET + c + "-part-" + pk + ".webp").then((im) => { IMG[key] = im; }));
+    }
+    const prop = PROP_OF[c];
+    const key = c + ":prop";
+    if (!IMG[key]) jobs.push(loadImg(CHAR_ASSET + c + "-part-" + prop + ".webp").then((im) => { IMG[key] = im; }));
+  }
+  for (const s of Object.keys(SCENES)) {
+    for (const l of SCENES[s].layers) {
+      const key = "scene:" + s + ":" + l;
+      jobs.push(loadImg(ASSET + s + "-" + l + ".webp").then((im) => { IMG[key] = im; }));
+    }
+  }
+  await Promise.all(jobs);
+  buildSilhouettes();
+  buildSprites();
+}
 
-  /* 能量（节奏层接口）：段落包络或外部覆盖 */
-  const eTgt = (perfT - energyOverrideAt < 2 && energyOverride >= 0) ? energyOverride : ENERGY[seg.sec];
-  energy += (eTgt - energy) * Math.min(1, dtReal * 3);
+/* ---------- 离屏预渲染：剪影（3 档虚实，离灯距离模型用） ---------- */
+const SIL = {}; // key -> [c0,c1,c2]
+const SILPAD = {}; // key -> [0, pad1, pad2]（源像素留边）
+function buildSilhouettes() {
+  for (const key of Object.keys(IMG)) {
+    if (!key.includes(":")) continue;
+    const img = IMG[key];
+    if (key.startsWith("scene:")) continue;
+    const base = document.createElement("canvas");
+    base.width = img.width; base.height = img.height;
+    const b = base.getContext("2d");
+    b.drawImage(img, 0, 0);
+    b.globalCompositeOperation = "source-in";
+    b.fillStyle = "#2a1608"; b.fillRect(0, 0, base.width, base.height);
+    SIL[key] = [0, 3, 7].map((blur) => {
+      if (!blur) return base;
+      const P = blur * 3; // 留边防模糊被画布边界裁出硬边
+      const c = document.createElement("canvas");
+      c.width = img.width + 2 * P; c.height = img.height + 2 * P;
+      const g = c.getContext("2d");
+      g.filter = "blur(" + blur + "px)";
+      g.drawImage(base, P, P);
+      return c;
+    });
+    SILPAD[key] = [0, 9, 21];
+  }
+}
+/* 预渲染：光晕 / 花瓣 / 雾气 sprite + 幕布底 */
+let glowSprite, petalSprite, mistSprite, screenSprite;
+function makeRadial(size, stops) {
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  const g = c.getContext("2d");
+  const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [o, col] of stops) gr.addColorStop(o, col);
+  g.fillStyle = gr; g.fillRect(0, 0, size, size);
+  return c;
+}
+function buildSprites() {
+  glowSprite = makeRadial(256, [[0, "rgba(255,196,96,0.85)"], [0.35, "rgba(255,166,66,0.35)"], [1, "rgba(255,150,50,0)"]]);
+  mistSprite = makeRadial(256, [[0, "rgba(240,230,210,0.55)"], [1, "rgba(240,230,210,0)"]]);
+  petalSprite = document.createElement("canvas"); petalSprite.width = 36; petalSprite.height = 28;
+  const p = petalSprite.getContext("2d");
+  p.translate(18, 14); p.rotate(0.6);
+  p.fillStyle = "rgba(233,150,160,0.92)";
+  p.beginPath(); p.moveTo(-13, 0); p.quadraticCurveTo(0, -13, 13, 0); p.quadraticCurveTo(0, 13, -13, 0); p.fill();
+  p.strokeStyle = "rgba(150,60,70,0.6)"; p.beginPath(); p.moveTo(-11, 0); p.lineTo(11, 0); p.stroke();
+  screenSprite = document.createElement("canvas"); screenSprite.width = W; screenSprite.height = H;
+  const s = screenSprite.getContext("2d");
+  const rg = s.createRadialGradient(W / 2, H * 0.42, 60, W / 2, H * 0.5, H * 0.78);
+  rg.addColorStop(0, "#f7e3ae"); rg.addColorStop(0.55, "#eed49a"); rg.addColorStop(1, "#d9b878");
+  s.fillStyle = rg; s.fillRect(0, 0, W, H);
+  const rng = mulberry(42);
+  s.globalAlpha = 0.05;
+  for (let i = 0; i < 2600; i++) { s.fillStyle = rng() > 0.5 ? "#8a6a34" : "#fff3cf"; s.fillRect(rng() * W, rng() * H, 1.6, 1.6); }
+  s.globalAlpha = 1;
+}
+function mulberry(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-  /* 灯：唯一光源，低频呼吸 */
-  const breathe = 0.94 + Math.sin(perfT * Math.PI * 2 / 4.2) * 0.06;
-  const lampX = W / 2, lampY = 330;
+/* ---------- 骨骼 / 姿态 ---------- */
+function interp(track, ph) {
+  if (!track) return 0;
+  if (ph <= track[0][0]) return track[0][1];
+  for (let i = 1; i < track.length; i++) {
+    if (ph <= track[i][0]) {
+      const [t0, v0] = track[i - 1], [t1, v1] = track[i];
+      let u = (ph - t0) / Math.max(1e-6, t1 - t0);
+      u = u * u * (3 - 2 * u);
+      return v0 + (v1 - v0) * u;
+    }
+  }
+  return track[track.length - 1][1];
+}
+const JOINTS = ["head", "armF", "armB", "skirt", "legF", "legB", "lean"];
+function blankPose() { const o = {}; for (const j of JOINTS) o[j] = 0; return o; }
 
-  /* 相机：缓平移 + 副歌微推 */
-  const camX = Math.sin(perfT * 0.07) * 16;
-  const zoom = seg.sec === 'chorus' ? 1.045 : 1.0;
+class Pendulum {
+  constructor(k, c) { this.a = 0; this.v = 0; this.k = k; this.c = c; }
+  step(target, dt) {
+    this.v += ((target - this.a) * this.k - this.v * this.c) * dt;
+    this.a += this.v * dt;
+    return this.a;
+  }
+}
 
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#0b0705'; ctx.fillRect(0, 0, W, H);
+class Puppet {
+  constructor(char, x, facing) {
+    this.char = char; this.x = x; this.baseX = x; this.facing = facing;
+    this.faceScale = facing;              // 转身动画用（1 → -1）
+    this.depth = 0.25; this.depthT = 0.25;
+    this.pose = blankPose();
+    this.pendArmB = new Pendulum(22, 6.5);
+    this.pendSkirt = new Pendulum(18, 6);
+    this.pendProp = new Pendulum(30, 7);
+    this.walkPhase = 0; this.bob = 0; this.dy = 0;
+    this.action = null;                   // {name, def, t0, dur, startX, amp, delay}
+    this.idleSeed = Math.random() * 10;
+  }
+  setAction(name, tNow, dur, amp) {
+    const def = ACTIONS[name];
+    if (!def) { this.action = null; return; }
+    this.spinDone = false;
+    this.action = { name, def, t0: tNow, dur: Math.max(0.8, dur), startX: this.x, amp: amp == null ? 1 : amp };
+    this.depthT = def.depth != null ? def.depth : 0.25;
+  }
+  evalPose(tNow, dt, energy, beatPhase) {
+    const pose = blankPose();
+    let dx = 0, dy = 0;
+    const A = this.action;
+    if (A) {
+      const el = tNow - A.t0;
+      const ph = Math.min(1, el / (A.dur * 0.92));
+      const amp = (0.55 + 0.45 * energy) * (A.def.amp || 1) * A.amp;
+      if (A.def.prog === "walk" || A.def.prog === "ride") {
+        const ride = A.def.prog === "ride";
+        const speed = ride ? 7.2 : 5.2;
+        this.walkPhase += dt * speed * (0.7 + 0.5 * energy);
+        const s = Math.sin(this.walkPhase);
+        pose.legF = s * (ride ? 10 : 27) * amp;
+        pose.legB = Math.sin(this.walkPhase + Math.PI) * (ride ? 8 : 27) * amp;
+        pose.armB = Math.sin(this.walkPhase + Math.PI) * 10 * amp;
+        pose.armF = (ride ? -32 : s * 8) * amp;
+        pose.head = (ride ? -4 : 2) * amp;
+        pose.skirt = s * 5 * amp;
+        this.bob = Math.abs(Math.sin(this.walkPhase)) * (ride ? 7 : 11);
+        if (A.def.move) this.x = A.startX + A.def.move.dx * this.facing * Math.min(1, el / A.dur);
+      } else if (A.def.prog === "spin" || A.def.prog2 === "spin2") {
+        const spinDur = 1.15;
+        const sp = Math.min(1, el / spinDur);
+        this.faceScale = this.facing * Math.cos(sp * Math.PI);
+        if (sp >= 1 && !this.spinDone) { this.facing = -this.facing; this.spinDone = true; }
+        if (A.def.keys) for (const j of JOINTS) pose[j] = interp(A.def.keys[j], ph) * amp;
+        if (A.def.move) this.x = A.startX + A.def.move.dx * this.facing * Math.min(1, el / A.dur);
+      } else {
+        for (const j of JOINTS) pose[j] = interp(A.def.keys && A.def.keys[j], ph) * amp;
+        if (A.def.move) this.x = A.startX + A.def.move.dx * this.facing * Math.min(1, el / A.dur);
+        dy = (A.def.dy || 0) * Math.min(1, el / (A.dur * 0.4));
+      }
+      if (el > A.dur) { /* 动作收势后回落到 idle（姿态在下方与 idle 混合） */ }
+      var hold = Math.min(1, Math.max(0, (el - A.dur * 0.92) / 0.6)); // 1=完全回落
+    }
+    // idle 呼吸（与动作姿态按 hold 混合）
+    const idle = blankPose();
+    idle.head = 2.2 * Math.sin(tNow * 0.6 + this.idleSeed);
+    idle.armF = -3 + 2 * Math.sin(tNow * 0.8 + this.idleSeed);
+    idle.lean = 1.2 * Math.sin(tNow * 0.5 + this.idleSeed);
+    const h = (typeof hold === "number") ? hold : 0;
+    for (const j of JOINTS) pose[j] = pose[j] * (1 - h) + idle[j] * h;
+    // 节拍层：强拍下沉 + 点头微动（bob 非行走时逐帧重置，禁止累加漂移）
+    const beat = Math.sin(beatPhase * Math.PI * 2);
+    pose.head += beat * 1.1 * energy;
+    if (!(A && (A.def.prog === "walk" || A.def.prog === "ride"))) this.bob = 0;
+    this.bob += Math.max(0, beat) * 2.4 * energy;
+    this.dy = dy;
+    // 深度缓动
+    this.depth += (this.depthT - this.depth) * Math.min(1, dt * 1.6);
+    // 钟摆从动：后臂袖、裙摆、道具
+    this.pArmB = this.pendArmB.step((-pose.lean * 1.7 + pose.armB * 0.25) * Math.PI / 180, dt);
+    this.pSkirt = this.pendSkirt.step((-pose.legF * 0.16 + pose.skirt * 0.3) * Math.PI / 180, dt);
+    this.pProp = this.pendProp.step((-pose.armF * 0.22) * Math.PI / 180, dt);
+    this.pose = pose;
+    return pose;
+  }
+}
 
+/* 在设计坐标系内画一个部件（绕枢轴旋转） */
+function drawPart(img, box, pivot, angRad, padX, padY) {
   ctx.save();
-  ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2);
-  // 幕布底 + 灯光径向场
-  const bg = ctx.createRadialGradient(lampX, lampY, 60, lampX, lampY, 760);
-  bg.addColorStop(0, '#f3d9a4'); bg.addColorStop(0.45, '#e8c88f');
-  bg.addColorStop(0.8, '#cfa96e'); bg.addColorStop(1, '#a87f49');
-  ctx.fillStyle = bg; ctx.globalAlpha = breathe;
-  ctx.fillRect(30, 26, W - 60, H - 52);
-  ctx.globalAlpha = 1;
-  ctx.drawImage(grain, 30, 26, W - 60, H - 52);
-  // 锣震涟漪（换行）
-  const gAge = perfT - gongT;
-  if (gAge < 0.9){
-    ctx.strokeStyle = 'rgba(90,50,18,' + (0.35 * (1 - gAge / 0.9)) + ')';
-    for (let k = 0; k < 3; k++){
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(lampX, 300, 40 + gAge * 380 + k * 26, 0, 7); ctx.stroke();
-    }
-  }
-  const shake = gAge < 0.35 ? Math.sin(perfT * 90) * 1.6 * (1 - gAge / 0.35) : 0;
-  ctx.translate(shake, 0);
-
-  drawScenery(ctx, camX);
-  moonLift += (((plan.hitKw === '月') ? 1 : 0) - moonLift) * Math.min(1, dtReal * 1.6);
-  drawMoon(ctx, moonLift, breathe);
-
-  /* 环境粒子（意象层环境类） */
-  if (!freezeM && seg.text) spawnEnv(plan.envs, perfT);
-  drawParticles(ctx, freezeM ? 0.016 : dtReal, perfT, plan.envs.includes('wind'));
-
-  /* 影偶走位 */
-  const ph = seg.d ? (lt / seg.d) : 0;
-  if (plan.action === 'returnWalk'){ hero.tx = 450 + ease(Math.min(1, ph * 1.15)) * 430; }
-  else if (plan.action === 'farewell'){ hero.tx = 420; }
-  else if (plan.action === 'walk'){ hero.tx = 450 + Math.sin(ph * Math.PI) * 130; }
-  else hero.tx = 450;
-  partner.tx = plan.action === 'returnWalk' ? 700 : 810;
-  hero.x += (hero.tx - hero.x) * Math.min(1, dtReal * 2.2);
-  partner.x += (partner.tx - partner.x) * Math.min(1, dtReal * 2.2);
-  hero.spin = plan.action === 'spinLeap' || plan.action === 'flourish'
-    ? (lt % 1.6) / 1.6 : 0;
-  partner.spin = (seg.sec === 'interlude') ? ((lt + 0.8) % 1.6) / 1.6 : 0;
-
-  const amp = AMP[seg.sec] * (0.8 + energy * 0.35);
-  const bt = perfT / BEAT;
-  const heroPose = poseFor(plan.action, ph, amp, bt);
-  let partnerAction = 'idle';
-  if (seg.sec === 'interlude') partnerAction = 'flourish';
-  else if (plan.action === 'farewell') partnerAction = 'farewell';
-  else if (plan.action === 'talk') partnerAction = 'talk';
-  else if (seg.sec === 'chorus') partnerAction = 'sleeve';
-  const partnerPose = poseFor(partnerAction, ph, amp * 0.7, bt + 0.5);
-
-  renderPuppet(hero, heroPose, { sword: plan.action === 'swordDance', cup: plan.action === 'drink' });
-  renderPuppet(partner, partnerPose, {});
-  blitPuppet(ctx, partner, 486, 0.92, 0.96);
-  blitPuppet(ctx, hero, 486, 1.0, 1);
-
-  /* 梦境气泡 */
-  if (plan.action === 'dreamSway'){
-    ctx.fillStyle = 'rgba(50,30,14,0.5)';
-    for (let i = 0; i < 4; i++){
-      const bx = hero.x + 30 + Math.sin(perfT * 0.9 + i * 1.7) * 14;
-      const by = 300 - ((perfT * 22 + i * 34) % 120);
-      ctx.beginPath(); ctx.arc(bx, by, 4 + i * 1.6, 0, 7); ctx.fill();
-    }
-  }
-
-  drawLyrics(ctx, seg, lt, lampX, lampY);
+  if (pivot) { ctx.translate(pivot[0], pivot[1]); ctx.rotate(angRad); ctx.translate(-pivot[0], -pivot[1]); }
+  drawImg(img, box[0] - (padX || 0), box[1] - (padY || 0), box[2] - box[0] + 2 * (padX || 0), box[3] - box[1] + 2 * (padY || 0));
   ctx.restore();
+}
+function renderPuppet(P, scene, mode) {
+  const rig = RIG[P.char];
+  const J = rig.joints;
+  const sc = PUPPET_H / rig.figH;
+  const groundY = scene.groundY;
+  const d = P.depth;
+  ctx.save();
+  if (mode === "shadow") {
+    const sd = SCENES[P.sceneKey].shadowDir;
+    ctx.translate(P.x + sd[0] * (16 + 52 * d), groundY + sd[1] * (16 + 52 * d) + 6);
+    ctx.scale(P.faceScale * sc * (1 + 0.16 * d), sc * (1 + 0.16 * d));
+    ctx.globalAlpha = 0.30 - 0.13 * d;
+  } else {
+    ctx.translate(P.x, groundY + P.dy * 0.25);
+    ctx.scale(P.faceScale * sc, sc);
+  }
+  ctx.translate(-rig.ground[0], -rig.ground[1] + (mode === "body" ? -P.bob / sc : 0));
+  const pose = P.pose;
+  const silLevel = d < 0.34 ? 0 : (d < 0.67 ? 1 : 2);
+  const pick = (pk) => {
+    const key = P.char + ":" + pk;
+    return mode === "shadow" ? SIL[key][silLevel] : IMG[key];
+  };
+  const D = Math.PI / 180;
+  const waist = J.waist;
+  const padFor = (key, box) => {
+    if (mode !== "shadow") return null;
+    const pad = (SILPAD[P.char + ":" + key] || [])[silLevel] || 0;
+    const src = IMG[P.char + ":" + key];
+    if (!pad || !src) return null;
+    return [pad * (box[2] - box[0]) / src.width, pad * (box[3] - box[1]) / src.height];
+  };
+  const part = (pk, jointKey, extraAng) => {
+    const key = pk === "prop" ? PROP_OF[P.char] : pk;
+    const partDef = rig.parts[key];
+    if (!partDef) return; // 个别行当无此拆件（如旦角无后臂/后腿独立件，已并入裙摆）
+    const box = partDef.box;
+    const piv = jointKey ? J[jointKey] : null;
+    const ang = (jointKey ? (pose[{ neck: "head", elbowF: "armF", shoulderB: "armB", waist: "skirt", kneeF: "legF", kneeB: "legB" }[jointKey]] || 0) : 0) * D + (extraAng || 0);
+    const pd = padFor(pk, box);
+    drawPart(pick(pk === "prop" ? "prop" : pk), box, piv, ang, pd ? pd[0] : 0, pd ? pd[1] : 0);
+  };
+  // 后臂（钟摆从动叠加）
+  part("armB", "shoulderB", P.pArmB || 0);
+  part("legB", "kneeB");
+  // 裙摆（钟摆从动叠加）
+  const skBox = rig.parts.skirt.box;
+  const skPad = padFor("skirt", skBox);
+  drawPart(pick("skirt"), skBox, waist, pose.skirt * D + (P.pSkirt || 0), skPad ? skPad[0] : 0, skPad ? skPad[1] : 0);
+  part("legF", "kneeF");
+  // 上身组：整体绕腰倾 lean，再叠各关节
+  ctx.save();
+  ctx.translate(waist[0], waist[1]); ctx.rotate(pose.lean * D); ctx.translate(-waist[0], -waist[1]);
+  part("torso", null);
+  part("armF", "elbowF");
+  part("head", "neck");
+  // 道具：绕腕杆点（rods[1]）随前臂姿态 + 钟摆从动
+  const prBox = rig.parts[PROP_OF[P.char]].box;
+  const prPad = padFor("prop", prBox);
+  drawPart(pick("prop"), prBox, (rig.rods && rig.rods[1] && rig.rods[1].attach) || J.elbowF, pose.armF * D + (P.pProp || 0), prPad ? prPad[0] : 0, prPad ? prPad[1] : 0);
+  ctx.restore();
+  ctx.restore();
+}
 
-  /* 竹木框 */
-  ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 26; ctx.strokeRect(13, 13, W - 26, H - 26);
-  ctx.strokeStyle = 'rgba(214,164,96,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(28, 28, W - 56, H - 56);
-  const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.95);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.42)');
-  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-
-  /* 读数（验收用，H 隐藏） */
-  if (showReadout && perfT - readoutAt > 0.25){
-    readoutAt = perfT;
-    const beat = Math.floor(perfT / BEAT);
-    readout.textContent =
-      't=' + t.toFixed(1) + 's  段落=' + seg.sec + '  动作=' + plan.action +
-      '  命中=' + (plan.hitKw || '—') + '  环境=' + (plan.envs.join('+') || '—') +
-      '\n节拍=' + beat + ' (96 BPM)  能量=' + energy.toFixed(2) +
-      '  帧率=' + fpsEMA.toFixed(0) + ' fps';
+/* ---------- 环境层 ---------- */
+class Particles {
+  constructor(n, kind) {
+    this.kind = kind; this.items = [];
+    const rng = mulberry(kind.length * 977 + n);
+    for (let i = 0; i < n; i++) this.items.push({ x: rng() * SCENE_W, y: rng() * SCENE_H, s: 0.5 + rng(), ph: rng() * 6.28, v: 0.6 + rng() * 0.9 });
+  }
+  draw(t, dt, level, camX, k) {
+    if (level <= 0.01) return;
+    ctx.save(); ctx.globalAlpha = level;
+    for (const p of this.items) {
+      p.y += (this.kind === "rain" ? 620 : this.kind === "snow" ? 42 : 30) * p.v * dt;
+      p.x += Math.sin(t * 0.9 + p.ph) * (this.kind === "wind" ? 30 : 9) * dt + (this.kind === "wind" ? 60 * dt : 0);
+      if (p.y > SCENE_H + 30) { p.y = -30; p.x = Math.random() * SCENE_W; }
+      if (p.x > SCENE_W + 40) p.x = -40;
+      if (this.kind === "petals") {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(t * 1.3 + p.ph); const s = p.s * 1.15;
+        ctx.scale(s, s); drawImg(petalSprite, -18, -14, 36, 28); ctx.restore();
+      } else if (this.kind === "snow") {
+        ctx.fillStyle = "rgba(255,252,244,0.9)";
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.6 * p.s + 1, 0, 6.29); ctx.fill();
+      } else if (this.kind === "rain") {
+        ctx.strokeStyle = "rgba(210,225,240,0.55)"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 5, p.y + 26 * p.s); ctx.stroke();
+      } else if (this.kind === "wind") {
+        ctx.strokeStyle = "rgba(255,244,214,0.30)"; ctx.lineWidth = 5 * p.s;
+        ctx.beginPath(); ctx.moveTo(p.x - 90, p.y); ctx.quadraticCurveTo(p.x, p.y - 16 * Math.sin(p.ph), p.x + 90, p.y); ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 }
-requestAnimationFrame(frame);
+
+/* ---------- 导演 / 主循环 ---------- */
+const params = new URLSearchParams(location.search);
+const audio = document.getElementById("audio");
+let songIdx = Math.min(1, Math.max(0, parseInt(params.get("song") || "0", 10) || 0));
+let song = null, plans = null;
+let puppets = [];
+let curLine = -1, curSection = null, sceneKey = null, prevSceneKey = null, sceneFade = 1;
+let envLevel = {}, envTarget = {};
+let playing = false, vtime = 0, lastReal = performance.now();
+let camX = 800, camZoom = 1.03;
+let extEnergy = null;
+const envSys = { petals: new Particles(24, "petals"), snow: new Particles(42, "snow"), rain: new Particles(34, "rain"), wind: new Particles(6, "wind") };
+const stars = (() => { const rng = mulberry(7); const a = []; for (let i = 0; i < 60; i++) a.push([rng() * SCENE_W, rng() * 380, rng() * 6.28]); return a; })();
+
+function energyNow(t) {
+  if (extEnergy && t < extEnergy.until) return extEnergy.v;
+  return SECTION_ENERGY[curSection || "verse"] || 0.6;
+}
+function setSong(idx, keepTime) {
+  songIdx = idx; song = SONGS[idx];
+  plans = PiyingEngine.planSong(song, 7);
+  document.getElementById("tab0").classList.toggle("on", idx === 0);
+  document.getElementById("tab1").classList.toggle("on", idx === 1);
+  audio.src = ASSET + song.audio;
+  const [a, b] = song.cast;
+  puppets = [new Puppet(a, 520, 1), new Puppet(b, 1010, -1)];
+  puppets[0].sceneKey = puppets[1].sceneKey = song.baseScene;
+  sceneKey = song.baseScene; prevSceneKey = null; sceneFade = 1;
+  curLine = -1; curSection = null; envLevel = {}; envTarget = {};
+  if (!keepTime) { vtime = 0; try { audio.currentTime = 0; } catch (e) {} }
+  buildLyricDom(-1);
+}
+function lineAt(t) {
+  let idx = -1;
+  for (let i = 0; i < song.lines.length; i++) if (t >= song.lines[i].t) idx = i;
+  return idx;
+}
+function onLine(idx, t) {
+  curLine = idx;
+  const line = song.lines[idx], plan = plans[idx];
+  curSection = line.section;
+  const lead = puppets[0], partner = puppets[1];
+  // 场景切换（段切景＋意象提示，plan 已裁定）
+  if (plan.scene && plan.scene !== sceneKey) { prevSceneKey = sceneKey; sceneKey = plan.scene; sceneFade = 0; }
+  puppets.forEach((p) => { p.sceneKey = sceneKey; });
+  // 环境目标
+  envTarget = {};
+  for (const e of plan.env || []) envTarget[e] = 1;
+  if (params.get("perf") === "1") { envTarget.snow = 1; envTarget.petals = 1; }
+  // 动作分配
+  const dur = line.dur;
+  if (line.section === "interlude") {
+    lead.setAction("flourish", t, dur, 1);
+    partner.setAction("flourish", t + 0.001, dur, 0.85);
+    partner.action.t0 = t + 0.55; // 错峰耍场
+  } else if (line.section === "outro") {
+    lead.setAction(plan.action || "bow", t, dur, 1);
+    partner.setAction("bow", t, dur, 0.8);
+  } else if (plan.action) {
+    lead.setAction(plan.action, t, dur, 1);
+    // 搭档反应
+    if (plan.action === "drink" && sceneKey === "jiusi") partner.setAction("sit", t, dur, 1);
+    else if (plan.action === "drink") partner.setAction("drink", t, dur, 0.55);
+    else if (plan.action === "farewell") partner.setAction("gaze", t, dur, 1);
+    else if (plan.action === "sword" || plan.action === "dance") partner.setAction("gaze", t, dur, 1);
+    else partner.setAction(idx % 2 ? "nod" : "gaze", t, dur, 0.7);
+  } else {
+    lead.setAction(null);
+    partner.setAction(idx % 2 ? "gaze" : "nod", t, dur, 0.6);
+  }
+  // 朝向：行走类先归正朝向；其余保持相对而立（转身后的朝向予以保留）
+  const walkLike = lead.action && (lead.action.def.prog === "walk" || lead.action.def.prog === "ride");
+  if (walkLike) { lead.faceScale = lead.facing; }
+  if (!lead.action || !lead.action.def.prog) {
+    lead.facing = lead.x <= partner.x ? 1 : -1;
+    partner.facing = -lead.facing;
+    partner.faceScale = partner.facing;
+  }
+  buildLyricDom(idx);
+}
+function buildLyricDom(idx) {
+  const cur = lyricCur;
+  const prev = lyricPrev;
+  if (idx < 0 || !song.lines[idx].text) { cur.innerHTML = ""; prev.textContent = idx >= 0 ? "（间奏）" : ""; return; }
+  prev.textContent = idx > 0 ? (song.lines[idx - 1].text || "（间奏）") : "";
+  cur.innerHTML = "";
+  for (const ch of song.lines[idx].text) {
+    const s = document.createElement("span");
+    s.className = "ch"; s.textContent = ch;
+    cur.appendChild(s);
+  }
+}
+function updateLyricLit(t) {
+  if (curLine < 0) return;
+  const line = song.lines[curLine];
+  if (!line.text) return;
+  const frac = Math.min(1, Math.max(0, (t - line.t) / line.dur) * 1.12);
+  const n = Math.floor(frac * line.text.length);
+  const nodes = lyricCur.children;
+  for (let i = 0; i < nodes.length; i++) nodes[i].classList.toggle("lit", i < n);
+}
+
+function drawSceneLayer(key, alpha) {
+  const img = IMG[key];
+  if (!img) return;
+  ctx.save(); ctx.globalAlpha = alpha;
+  drawImg(img, 0, 0, SCENE_W, SCENE_H);
+  ctx.restore();
+}
+function drawScene(key, t, alpha) {
+  const S = SCENES[key];
+  const layers = S.layers;
+  // far
+  drawSceneLayer("scene:" + key + ":" + layers[0], alpha);
+  // 夜幕（far 之上、人物之下）
+  const nl = envLevel.night || 0;
+  if (nl > 0.02 && key === sceneKey) { ctx.save(); ctx.globalAlpha = 0.20 * nl * alpha; ctx.fillStyle = "#1c2440"; ctx.fillRect(0, 0, SCENE_W, SCENE_H); ctx.restore(); }
+  // 星
+  const sl = envLevel.stars || 0;
+  if (sl > 0.02 && key === sceneKey) {
+    ctx.save(); ctx.globalAlpha = sl * alpha;
+    ctx.fillStyle = "#fff6d8";
+    for (const [x, y, ph] of stars) { ctx.globalAlpha = sl * alpha * (0.35 + 0.4 * (0.5 + 0.5 * Math.sin(t * 1.7 + ph))); ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 6.29); ctx.fill(); }
+    ctx.restore();
+  }
+  drawSceneLayer("scene:" + key + ":" + layers[1], alpha);
+  drawSceneLayer("scene:" + key + ":" + layers[2], alpha);
+  // 光源件（可钟摆微摆）+ 光晕
+  const lightKey = "scene:" + key + ":" + layers[3];
+  const lampBoost = 1 + 0.55 * (envLevel.lamp || 0) + 0.55 * (envLevel.moon || 0);
+  ctx.save(); ctx.globalAlpha = alpha * 0.5 * lampBoost;
+  ctx.globalCompositeOperation = "lighter";
+  const lp = S.lightPos;
+  const pulse = 1 + 0.05 * Math.sin(t * 1.6);
+  const gs = 340 * pulse * (1 + 0.3 * (envLevel.lamp || 0));
+  drawImg(glowSprite, lp[0] - gs / 2, lp[1] - gs / 2, gs, gs);
+  ctx.restore();
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (S.swayLight) {
+    ctx.translate(lp[0], 0); ctx.rotate(Math.sin(t * 0.9) * 0.022); ctx.translate(-lp[0], 0);
+  }
+  drawImg(IMG[lightKey], 0, 0, SCENE_W, SCENE_H);
+  ctx.restore();
+  // 梦雾
+  const ml = envLevel.dreamMist || 0;
+  if (ml > 0.02 && key === sceneKey) {
+    ctx.save(); ctx.globalAlpha = 0.13 * ml * alpha;
+    for (let i = 0; i < 3; i++) {
+      const mx = 300 + i * 480 + Math.sin(t * 0.11 + i * 2.1) * 60;
+      drawImg(mistSprite, mx - 260, 480 + Math.sin(t * 0.07 + i) * 26 - 160, 520, 320);
+    }
+    ctx.restore();
+  }
+}
+function drawNear(key, t, alpha) {
+  const sway = 0.004 + 0.010 * (envLevel.willow || 0) + 0.006 * (envLevel.wind || 0);
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.translate(0, 0); ctx.rotate(Math.sin(t * 0.8) * sway); ctx.translate(0, 0);
+  drawImg(IMG["scene:" + key + ":" + SCENES[key].layers[4]], -8, -4, SCENE_W + 16, SCENE_H + 8);
+  ctx.restore();
+}
+
+let lastFrameT = performance.now(), fpsEMA = 60, secondBuckets = [];
+function frame(nowMs) {
+  requestAnimationFrame(frame);
+  const t0 = performance.now();
+  const dtReal = Math.min(0.05, (nowMs - lastFrameT) / 1000); lastFrameT = nowMs;
+  fpsEMA += ((dtReal > 0 ? 1 / dtReal : 60) - fpsEMA) * 0.05;
+  // 时钟
+  if (playing) {
+    if (audio.readyState >= 2 && !audio.paused && !audio.seeking) {
+      const at = audio.currentTime;
+      if (Math.abs(at - vtime) > 0.35) vtime = at; else vtime += dtReal;
+    } else vtime += dtReal;
+  }
+  const t = vtime;
+  if (song && t >= song.total) { playing = false; document.getElementById("playBtn").textContent = "▶"; }
+  if (!song || !RIG) return;
+  const idx = lineAt(t);
+  if (idx !== curLine && idx >= 0) onLine(idx, song.lines[idx].t);
+  const line = song.lines[Math.max(0, idx)];
+  const energy = energyNow(t);
+  const beatPhase = (t * song.bpm / 60) % 1;
+  // 环境缓动
+  for (const k of new Set([...Object.keys(envLevel), ...Object.keys(envTarget)])) {
+    envLevel[k] = (envLevel[k] || 0) + ((envTarget[k] || 0) - (envLevel[k] || 0)) * Math.min(1, dtReal * 1.8);
+  }
+  sceneFade = Math.min(1, sceneFade + dtReal / 0.9);
+  // 影偶姿态
+  for (const p of puppets) p.evalPose(t, dtReal, energy, beatPhase);
+  // 镜头：跟随主角与搭档中点，段落定缩放（≤1.3 铁律）
+  const midX = (puppets[0].x + puppets[1].x) / 2;
+  const targetZoom = curSection === "chorus" ? 1.13 : curSection === "interlude" ? 1.06 : curSection === "outro" ? 1.0 : 1.04;
+  camZoom += (targetZoom - camZoom) * Math.min(1, dtReal * 1.2);
+  const targetX = curSection === "interlude" ? 800 + Math.sin(t * 0.11) * 260 : midX;
+  camX += (targetX - camX) * Math.min(1, dtReal * 1.5);
+  // ===== 绘制 =====
+  STATS.draws = 0;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  drawImg(screenSprite, 0, 0, W, H);
+  const k = (H / SCENE_H) * camZoom;
+  ctx.save();
+  ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-camX, -SCENE_H / 2);
+  if (prevSceneKey && sceneFade < 1) drawScene(prevSceneKey, t, 1 - sceneFade);
+  drawScene(sceneKey, t, prevSceneKey ? sceneFade : 1);
+  // 影子层（先于本体）
+  for (const p of puppets) renderPuppet(p, SCENES[sceneKey], "shadow");
+  for (const p of puppets) renderPuppet(p, SCENES[sceneKey], "body");
+  // 环境粒子（幕面内）
+  if ((envLevel.petals || 0) > 0.02) envSys.petals.draw(t, dtReal, envLevel.petals);
+  if ((envLevel.snow || 0) > 0.02) envSys.snow.draw(t, dtReal, envLevel.snow);
+  if ((envLevel.rain || 0) > 0.02) envSys.rain.draw(t, dtReal, envLevel.rain);
+  if ((envLevel.wind || 0) > 0.02) envSys.wind.draw(t, dtReal, envLevel.wind);
+  // 舟影微光（江面）
+  if ((envLevel.boat || 0) > 0.02 && sceneKey === "jiang") {
+    ctx.save(); ctx.globalAlpha = 0.10 * envLevel.boat;
+    drawImg(glowSprite, 500 + Math.sin(t * 0.3) * 120, 830, 420, 90);
+    ctx.restore();
+  }
+  if (prevSceneKey && sceneFade < 1) { ctx.save(); ctx.globalAlpha = 1 - sceneFade; drawImg(IMG["scene:" + prevSceneKey + ":" + SCENES[prevSceneKey].layers[4]], 0, 0, SCENE_W, SCENE_H); ctx.restore(); }
+  drawNear(sceneKey, t, 1);
+  ctx.restore();
+  // 幕布框 + 暗角
+  ctx.save();
+  ctx.strokeStyle = "rgba(84,56,20,0.9)"; ctx.lineWidth = 10; ctx.strokeRect(5, 5, W - 10, H - 10);
+  ctx.strokeStyle = "rgba(240,214,150,0.35)"; ctx.lineWidth = 2; ctx.strokeRect(14, 14, W - 28, H - 28);
+  const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.36, W / 2, H / 2, H * 0.74);
+  vg.addColorStop(0, "rgba(30,16,4,0)"); vg.addColorStop(1, "rgba(30,16,4,0.42)");
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  // DOM 同步
+  updateLyricLit(t);
+  const seek = document.getElementById("seek");
+  if (document.activeElement !== seek) seek.value = Math.round(1000 * t / song.total);
+  document.getElementById("timeLab").textContent = fmtT(t) + " / " + fmtT(song.total);
+  STATS.frames++;
+  STATS.drawsPerFrame = STATS.draws;
+  STATS.fps = Math.round(fpsEMA * 10) / 10;
+  STATS.renderMs = Math.round((performance.now() - t0) * 100) / 100;
+  if (STATS.frames % 20 === 0) updateDebug(t, idx);
+}
+function fmtT(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function updateDebug(t, idx) {
+  const el = document.getElementById("dbgText");
+  if (!el || el.style.display === "none") return;
+  const plan = idx >= 0 ? plans[idx] : null;
+  const line = idx >= 0 ? song.lines[idx] : null;
+  el.innerHTML = "段落 <b>" + (line ? line.section : "—") + "</b> · 触发 <b>" + (plan ? plan.tier : "—") + "</b>" +
+    (plan && plan.word ? " · 命中 <b>" + plan.word + "</b>" : "") +
+    " · 动作 <b>" + (puppets[0] && puppets[0].action ? puppets[0].action.name : "待机") + "</b>" +
+    " · 场景 <b>" + sceneKey + "</b> · 帧率 <b>" + STATS.fps + "</b> · 绘制/帧 <b>" + STATS.drawsPerFrame + "</b> · 渲染 <b>" + STATS.renderMs + "ms</b>";
+}
+
+/* ---------- 控制 ---------- */
+const playBtn = document.getElementById("playBtn");
+function setPlaying(on) {
+  playing = on;
+  playBtn.textContent = on ? "❚❚" : "▶";
+  if (on) { audio.play().catch(() => {}); } else { audio.pause(); }
+}
+playBtn.addEventListener("click", () => setPlaying(!playing));
+cv.addEventListener("click", () => setPlaying(!playing));
+document.getElementById("seek").addEventListener("input", (e) => {
+  if (!song) return;
+  vtime = song.total * (e.target.value / 1000);
+  try { audio.currentTime = vtime; } catch (err) {}
+  curLine = -1; // 强制重新规划当前行
+});
+document.getElementById("tab0").addEventListener("click", () => { setSong(0); setPlaying(true); });
+document.getElementById("tab1").addEventListener("click", () => { setSong(1); setPlaying(true); });
+document.getElementById("dbgBtn").addEventListener("click", (e) => {
+  const el = document.getElementById("dbgText");
+  const hide = el.style.display !== "none";
+  el.style.display = hide ? "none" : "";
+  e.target.textContent = hide ? "显示调试" : "隐藏调试";
+});
+window.PiyingAPI = {
+  setEnergy(v) { extEnergy = { v, until: vtime + 2 }; },
+  getStats() { return STATS; },
+  seek(t) { vtime = t; curLine = -1; try { audio.currentTime = t; } catch (e) {} },
+  puppets() { return puppets; },
+  plan() { return plans; },
+  play() { setPlaying(true); },
+  pause() { setPlaying(false); },
+};
+window.__stats = STATS;
+
+/* ---------- 启动 ---------- */
+(async function boot() {
+  await loadAll();
+  buildSilhouettes();
+  setSong(songIdx);
+  const t0 = parseFloat(params.get("t") || "0");
+  if (t0 > 0) { vtime = t0; try { audio.currentTime = t0; } catch (e) {} }
+  if (params.get("mute") === "1") audio.muted = true;
+  document.getElementById("dbgText").textContent = "已就绪";
+  document.getElementById("boot").classList.add("hide");
+  requestAnimationFrame(frame);
+  if (params.get("play") === "1" || params.get("perf") === "1") setPlaying(true);
+})();
+
 </script>
 </body>
 </html>
