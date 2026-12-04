@@ -54,10 +54,10 @@
   /* rivet overlay */
   .rig{ position:absolute; inset:0; }
   .rig svg{ position:absolute; inset:0; width:100%; height:100%; }
-  .rivet{ position:absolute; width:15px; height:15px; margin:-7.5px 0 0 -7.5px; border-radius:50%;
+  .rivet{ position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%;
           background:radial-gradient(circle at 35% 32%, #ffe9b0 0%, #d9a84e 38%, #8a6420 78%, #5e430f 100%);
-          box-shadow:0 0 0 2px rgba(30,19,4,.65), 0 1px 4px rgba(0,0,0,.6); z-index:4; }
-  .rivet::after{ content:""; position:absolute; inset:5px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #fff3cf, #a87f2c 70%); }
+          box-shadow:0 0 0 1.5px rgba(30,19,4,.65), 0 1px 3px rgba(0,0,0,.6); z-index:4; }
+  .rivet::after{ content:""; position:absolute; inset:3px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #fff3cf, #a87f2c 70%); }
   /* parts table （场记） */
   table.parts{ width:100%; border-collapse:collapse; margin-top:12px; font-size:13.5px; }
   table.parts th{ text-align:left; color:#a9853f; font-weight:400; letter-spacing:.2em; font-size:12px;
@@ -69,12 +69,12 @@
   table.parts td.jt{ color:#c8ab6d; font-size:12.5px; }
   /* scenes */
   .scene-box{ position:relative; border:1px solid #3a2a10; border-radius:3px; overflow:hidden; }
-  .scene-box svg{ display:block; width:100%; height:auto; }
+  .scene-box svg{ display:block; width:100%; height:auto; filter:saturate(1.25) contrast(1.16) brightness(.96); }
   .scene-box .tag{ position:absolute; left:0; top:0; background:rgba(20,12,4,.82); color:var(--gold2);
                    font-size:11px; letter-spacing:.25em; padding:4px 8px 4px 10px; border-bottom-right-radius:3px; z-index:5; }
   /* combo stage */
   .stage{ position:relative; border:1px solid #3a2a10; border-radius:3px; overflow:hidden; aspect-ratio:8/5.4; background:#e9d3a0; }
-  .stage svg.bg{ position:absolute; inset:0; width:100%; height:100%; }
+  .stage svg.bg{ position:absolute; inset:0; width:100%; height:100%; filter:saturate(1.25) contrast(1.16) brightness(.96); }
   .stage .actor{ position:absolute; z-index:6; filter:drop-shadow(0 2px 3px rgba(40,20,0,.25)); }
   .stage .cshadow{ position:absolute; z-index:5; height:14px; border-radius:50%;
                    background:radial-gradient(50% 50% at 50% 50%, rgba(43,24,4,.55), transparent 70%); }
