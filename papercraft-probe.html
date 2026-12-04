@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸山水 · papercraft 性能探针</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #b9c4a4; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .hint { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); font: italic 14px/1.3 Georgia, 'Songti SC', serif;
+          color: #fff6e4; opacity: .85; letter-spacing: .03em; pointer-events: none; text-shadow: 0 1px 3px #44543a; }
+</style>
+<script>
+  // Probe only: pin the DPR tier (?dpr=1|1.5|2) BEFORE the harness reads devicePixelRatio.
+  // No ?dpr: the device runs at its own ratio, as a visitor would see it.
+  var _dpr = parseFloat(new URLSearchParams(location.search).get('dpr'));
+  if (_dpr > 0) { try { Object.defineProperty(window, 'devicePixelRatio', { get: function () { return _dpr; }, configurable: true }); } catch (e) {} }
+</script>
+<script type="importmap">{ "imports": { "three": "./papercraft-probe/three.module.js", "papercraft/": "./papercraft-probe/" } }</script>
+</head>
+<body>
+<div class="hint" id="hint">纸山水 · papercraft 移动端档位性能探针（镜头自动巡游中）</div>
+<div id="probe-result" style="display:none"></div>
+<script type="module" src="./papercraft-probe/scene.js"></script>
+</body>
+</html>
