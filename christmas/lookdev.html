@@ -91,6 +91,16 @@
       renderer.setClearColor(0x05070f, 1);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      // (build 1224 follow-perf) the shadow map is refreshed on a
+      // cadence from animate() instead of blindly every frame: the
+      // graded diagnosis (folia-deploy/follow-perf-diagnosis-1224.md)
+      // measured the shadow pass at ~1118 of ~2469 draw calls per
+      // frame (45%) for a town whose casters are ~99% static — a
+      // static caster's shadow is identical every frame, so the
+      // re-render was pure repeated labour on the phone's WebGL
+      // submission path. Content is untouched; only moving casters'
+      // shadows (walkers, the sleigh team) update at half rate.
+      renderer.shadowMap.autoUpdate = false;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 0.98;   // (lookdev) 0.85 -> 0.98
       stage.appendChild(renderer.domElement);
@@ -1676,6 +1686,285 @@
         mat.needsUpdate = true;
       };
       /* ================= end (lookdev R11) block ================= */
+      /* ================= (lookdev R12) block =================
+         Round 9. (1) __ldBranchSnowGeo: a snow patch shaped like
+         snow that LANDED on a branch — elongated blanket,
+         azimuth-eroded rim, a skirt that wraps down the sides,
+         baked contact AO. (2) __ldSnowGrain: static, view-
+         independent micro grain multiplied into the diffuse of
+         every snow material — close range reads granular, not
+         flat matte. NOT the vetoed glint system: no normal
+         perturbation, no specular term, no time uniform; it
+         cannot flash. (3) __ldBulbMat: lit glass for the string
+         bulbs — the 2026-12-01 unlit clause is lifted inside
+         lookdev by Miller's 2026-12-04 verdict on the bulbs
+         ("灯光也不好看"); standard material, vertex colour
+         routed into emissive, dim glass diffuse, controlled
+         environment sheen, fully static. (4) __ldChimneyMat:
+         coursed masonry for the chimneys that read as black
+         boards. (5) placePine rebuilt below: a snow spruce's
+         growth, not a decorated cone. (6) __ldBackLamp: the
+         lamp assembly for the back streets, minus the canopy
+         registry. */
+      window.__ldBranchSnowGeo = function () {
+        if (window.__ldBranchSnowCache) return window.__ldBranchSnowCache;
+        var geo = new THREE.SphereGeometry(1, 13, 9);
+        var pos = geo.attributes.position;
+        var cols = new Float32Array(pos.count * 3);
+        for (var i = 0; i < pos.count; i++) {
+          var vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+          var th = Math.atan2(vz, vx), ct = Math.cos(th), st = Math.sin(th);
+          var nAng = snowNoise3(ct * 1.5 + 31.7, st * 1.5, 12.9, 7.0);
+          var nAng2 = snowNoise3(ct * 3.4 + 8.2, st * 3.4, 4.1, 9.0);
+          var outline = 1 + (nAng - 0.5) * 0.58 + (nAng2 - 0.5) * 0.22;   // (lookdev R13) erosion deepened: at R12 values the patches still read as smooth mounds at phone zoom
+          var nLow = snowNoise3(vx * 0.9 + 5.1, vy * 0.9, vz * 0.9, 3.0);
+          var nMid = snowNoise3(vx * 2.2 + 1.3, vy * 2.2, vz * 2.2, 5.0);
+          var bump = (1 + (nLow - 0.5) * 0.30 + (nMid - 0.5) * 0.16) * outline;
+          var nx = vx * bump * 1.32, nz = vz * bump;
+          var ny = vy * (1 + (nLow - 0.5) * 0.16);
+          nx += ct * Math.max(0, vy) * 0.07; nz += st * Math.max(0, vy) * 0.07;
+          if (vy < -0.15) {
+            var sk = Math.min(1, (-0.15 - vy) / 0.85);
+            var wrap = 1 - sk * 0.16 + nAng * sk * 0.10;
+            nx *= wrap; nz *= wrap;
+            ny -= sk * sk * (0.10 + nAng2 * 0.13);
+          }
+          pos.setXYZ(i, nx, ny, nz);
+          var ao = 0.60 + 0.40 * Math.min(1, Math.max(0, (vy + 0.6) / 1.35));
+          ao *= 0.92 + nMid * 0.14;
+          cols[i * 3] = ao; cols[i * 3 + 1] = ao; cols[i * 3 + 2] = ao;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        geo.computeVertexNormals();
+        window.__ldBranchSnowCache = geo;
+        return geo;
+      };
+      window.__ldSnowGrain = function (mat, amp, tag) {
+        if (!mat || mat.__ldGrained) return;
+        mat.__ldGrained = true;
+        var prev = mat.onBeforeCompile;
+        mat.onBeforeCompile = function (shader, renderer) {
+          if (prev) prev(shader, renderer);
+          shader.uniforms.uLdGrainTex = { value: SNOW_NOISE_TEX };
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vLdSnowWP;')
+            .replace('#include <project_vertex>', '#include <project_vertex>\n\tvLdSnowWP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vLdSnowWP;\nuniform sampler2D uLdGrainTex;')
+            .replace('#include <color_fragment>', '#include <color_fragment>\n\t{ vec3 gwp = vLdSnowWP; float gN = texture2D( uLdGrainTex, gwp.xz * 0.55 + gwp.yy * 0.31 ).r * 0.5 + texture2D( uLdGrainTex, gwp.xz * 2.6 + gwp.yy * 1.9 ).b * 0.5; diffuseColor.rgb *= ' + (1 - amp).toFixed(3) + ' + gN * ' + (2 * amp).toFixed(3) + '; }');
+        };
+        mat.customProgramCacheKey = function () { return 'ldGrain_' + tag + '_' + amp; };
+        mat.needsUpdate = true;
+      };
+      (function () {
+        var n = 0;
+        (function chk() {
+          if (typeof SNOW_CAP_MAT !== 'undefined' && SNOW_CAP_MAT && typeof SNOW_NOISE_TEX !== 'undefined' && SNOW_NOISE_TEX) {
+            window.__ldSnowGrain(SNOW_CAP_MAT, 0.055, 'cap');
+            window.__ldSnowGrain(SNOW_CAP_MAT_V2, 0.055, 'cap2');
+            window.__ldSnowGrain(SNOW_MAT_V3, 0.07, 'slab3');
+            window.__ldSnowGrain(SNOW_CAP_MAT_V4, 0.055, 'capV4');
+            window.__ldSnowGrain(SNOW_SLAB_MAT_V4, 0.07, 'slabV4');
+            window.__ldSnowGrain(SNOW_MAT, 0.05, 'shell');
+            window.__ldGrainDone = true;
+            return;
+          }
+          if (++n < 40) setTimeout(chk, 800);
+        })();
+      })();
+      window.__ldBulbMat = function () {
+        if (window.__ldBulbMatCache) return window.__ldBulbMatCache;
+        var m = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x4a4036, roughness: 0.34, metalness: 0.0 });
+        if (window.__ldEnv) { var env = window.__ldEnv(); if (env) { m.envMap = env; m.envMapIntensity = 0.55; } }
+        m.onBeforeCompile = function (shader) {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * 0.88;');
+        };
+        m.customProgramCacheKey = function () { return 'ldBulb1'; };
+        window.__ldBulbMatCache = m;
+        return m;
+      };
+      window.__ldChimneyMat = function (tint) {
+        window.__ldChimneyCache = window.__ldChimneyCache || {};
+        if (window.__ldChimneyCache[tint]) return window.__ldChimneyCache[tint];
+        var tex = ldCanvas(256, 256, function (x, w, h) {
+          x.fillStyle = '#4c443c'; x.fillRect(0, 0, w, h);
+          var rnd = ldRand(777 + tint);
+          var rows = 8, bh = h / rows;
+          for (var r = 0; r < rows; r++) {
+            var off = (r % 2) * 0.5;
+            for (var b = -1; b < 3; b++) {
+              var bx = (b + off) * w / 2, bw = w / 2 - 5;
+              var v = 0.82 + rnd() * 0.36;
+              x.fillStyle = 'rgb(' + Math.round(122 * v) + ',' + Math.round(88 * v) + ',' + Math.round(70 * v) + ')';
+              x.fillRect(bx + 2.5, r * bh + 2.5, bw, bh - 5);
+              x.fillStyle = 'rgba(0,0,0,' + (0.05 + rnd() * 0.10) + ')';
+              x.fillRect(bx + 2.5, r * bh + bh - 8, bw, 4);
+            }
+          }
+          ldBlotches(x, 256, 26, ['rgba(30,24,20,0.20)', 'rgba(190,170,150,0.10)'], 14, 52, rnd);
+        });
+        tex.repeat.set(1, 1.6);
+        var m = new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 0.5, color: tint, roughness: 0.96 });
+        window.__ldChimneyCache[tint] = m;
+        return m;
+      };
+      window.__ldBackLamp = function (src, x, z) {
+        var l = normalizeHeight(src.clone(true), 3.3);
+        setShadows(l);
+        l.position.set(x, 0, z);
+        scene.add(l);
+        contactShadow(x, z, 1.3, 1.3, 0.55);
+        warmPool(x, z, 3.0, 0.30);
+        glowSpr(x, 3.05, z, 1.7, 1.6, 1.05, 0.5, 0.32);
+        var lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+        lampBulb.position.set(x, 3.04, z); scene.add(lampBulb);
+        l.traverse(function (o) { if (!o.isMesh) return; var ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(function (mm, mi) { if (mm && mm.name === 'lambert4SG') { var cm = mm.clone(); cm.emissive = new THREE.Color(0xffc987); cm.emissiveIntensity = 0.9; if (Array.isArray(o.material)) o.material[mi] = cm; else o.material = cm; } }); });
+        var wDir = Math.atan2(-x, -z);
+        var wreath = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 8, 18), stdMat(0x2c5a3c, 0.95));
+        wreath.position.set(x + Math.sin(wDir) * 0.17, 2.58, z + Math.cos(wDir) * 0.17);
+        wreath.rotation.y = wDir;
+        wreath.castShadow = true;
+        scene.add(wreath);
+      };
+      window.__ldPineTuftLite = function () {
+        if (window.__ldPineTuftLiteCache) return window.__ldPineTuftLiteCache;
+        var rnd = ldRand(9182);
+        var parts = [];
+        function needle(len, rad, tilt, az, shade) {
+          var cg = new THREE.ConeGeometry(rad, len, 4);
+          cg.translate(0, len / 2, 0);
+          var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, az, 0, 'YXZ'));
+          var m = new THREE.Matrix4().compose(new THREE.Vector3(0, 0, 0), q, new THREE.Vector3(1, 1, 1));
+          var part = ldPartFromGeo(cg, m, 0x24401f, 0x55803f, len);
+          for (var ci = 0; ci < part.col.length; ci++) part.col[ci] *= shade;
+          parts.push(part);
+        }
+        for (var i = 0; i < 13; i++) needle(0.085 + rnd() * 0.05, 0.0038, 0.5 + rnd() * 0.75, rnd() * Math.PI * 2, 0.8 + rnd() * 0.45);
+        for (var j = 0; j < 4; j++) needle(0.05 + rnd() * 0.03, 0.003, 0.15 + rnd() * 0.3, rnd() * Math.PI * 2, 0.55 + rnd() * 0.2);
+        var g = ldMergeParts(parts);
+        window.__ldPineTuftLiteCache = g;
+        return g;
+      };
+      /* ---- the pine, fourth body (round-9 item 6): grown like
+         a snow spruce, not decorated like a cone. Whorls land at
+         irregular heights with irregular counts; branch length
+         varies by half around the profile and leans away from
+         the wind; tips sag under snow weight — the lower the
+         whorl, the deeper the sag — while the leader's tips
+         still lift. Needle tufts grow along each branch (small
+         and sparse at the root, full at the tip) and a dark fill
+         hugs the trunk at every whorl, so no straight bare stem
+         ever shows through the crown. One shared skeleton seed,
+         as the anchor-snow pass requires; variety between pines
+         still comes from rotation and scale. ---- */
+      placePine = function (src, x, z, h, rot) {
+        var p = new THREE.Group();
+        var inner = new THREE.Group();
+        inner.scale.setScalar(h);
+        inner.rotation.y = (Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * 6.28;
+        p.add(inner);
+        var rndP = ldRand(3100);
+        var parts = [];
+        var anchorPos = [], anchorIdx = [];
+        var UPv2 = new THREE.Vector3(0, 1, 0);
+        var windAz = 0.9;
+        var trunkG = new THREE.CylinderGeometry(0.008, 0.015, 1.0, 7);
+        trunkG.translate(0, 0.5, 0);
+        parts.push(ldPartFromGeo(trunkG, new THREE.Matrix4(), 0x2e2115, 0x3a2a1a, 1.0));
+        // (lookdev R14) a dark needle-mass cone around the trunk: any sightline down the crown meets foliage, never a bare pole (round-9 item 6, third pass)
+        var coreG = new THREE.ConeGeometry(0.135, 0.9, 9, 5);
+        coreG.translate(0, 0.45, 0);
+        var cp2 = coreG.attributes.position;
+        for (var ci2 = 0; ci2 < cp2.count; ci2++) {
+          var cx2 = cp2.getX(ci2), cz2 = cp2.getZ(ci2);
+          var cn2 = snowNoise3(cx2 * 6 + 3.1, cp2.getY(ci2) * 4, cz2 * 6, 6.0);
+          var cs2 = 1 + (cn2 - 0.5) * 0.5;
+          cp2.setX(ci2, cx2 * cs2); cp2.setZ(ci2, cz2 * cs2);
+        }
+        coreG.computeVertexNormals();
+        parts.push(ldPartFromGeo(coreG, new THREE.Matrix4().makeTranslation(0, 0.06, 0), 0x14220f, 0x2c4423, 0.9));
+        var tuftGeo = window.__ldPineTuftLite();
+        function addTuft(px, py, pz, tan, s, shade) {
+          var Qt = new THREE.Quaternion().setFromUnitVectors(UPv2, tan.clone().add(new THREE.Vector3(0, -0.4, 0)).normalize());
+          var Qr = new THREE.Quaternion().setFromAxisAngle(tan, rndP() * 6.28);
+          Qt.premultiply(Qr);
+          var M = new THREE.Matrix4().compose(new THREE.Vector3(px, py, pz), Qt, new THREE.Vector3(s * 0.9, s * 1.4, s * 0.9));
+          var part = ldPartFromGeo(tuftGeo.clone(), M, 0x1c2f1a, 0x4f7a44, 0.10);
+          for (var ci = 0; ci < part.col.length; ci++) part.col[ci] *= shade;
+          parts.push(part);
+        }
+        function addAnchor(px, py, pz, s) {
+          var vi = anchorPos.length / 3, hs = s / 2;
+          anchorPos.push(px - hs, py, pz - hs, px + hs, py, pz - hs, px + hs, py, pz + hs, px - hs, py, pz + hs);
+          anchorIdx.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
+        }
+        var t = 0.13, wi = 0;
+        while (t < 0.965) {
+          var nb = 2 + ((rndP() * 3.4) | 0); if (rndP() < 0.14) nb += 1;
+          var baseAng = wi * 2.39996 + (rndP() - 0.5) * 0.9;
+          for (var bj = 0; bj < nb; bj++) {
+            var ang = baseAng + (bj / nb) * Math.PI * 2 + (rndP() - 0.5) * 0.55;
+            var ca = Math.cos(ang), sa = Math.sin(ang);
+            var L = (0.46 * Math.pow(1 - t, 0.78) + 0.03) * (0.55 + rndP() * 0.75);
+            L *= 1 + 0.17 * Math.cos(ang - windAz);
+            if (rndP() < 0.12) L *= 0.5;
+            var lean = 0.05 * t * t;
+            var drop = t > 0.82 ? -L * 0.09 : L * (0.05 + 0.36 * Math.pow(1 - t, 1.3)) * (0.8 + rndP() * 0.45);
+            var B = new THREE.Vector3(lean, t, 0);
+            var Md = new THREE.Vector3(ca * L * 0.52 + lean, t + L * 0.05, sa * L * 0.52);
+            var T = new THREE.Vector3(ca * L + lean, t - drop, sa * L);
+            [[B, Md, 0.0062, 0.0042], [Md, T, 0.0042, 0.0022]].forEach(function (sg) {   // (lookdev R13) thicker, darker twigs: at R12 gauges the bare rods printed through the tufts
+              var dir = sg[1].clone().sub(sg[0]); var len = dir.length();
+              var cg = new THREE.CylinderGeometry(sg[3], sg[2], len, 5, 1, true);
+              cg.translate(0, len / 2, 0);
+              var q = new THREE.Quaternion().setFromUnitVectors(UPv2, dir.clone().normalize());
+              var m4 = new THREE.Matrix4().compose(sg[0], q, new THREE.Vector3(1, 1, 1));
+              parts.push(ldPartFromGeo(cg, m4, 0x2e2119, 0x38291a, len));
+            });
+            [0.16, 0.27, 0.38, 0.49, 0.60, 0.71, 0.82, 0.93].forEach(function (f) {   // (lookdev R13) eight stations: the mid-branch gaps showed bare rod
+              if (f === 0.16 && L < 0.13) return;
+              var u = 1 - f;
+              var px = u * u * B.x + 2 * u * f * Md.x + f * f * T.x;
+              var py = u * u * B.y + 2 * u * f * Md.y + f * f * T.y;
+              var pz = u * u * B.z + 2 * u * f * Md.z + f * f * T.z;
+              var tan = Md.clone().sub(B).multiplyScalar(2 * u).add(T.clone().sub(Md).multiplyScalar(2 * f)).normalize();
+              var ts = Math.min(1.25, (0.55 + 0.62 * f) * (0.8 + rndP() * 0.4) * (0.72 + L * 1.0));
+              addTuft(px, py, pz, tan, ts, 0.50 + f * 0.52 + rndP() * 0.12);
+              if (f >= 0.71) addAnchor(px, py + 0.028, pz, 0.085 * ts + 0.025);
+            });
+          }
+          for (var fk = 0; fk < 3; fk++) {   // (lookdev R13) three fill tufts per whorl, pulled in close: the trunk must drown
+            var fa2 = rndP() * Math.PI * 2, fr2 = 0.05 + rndP() * 0.09;
+            addTuft(Math.cos(fa2) * fr2 + 0.05 * t * t, t + 0.015, Math.sin(fa2) * fr2, new THREE.Vector3(Math.cos(fa2), -0.25, Math.sin(fa2)).normalize(), 1.0 + rndP() * 0.35, 0.46 + rndP() * 0.1);
+          }
+          t += 0.046 + rndP() * 0.05;
+          wi++;
+        }
+        addTuft(0.05, 0.975, 0, new THREE.Vector3(0.12, 1, 0.06).normalize(), 0.55, 1.08);
+        var pineMesh = new THREE.Mesh(ldMergeParts(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0x0a140a }));
+        pineMesh.castShadow = true; pineMesh.receiveShadow = true;
+        inner.add(pineMesh);
+        var anchorGeo = new THREE.BufferGeometry();
+        anchorGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(anchorPos), 3));
+        anchorGeo.setIndex(anchorIdx);
+        var anchorMesh = new THREE.Mesh(anchorGeo, new THREE.MeshStandardMaterial({ name: 'Snow' }));
+        anchorMesh.visible = false;
+        inner.add(anchorMesh);
+        p.position.set(x, 0, z); p.rotation.y = rot;
+        scene.add(p);
+        contactShadow(x, z, 1.8, 1.8, 0.5);
+        (window.__LD_PINES = window.__LD_PINES || []).push(p);
+        var pineGlowMat = new THREE.MeshStandardMaterial({ color: 0xffca7a, emissive: 0xffb45c, emissiveIntensity: 0.15, roughness: 0.5 });
+        [[0.4, 0.42, 0.2], [-0.35, 0.55, 0.3], [0.15, 0.68, -0.25], [-0.2, 0.8, 0.1], [0.05, 0.35, -0.4]].forEach(function (bp) {
+          var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), pineGlowMat);
+          bulb.position.set(x + bp[0] * h * 0.22, h * bp[1], z + bp[2] * h * 0.22);
+          scene.add(bulb);
+        });
+        registerInteractive(p, 'pine', { x: x, z: z, h: h, fired: true, pineMat: pineGlowMat });
+        window.__ldPineReplaced = true;
+      };
+      /* ================= end (lookdev R12) block ================= */
+
 
       window.__ldPedMat = function () { return new THREE.MeshStandardMaterial({ map: LD_PED_TEX, bumpMap: LD_PED_TEX, bumpScale: 0.34, roughnessMap: LD_PED_TEX, color: 0xc9ccd2, roughness: 1 }); };   // (lookdev R6) relief + roughness variation (item 5)
       /* ---- eroded snow slab (items 1/7): a sculpted patch whose
@@ -2095,7 +2384,7 @@
           var ty = 1.25 + ti * 0.60, tfr = ti / 12, cnt = Math.round(11 - tfr * 4);
           for (var bi = 0; bi < cnt; bi++) tiers.push({ y: ty, tfr: tfr, a: (bi / cnt) * Math.PI * 2 + ti * 2.4 + (rndT() - 0.5) * 0.5, j: rndT(), j2: rndT() });
         }
-        var stickParts = [], tuftXforms = [];
+        var stickParts = [], tuftXforms = [], treeSnowSpots = [];   // (lookdev R12) branch-snow spots (round-9 item 2)
         tiers.forEach(function (s) {
           var folR = TREE_R * Math.pow(Math.max(0.03, 1 - s.y / TREE_H), 0.82);
           var r0 = folR * 0.14, rTip = folR * 0.98 + 0.08;   // (lookdev R8) bushier tufts carry the silhouette; sticks end a touch sooner
@@ -2120,6 +2409,7 @@
               u * u * B.z + 2 * u * f * Md.z + f * f * T.z);
             var tan = Md.clone().sub(B).multiplyScalar(2 * u).add(T.clone().sub(Md).multiplyScalar(2 * f)).normalize();
             tuftXforms.push({ p: p, tan: tan, s: (0.95 + s.j2 * 0.35) * (1.18 - s.tfr * 0.32), roll: s.j * 6.28 + fi * 1.7, shade: 0.82 + ((s.j * 7 + fi * 0.37) % 1) * 0.38 });   // (lookdev R8)
+            if (fi >= 2 && s.j > 0.45) treeSnowSpots.push({ p: p, tan: tan, s: (0.95 + s.j2 * 0.35) * (1.18 - s.tfr * 0.32), h: s.j * 13.7 + fi * 2.3 });   // (lookdev R12) snow only on the outer tufts of a bough, and only on some boughs (round-9 item 2)
           });
         });
         // (lookdev R11) the middle layer Miller's zoom found missing: fill tufts on shells between the foliage core and the branch shell, so any sightline into the crown meets needles, then deeper needles — never the core wall (round-8 item 1)
@@ -2153,7 +2443,22 @@
         grp.add(im);
         scene.add(grp);
         window.__ldTreeGrp = grp;
-        window.__ldTreeStats = { branches: tiers.length, tufts: tuftXforms.length };
+        // (lookdev R12) the big tree carries snow the way the pines do (round-9 item 2): eroded branch-snow patches hugging the upper side of the outer tufts, stretched along the bough and sunk into the needles; the interior fill tufts stay bare, and the hash gate keeps a share of boughs snow-free — a tree after snowfall, not a tree under a white blanket.
+        if (window.__ldBranchSnowGeo && treeSnowSpots.length) {
+          var tsGeos = [];
+          treeSnowSpots.forEach(function (sp) {
+            var hv = snowHash(sp.h, sp.h * 1.3, 4.2, 8.8);
+            var sc = sp.s * (0.85 + hv * 0.4);
+            tsGeos.push(snowXform(window.__ldBranchSnowGeo(),
+              sp.p.x + sp.tan.x * 0.16 * sp.s, sp.p.y + 0.055 * sp.s, sp.p.z + sp.tan.z * 0.16 * sp.s,
+              0.24 * sc, 0.15 * sc, 0.19 * sc,
+              (hv - 0.5) * 0.14, Math.atan2(-sp.tan.z, sp.tan.x), (hv - 0.5) * 0.14));
+          });
+          var tsMesh = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(tsGeos, false), SNOW_CAP_MAT);
+          tsMesh.receiveShadow = true;
+          grp.add(tsMesh);
+        }
+        window.__ldTreeStats = { branches: tiers.length, tufts: tuftXforms.length, snowSpots: treeSnowSpots.length };
       };
       /* ---- snowman hat, third take (item 1): snow that hugs the
          hat. Crown = a lathe cap domed on top and skirted a
@@ -2780,7 +3085,11 @@
       function buildStringLights() {
         if (!stringPts.length) return;
         // (2026-12-01 GEOMETRY BULBS — Miller's settled spec: "屋顶有灯但是移动不能闪". Every sprite/points version flickered in motion: sub-pixel point cores + additive halos crossed the bloom threshold frame-by-frame as the camera slid. So the bulbs are now real geometry — one merged mesh of low-poly spheres with an unlit basic material and per-bulb vertex colours clamped <=1.0 (under the 1.15 bloom threshold). No points, no time uniform, no specular, no halo: rasterises identically every frame, so motion flicker is impossible by construction. 1 draw call.)
-        var tpl = new THREE.SphereGeometry(0.09, 8, 6);   // (2026-12-01 build-1211) was 0.055/6/4: at street distance a bulb rasterised to ~3px and crawled/popped as the camera slid — Miller's "roof scatter particles flashing". Same positions, colours and count; a 9cm bulb holds a stable footprint. Brightness unchanged.
+        var tpl = (function () {   // (lookdev R12) a real bulb envelope (round-9 item 4): a lathe profile — neck rising into the socket, a globe belly, a rounded tip — in place of the bare sphere that zoomed into flat white discs on Miller's phone. Same anchor (the string point is the bulb's centre), same count.
+          var prof = [[0.0, -0.088], [0.028, -0.084], [0.047, -0.066], [0.056, -0.036], [0.057, -0.006], [0.050, 0.024], [0.032, 0.046], [0.021, 0.058], [0.021, 0.088], [0.0, 0.088]];
+          var pts2 = prof.map(function (q) { return new THREE.Vector2(q[0], q[1]); });
+          return new THREE.LatheGeometry(pts2, 7);   // 7 radial facets: at 11 cm across the silhouette step is sub-pixel beyond arm's length, and the town carries ~3000 of them
+        })();
         var tp = tpl.attributes.position, tn = tpl.attributes.normal, ti = tpl.index;
         var nv = tp.count, ni = ti.count, n = stringPts.length;
         var pos = new Float32Array(n * nv * 3), nor = new Float32Array(n * nv * 3), col = new Float32Array(n * nv * 3);
@@ -2793,7 +3102,8 @@
             var o = (i * nv + v) * 3;
             pos[o] = tp.getX(v) * js + P[0]; pos[o + 1] = tp.getY(v) * js + P[1]; pos[o + 2] = tp.getZ(v) * js + P[2];
             nor[o] = tn.getX(v); nor[o + 1] = tn.getY(v); nor[o + 2] = tn.getZ(v);
-            var glow = 0.86 + 0.22 * (1 - tn.getY(v) * tn.getY(v));   // (lookdev R6) baked translucency: brightest at the filament equator, dimmer at crown and tip — the gradient lives INSIDE each bulb, so it stops reading as a flat matte ball (item 3)
+            var ly = tp.getY(v);
+            var glow = ly > 0.02 ? 1.0 - (ly - 0.02) / 0.068 * 0.48 : (ly < -0.04 ? 1.0 - (-0.04 - ly) / 0.048 * 0.22 : 1.0);   // (lookdev R12) the filament band sits at the globe's heart: full warmth there, fading up the neck into socket shadow and down toward the tip — with lit shading over it, the bulb reads as glass around a filament, not a painted ball (round-9 item 4)
             col[o] = Math.min(r * glow, 1.0); col[o + 1] = Math.min(g * glow, 1.0); col[o + 2] = Math.min(b * glow, 1.0);
           }
           for (var k = 0; k < ni; k++) idx[i * ni + k] = ti.getX(k) + i * nv;
@@ -2803,7 +3113,7 @@
         geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
         geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
         geo.setIndex(new THREE.BufferAttribute(idx, 1));
-        var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+        var mesh = new THREE.Mesh(geo, window.__ldBulbMat ? window.__ldBulbMat() : new THREE.MeshBasicMaterial({ vertexColors: true }));   // (lookdev R12) lit glass (round-9 item 4); falls back to the old unlit material if the factory failed
         if (window.__killStrings) mesh.visible = false;   // (bisect switch)
         window.__stringMesh = mesh;
         mesh.frustumCulled = false;
@@ -3030,16 +3340,16 @@
         var dirx = 0, diry = 0, dirz = 0, nx = 0, ny = 1, nz = 0;
         if (rz) { var a = rz; dirx = Math.cos(a); diry = Math.sin(a); nx = -Math.sin(a); ny = Math.cos(a); }
         else { var b = rx || 0; dirz = Math.cos(b); diry = -Math.sin(b); ny = Math.cos(b); nz = Math.sin(b); }
-        for (var k = -1; k <= 1; k++) {
-          var off = k * len * 0.27;
+        for (var k = -2; k <= 2; k++) {   // (lookdev R12) five sunk, elongated drifts instead of three perched domes (round-9 item 3): centres ride low into the pitch, each stretched along the slope and spun to a fresh erosion face, so the union reads as one drifted blanket with a wavy skin — not pillows parked on a roof
+          var off = k * len * 0.185;
           snowCap(parent,
-            cx + dirx * off + nx * thick * 0.35,
-            cy + diry * off + ny * thick * 0.35,
-            cz + dirz * off + nz * thick * 0.35,
-            rz ? len * 0.30 : wid * 0.5,
-            thick * (1 + (k === 0 ? 0.25 : 0)),
-            rz ? wid * 0.5 : len * 0.30,
-            rx || 0, { rz: rz || 0 });
+            cx + dirx * off + nx * thick * 0.16,
+            cy + diry * off + ny * thick * 0.16,
+            cz + dirz * off + nz * thick * 0.16,
+            (rz ? len * 0.235 : wid * 0.52) * (0.92 + srand() * 0.16),
+            thick * (k === 0 ? 1.05 : 0.88 + srand() * 0.2),
+            (rz ? wid * 0.52 : len * 0.235) * (0.92 + srand() * 0.16),
+            rx || 0, { rz: rz || 0, ry: srand() * 3.1 });
         }
       }
       function snowCapV2(parent, x, y, z, sx, sy, sz, rx, opts) {
@@ -3096,7 +3406,8 @@
         // in and out, the base inset is irregular, and a baked
         // vertex-colour AO (0.70 at the contact rim -> 1.0 on
         // top) grounds the sheet on the roof
-        var g = new THREE.BoxGeometry(w, h, d, 20, 1, 12);   // (lookdev R6) finer edge tessellation: at 8x6 the eave slump stepped in wide scallops (items 5/7)
+        var segX = Math.max(16, Math.min(56, Math.round(w / 0.11))), segZ = Math.max(10, Math.min(40, Math.round(d / 0.11)));
+        var g = new THREE.BoxGeometry(w, h, d, segX, 1, segZ);   // (lookdev R12) tessellation follows size (round-9 item 3): a close camera now meets a vertex every ~11 cm, so the drift field below can bend the sheet instead of folding it along three giant facets
         var p = g.attributes.position;
         var cols = new Float32Array(p.count * 3);
         for (var i = 0; i < p.count; i++) {
@@ -3106,10 +3417,11 @@
             var ex = Math.pow(Math.abs(vx) / (w / 2), 6), ez = Math.pow(Math.abs(vz) / (d / 2), 6);
             var slumpMod = 0.45 + snowNoise3(vx * 1.9 + seed * 2.3, 3.1, vz * 1.9, seed) * 1.1;   // (lookdev R6) slump noise at finer frequency: erosion grain, not scallop lobes
             var edge = ex * 0.30 * slumpMod + ez * 0.22 * (1.55 - slumpMod * 0.5);   // (lookdev R6) shallower slump overall
-            p.setY(i, vy + (nTop - 0.5) * h * 0.8 - edge * h);
+            var nDrift = snowNoise3(vx * 0.5 + seed * 3.1, 4.4, vz * 0.5, seed * 1.7);
+            p.setY(i, vy + (nTop - 0.5) * h * 0.8 + (nDrift - 0.5) * h * 0.6 + h * 0.30 - edge * h);   // (lookdev R13) drift tamed and the whole field lifted: at the R12 amplitude the low-drift slabs sank clean through the roof plane and only their rims showed (round-9 cabin frame)
             if (ex > 0.55) p.setX(i, vx * (1 + (snowNoise3(vz * 2.2, seed, 6.6, seed) - 0.5) * 0.05));
             if (ez > 0.55) p.setZ(i, vz * (1 + (snowNoise3(vx * 2.2, seed, 9.2, seed) - 0.5) * 0.05));
-            var aoT = 0.94 + nTop * 0.08;
+            var aoT = 0.94 + nTop * 0.08 + (snowNoise3(vx * 7.3 + seed, 2.2, vz * 7.3, seed) - 0.5) * 0.07;   // (lookdev R12) fine static mottling baked into the vertex colour: grain that survives a close zoom (round-9 item 3)
             cols[i * 3] = aoT; cols[i * 3 + 1] = aoT; cols[i * 3 + 2] = aoT;
           } else {
             var inN = snowNoise3(vx * 1.8 + seed, 8.4, vz * 1.8, seed);
@@ -3134,6 +3446,30 @@
         }
         snowBatchFor(parent, 'slab').push(g2);
         return null;
+      }
+      // (build 1224 follow-perf) tiny-caster gate, run once when
+      // the town is complete: the moon shadow camera spans 54 m at
+      // 1024 texels (~5.3 cm/texel), so a caster whose world
+      // bounding-sphere radius is under 0.10 m throws a shadow at
+      // most ~2 texels wide — sub-visible under PCFSoft at this
+      // light level, yet it still costs a draw in every shadow
+      // pass (measured: 165 of 1129 casters). Such meshes stop
+      // casting; they still draw and receive exactly as before.
+      // Skinned meshes are exempt (people and the sleigh team keep
+      // every shadow they have), and anything loaded after this
+      // pass (hero GLBs) is untouched.
+      function gateTinyShadowCasters() {
+        var v = new THREE.Vector3();
+        scene.traverse(function (o) {
+          if (!o.isMesh || !o.castShadow || o.isSkinnedMesh) return;
+          var g = o.geometry;
+          if (!g) return;
+          if (!g.boundingSphere) g.computeBoundingSphere();
+          if (!g.boundingSphere) return;
+          var s = o.getWorldScale(v);
+          var r = g.boundingSphere.radius * Math.max(s.x, s.y, s.z);
+          if (r < 0.1) o.castShadow = false;
+        });
       }
       /* (lookdev/DS snow route) pine snow rebuilt from the model
          itself: the Quaternius pine carries 198 separate snow
@@ -3193,15 +3529,17 @@
           var rp = new THREE.Vector3(), rq = new THREE.Quaternion(), rs = new THREE.Vector3();
           rel.decompose(rp, rq, rs);
           var rScale = (Math.abs(rs.x) + Math.abs(rs.y) + Math.abs(rs.z)) / 3;
-          var im = new THREE.InstancedMesh(domeGeo, SNOW_CAP_MAT, anchors.length);
+          var bGeo = window.__ldBranchSnowGeo ? window.__ldBranchSnowGeo() : domeGeo;
+          var im = new THREE.InstancedMesh(bGeo, SNOW_CAP_MAT, anchors.length);
           var M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), V = new THREE.Vector3();
           anchors.forEach(function (a, ai) {
             var rnd = ldRand(pi * 1000 + ai * 7 + 3);
             var cL = new THREE.Vector3(a.x, a.y, a.z).applyMatrix4(rel);
             var rL = Math.max(a.r * rScale, 0.01);
-            E.set((rnd() - 0.5) * 0.4, rnd() * 6.28, (rnd() - 0.5) * 0.4); Q.setFromEuler(E);
-            V.set(cL.x, cL.y + rL * 0.16, cL.z);
-            S.set(rL * 0.88 * ((ai % 5 === 4) ? 0 : 1), Math.max(rL * 0.40, 0.008), rL * 0.88 * ((ai % 5 === 4) ? 0 : 1));   // (lookdev R4) smaller patches + every fifth anchor left bare: gaps of dark foliage between snow (item 4)
+            E.set((rnd() - 0.5) * 0.22, rnd() * 6.28, (rnd() - 0.5) * 0.22); Q.setFromEuler(E);
+            V.set(cL.x, cL.y - rL * 0.16, cL.z);   // (lookdev R13) sunk deeper still: the patch must nestle INTO the tuft, not cap it
+            S.set(rL * (0.52 + rnd() * 0.26), Math.max(rL * (0.26 + rnd() * 0.22), 0.008), rL * (0.46 + rnd() * 0.24));   // (lookdev R13) smaller patches (round-9 item 2, second pass)
+            if (rnd() < 0.22) S.set(0.0001, 0.0001, 0.0001);   // (lookdev R13) a hash-gated fifth of anchors stays bare — irregular gaps, not a metronome (round-9 item 2)
             M.compose(V, Q, S);
             im.setMatrixAt(ai, M);
           });
@@ -3427,9 +3765,9 @@
         var eaveK = diry > 0 ? -1 : 1;   // the lower segment centre is the eave side
         for (var k = -1; k <= 1; k++) {
           var off = k * len * 0.27;
-          var bx = cx + dirx * off + nx * thick * 0.35;
-          var by = cy + diry * off + ny * thick * 0.35;
-          var bz = cz + dirz * off + nz * thick * 0.35;
+          var bx = cx + dirx * off + nx * thick * 0.17;   // (lookdev R12) sunk to the same seat as the V3 drifts (round-9 item 3)
+          var by = cy + diry * off + ny * thick * 0.17;
+          var bz = cz + dirz * off + nz * thick * 0.17;
           var shrink = 0.96 + srand() * 0.05;
           if (k === 0) {
             [-0.30, 0.30].forEach(function (wf) {
@@ -3481,7 +3819,7 @@
         // (lookdev R11) window light with a lived-in distribution (round-8 item 9): the GLBs ship with dead windows (the inn's 'Windows' material is near-black, the cabin's glass 'mat24' unlit), so the houses behind the plaza read as unlit shells. Each house gets a deterministic lit level — bright, half, or mostly dark — so the street reads occupied, never uniform. Static emissive only, no new lights.
         (function () {
           var seedH = Math.abs(Math.sin(cfg.x * 12.9898 + cfg.z * 78.233) * 43758.5453) % 1;
-          var lvl = seedH < 0.45 ? 1.35 : (seedH < 0.8 ? 0.65 : 0.14);
+          var lvl = seedH < 0.45 ? 1.35 : (seedH < 0.8 ? 0.65 : 0.38);   // (lookdev R12) the dimmest bucket lifted 0.14 -> 0.38 (round-9 item 7): a mostly-dark house still shows inhabited windows from above; the bright/half/dim spread is unchanged
           h.traverse(function (o) {
             if (!o.isMesh) return;
             var mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -3518,14 +3856,15 @@
         // merges into the house's snow batches — the whole roof
         // costs 2 draw calls instead of 5.
         [1, -1].forEach(function (sgn2) {
-          var SEG = 3;
+          var SEG = 5;
+          var segH = [1.32, 0.86, 0.74, 0.90, 1.36];   // (lookdev R12) thickness profile along the slope (round-9 item 3): loaded at the ridge and at the eave roll, scoured thin mid-slope — and NO per-segment angle/height jitter any more: that jitter is what printed as fold lines between cardboard sheets
           for (var sgi = 0; sgi < SEG; sgi++) {
             var fm = (sgi + 0.5) / SEG;
-            var segLen = slopeLen / SEG * 1.30;   // (lookdev R6) deeper overlap: segment seams stop printing through the sheet (item 5)
-            var segY = ridgeY + 0.05 + (eaveY - ridgeY) * fm + (srand() - 0.5) * 0.02;
-            var segZ = sgn2 * halfD * fm + sgn2 * (srand() - 0.5) * 0.03;
+            var segLen = slopeLen / SEG * 1.45;   // (lookdev R12) deeper overlap buries the seams inside the drift field
+            var segY = ridgeY + 0.05 + (eaveY - ridgeY) * fm;
+            var segZ = sgn2 * halfD * fm;
             var inset = 0.94 + srand() * 0.05;
-            snowSlab(g, halfW * 1.78 * inset, 0.09, segLen, 0, segY, segZ, sgn2 * pitch + (srand() - 0.5) * 0.02, 0, 0);
+            snowSlab(g, halfW * 1.78 * inset, 0.09 * segH[sgi], segLen, 0, segY, segZ, sgn2 * pitch, 0, 0);
           }
           snowCap(g, 0, eaveY - 0.005, sgn2 * (halfD + 0.02), halfW * 0.86, 0.055 + srand() * 0.02, 0.15 + srand() * 0.03);   // (lookdev R6) ONE continuous eave roll — the old row of separate droop domes is what printed the scalloped lower edge (item 5)
           snowCap(g, -halfW * 0.62, eaveY - 0.012, sgn2 * (halfD + 0.04), 0.20, 0.05, 0.13);
@@ -3551,11 +3890,11 @@
         if (cfg.addChimney) {
           var chX = halfW * 0.45, chZ = -halfD * 0.35;
           var roofYat = ridgeY - (Math.abs(chZ) / halfD) * (ridgeY - eaveY);
-          var shaft2 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.36), stdMat(0x6e6a63, 1));
+          var shaft2 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.36), window.__ldChimneyMat ? window.__ldChimneyMat(0xd8cfc4) : stdMat(0x6e6a63, 1));   // (lookdev R12) coursed masonry: the shaft in Miller's frame was a black board (round-9 item 5)
           shaft2.position.set(chX, roofYat + 0.42, chZ);
           shaft2.castShadow = true; shaft2.receiveShadow = true;
           g.add(shaft2);
-          var capSlab = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.5), stdMat(0x59554e, 1));
+          var capSlab = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.10, 0.56), stdMat(0x7d766c, 1));   // (lookdev R12) a lighter stone coping with a real overhang (round-9 item 5)
           capSlab.position.set(chX, roofYat + 1.19, chZ);
           capSlab.castShadow = true;
           g.add(capSlab);
@@ -3582,7 +3921,7 @@
         // (opt2) Leavenworth outline lights on the plaza houses:
         // front eave, ridge and both gable slopes traced in warm
         // bulbs (far ring skipped — fog eats them anyway)
-        if (!cfg.noCast) {
+        {   // (lookdev R12) EVERY house wears the full loop now, far ring included (round-9 item 7): the old noCast skip is why the back row read as black cutouts from above. The bulbs merge into one town-wide draw call; the far ring costs points, not lights.
           var eY = eaveY + 0.12, rY = ridgeY + 0.10, eD = halfD * 1.02, rW = halfW * 0.82, eW = halfW * 0.98;
           stringLineLocal(cfg.x, cfg.z, cfg.ry, -eW, eY, eD, 0, eY, eD, 0.13, STRING_WARM, 0.3);
           stringLineLocal(cfg.x, cfg.z, cfg.ry, 0, eY, eD, eW, eY, eD, 0.13, STRING_WARM, 0.3);
@@ -3791,7 +4130,9 @@
         g.rotation.y = ry;
         scene.add(g);
         contactShadow(x, z, 4.2, 3.2, 0.5);
-        snowCap(g, 0, 2.98, 0, 1.35, 0.09, 0.95);
+        snowCap(g, -0.58, 2.97, 0.02, 0.88, 0.085, 0.82, 0, { ry: 0.7 });
+        snowCap(g, 0.48, 2.99, -0.04, 0.95, 0.105, 0.86, 0, { ry: 2.2 });
+        snowCap(g, 0.02, 2.95, 0.14, 0.72, 0.06, 0.66, 0, { ry: 1.4 });   // (lookdev R12) three uneven drifts instead of one centred bun (round-9 audit: stall roof)
         snowTargets.flats.push({ x: x, z: z, y: 3.06, r: 0.95 });
         var fw = localToWorld(x, z, ry, 0, 2.2);
         warmPool(fw[0], fw[1], 1.9, 0.2);
@@ -4966,6 +5307,7 @@
            (7.4) and the ring road (12.7); at 3.3 m tall it
            cannot reach the burst sightline (centre ~17.5). */
         placeLamp(lampG, 1.5, 16.6, false);
+        if (window.__ldBackLamp) { [[-16, -12], [14, -13], [-6, -20.5], [16, -21], [-25, -6], [25, -8]].forEach(function (bp) { window.__ldBackLamp(lampG, bp[0], bp[1]); }); }   // (lookdev R12) back-street lamps (round-9 item 7): same assembly, lit head + ground pool, but NOT registered in lampTops — the canopy ring must not stretch across the back roofs
 
         /* light canopy: catenary swags of bulbs between the lamps
            and from every lamp up to the tree */
@@ -5040,7 +5382,7 @@
           scene.add(mb);
           contactShadow(4.6, 8.9, 1.1, 1.1, 0.5);
           var capG = new THREE.Group();
-          snowCap(capG, 0, 1.24, 0, 0.34, 0.06, 0.3);
+          snowCap(capG, 0, 1.25, 0, 0.30, 0.095, 0.26);   // (lookdev R15) the mailbox cap was a flat plate at its old values — a slightly smaller footprint but a real dome's rise (round-9 audit)
           capG.position.set(4.6, 0, 8.9); capG.rotation.y = -2.6;
           scene.add(capG);
           snowTargets.flats.push({ x: 4.6, z: 8.9, y: 1.3, r: 0.3 });
@@ -5536,9 +5878,13 @@
           /* chimney on the back slope (all four main-street
              buildings since the chimney pass) */
           if (cfg.chimney) {
-            var chimB = new GeoBatch(stdMat(0x7a4a3a, 0.95));
+            var chimB = new GeoBatch(window.__ldChimneyMat ? window.__ldChimneyMat(0xffffff) : stdMat(0x7a4a3a, 0.95));   // (lookdev R12) coursed masonry (round-9 item 5)
             chimB.box(0.42, 1.3, 0.42, w * 0.22, ridgeY - 0.1, -d * 0.18);
             chimB.build(g);
+            var chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.56), stdMat(0x7d766c, 1));   // (lookdev R12) stone coping under the snow cap (round-9 item 5)
+            chimCap.position.set(w * 0.22, ridgeY + 0.585, -d * 0.18);
+            chimCap.castShadow = true;
+            g.add(chimCap);
             snowCap(g, w * 0.22, ridgeY + 0.6, -d * 0.18, 0.26, 0.06, 0.26);
             var chw4 = localToWorld(cfg.x, cfg.z, cfg.ry, w * 0.22, -d * 0.18);
             chimneyProxy(cfg.name || cfg.kind, chw4[0], ridgeY + 0.58, chw4[1]);
@@ -5566,6 +5912,8 @@
           if (cfg.gableFront) {
             stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.12, wallTop + 0.02, d / 2 + 0.3, 0, ridgeY + 0.1, d / 2 + 0.3, 0.03, STRING_WARM);
             stringLineLocal(cfg.x, cfg.z, cfg.ry, 0, ridgeY + 0.1, d / 2 + 0.3, w / 2 + 0.12, wallTop + 0.02, d / 2 + 0.3, 0.03, STRING_WARM);
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.12, wallTop + 0.02, -d / 2 - 0.3, 0, ridgeY + 0.1, -d / 2 - 0.3, 0.03, STRING_WARM);   // (lookdev R12) the back gable slopes too — the loop closes (round-9 item 7)
+            stringLineLocal(cfg.x, cfg.z, cfg.ry, 0, ridgeY + 0.1, -d / 2 - 0.3, w / 2 + 0.12, wallTop + 0.02, -d / 2 - 0.3, 0.03, STRING_WARM);   // (lookdev R12)
             stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.18, wallTop + 0.05, -d / 2, -w / 2 - 0.18, wallTop + 0.05, 0, 0.11, STRING_WARM);
             stringLineLocal(cfg.x, cfg.z, cfg.ry, -w / 2 - 0.18, wallTop + 0.05, 0, -w / 2 - 0.18, wallTop + 0.05, d / 2, 0.11, STRING_WARM);   // (lookdev R4) sagging swags (item 3)
             stringLineLocal(cfg.x, cfg.z, cfg.ry, w / 2 + 0.18, wallTop + 0.05, -d / 2, w / 2 + 0.18, wallTop + 0.05, 0, 0.11, STRING_WARM);
@@ -5687,11 +6035,11 @@
           // (chimney) a small stone stack on the nave's rear
           // slope — the sacristy stove pipe, in the town's
           // chimney registry like every dwelling
-          var chShaft = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.36), stdMat(0x6e6a63, 1));
+          var chShaft = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.36), window.__ldChimneyMat ? window.__ldChimneyMat(0xd8cfc4) : stdMat(0x6e6a63, 1));   // (lookdev R12) same masonry as the houses (round-9 item 5)
           chShaft.position.set(1.0, 3.74, -1.6);
           chShaft.castShadow = true; chShaft.receiveShadow = true;
           g.add(chShaft);
-          var chCap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.5), stdMat(0x59554e, 1));
+          var chCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.10, 0.56), stdMat(0x7d766c, 1));   // (lookdev R12) coping to match (round-9 item 5)
           chCap.position.set(1.0, 4.51, -1.6);
           chCap.castShadow = true;
           g.add(chCap);
@@ -5908,7 +6256,7 @@
             g.add(fig);
             // her snow: bowed head and both wing shoulders —
             // the slide-off egg animates these caps
-            statueCap(0, PY + 1.99, 0.10, 0.135, 0.05, 0.135);
+            statueCap(0, PY + 2.00, 0.10, 0.17, 0.065, 0.17);   // (lookdev R13) the head cap was unreadable at close range — wider and thicker (round-9 audit)
             statueCap(-0.30, PY + 1.80, -0.16, 0.12, 0.045, 0.12);
             statueCap(0.30, PY + 1.80, -0.16, 0.12, 0.045, 0.12);
             statueData.snowCaps = caps;
@@ -7568,7 +7916,7 @@
           if (!S2.path || !S2.path.getPointAt) return null;
           var pts = [], N = 240;
           for (var i = 0; i <= N; i++) { var p = S2.path.getPointAt(i / N); pts.push([+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)]); }
-          return { pts: pts, spiralStartU: S2.spiralStartU, spiralEndU: S2.spiralEndU, len: +S2.path.getLength().toFixed(1) };
+          return { pts: pts, spiralStartU: S2.spiralStartU, spiralEndU: S2.spiralEndU, moonCrossU: S2.moonCrossU == null ? null : +S2.moonCrossU.toFixed(4), len: +S2.path.getLength().toFixed(1) };
         },
         teamDir: function () {   // (santaflight) audit hook: model forward (+Z, deer end) vs path tangent — dot ~ +1 means deer lead
           if (!S2.team) return null;
@@ -8529,7 +8877,11 @@
            no longer stops at (-46, 19.9, -50): it flies all
            the way to the moon disc (front point 1.6 m town-
            side of moonPos) — see the fly-end note in
-           tickSanta2 for why there is no crossfade any more. */
+           tickSanta2 for why there is no crossfade any more.
+           (1225) superseded again by Miller's phone verdict:
+           ending AT the disc still read abrupt, so the leg
+           now crosses the face and arcs away — see the mPt
+           block below. */
         var pts = [new THREE.Vector3(S2_PARK.x, 0, S2_PARK.z),
           new THREE.Vector3(15.6, 0.9, 6.6), new THREE.Vector3(15.8, 2.2, 1.6),
           new THREE.Vector3(12.6, 3.6, -1.4), new THREE.Vector3(9.0, 5.0, 3.4)];
@@ -8542,12 +8894,33 @@
           pts.push(new THREE.Vector3(Math.cos(ha) * hr, hy, Math.sin(ha) * hr));
           if (hi === NSTEPS) helixEndIdx = pts.length - 1;
         }
-        var moonDir = moonPos.clone().normalize();
-        var moonFront = moonPos.clone().add(moonDir.clone().multiplyScalar(-1.6));
         pts.push(new THREE.Vector3(-6, 17.5, -8), new THREE.Vector3(-14, 18.5, -18),
           new THREE.Vector3(-24, 19.5, -30), new THREE.Vector3(-36, 20, -41),
-          new THREE.Vector3(-46, 19.9, -50), new THREE.Vector3(-54, 20, -54.5),
-          moonFront);
+          new THREE.Vector3(-46, 19.9, -50));
+        /* (1225) the moon leg no longer ENDS at the disc
+           (Miller's phone verdict: flying to the moon and
+           vanishing there read abrupt — a speck dissolving
+           on the spot). The team now CROSSES the moon's face
+           laterally as a silhouette, leaves by the far rim
+           and arcs away into the dark, shrinking and
+           dissolving as it recedes; the path ends far beyond
+           the moon, already gone. The crossing points are
+           built in the moon's own plane (mC = the disc's
+           front centre, mRight/mUp its in-plane axes, the
+           disc spans ±4.2) so the geometry is exact. */
+        var mToTown = moonPos.clone().multiplyScalar(-1).normalize();
+        var mRight = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), mToTown).normalize();
+        var mUp = new THREE.Vector3().crossVectors(mToTown, mRight).normalize();
+        var mC = moonPos.clone().add(mToTown.clone().multiplyScalar(1.6));
+        function mPt(r, u, back) {
+          return mC.clone().add(mRight.clone().multiplyScalar(r)).add(mUp.clone().multiplyScalar(u)).add(mToTown.clone().multiplyScalar(-(back || 0)));
+        }
+        pts.push(mPt(11, 1.8, 0),        // entry, off the near rim
+          mPt(3.5, 0.6, 0),              // on the face
+          mPt(-3.5, -0.2, 0),            // on the face, far half
+          mPt(-10, -1.0, 0),             // off the far rim
+          mPt(-15, -1.8, 12),            // arcing away, behind the moon's plane
+          mPt(-20, -3.0, 30));           // far dark — the dissolve completes out here
         var curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
         // where the drawing starts and ends, as path parameters
         // — located by sampling, not assumed
@@ -8562,6 +8935,7 @@
         }
         S2.spiralStartU = uNearPt(pts[helixBaseIdx]);   // first helix point (base of the tree)
         S2.spiralEndU = uNearPt(pts[helixEndIdx]);    // last helix point (tip of the tree)
+        S2.moonCrossU = uNearPt(mC);   // (1225) path parameter of the disc-centre crossing — the silhouette ramp in tickSanta2 is keyed to it
         return curve;
       }
       function s2BuildReturnPath() {
@@ -8579,8 +8953,31 @@
           new THREE.Vector3(-14, 13, -15), new THREE.Vector3(-8.5, 11.5, -6.5),
           new THREE.Vector3(-3, 11.2, -10.6), new THREE.Vector3(3.5, 11, -10.8),
           new THREE.Vector3(9.6, 10.2, -5.5), new THREE.Vector3(13.0, 6.8, 3.4),
-          new THREE.Vector3(11.8, 3.0, 12.6), new THREE.Vector3(12.2, 1.4, 11.6),
-          new THREE.Vector3(S2_PARK.x, 0, S2_PARK.z)];
+          /* (1225) the landing flare (Miller: the sleigh came
+             down nose-first into the snow). The old tail
+             dropped 3.0 m over the last ~4 m of travel — a
+             ~55° dive flown at full speed. The descent now
+             finishes out east, loops wide around the south of
+             the spot through a LEVEL turn (the three turn
+             points sit at 1.95/1.70/1.55 — a Catmull-Rom
+             tangent at a turn apex follows the chord of its
+             neighbours, so descending through the apex spikes
+             the path pitch; level points keep it at ~-3°),
+             then glides the last ~6 m at ~-13° along the
+             parked heading and ends 0.10 high, so 'settle'
+             can sink the last hand's breadth onto the runners.
+             Profile audited offline with the page's own three
+             r186: worst path pitch past u 0.90 is -17°, past
+             0.96 is -15°, no sample below y 0.10. The loop
+             stays over the open SE ground — no houses stand
+             at x>8, z>8; the pine (11.2, 9.0) is cleared by
+             ~4.9 m horizontally, the lamp (12.6, 7.6) by
+             ~4 m on the final leg. */
+          new THREE.Vector3(15.9, 4.4, 10.5), new THREE.Vector3(15.4, 3.1, 14.2),
+          new THREE.Vector3(14.0, 1.95, 17.9), new THREE.Vector3(12.9, 1.70, 18.8),
+          new THREE.Vector3(12.2, 1.55, 16.9), new THREE.Vector3(12.28, 1.05, 14.9),
+          new THREE.Vector3(12.37, 0.58, 12.9), new THREE.Vector3(12.43, 0.26, 11.6),
+          new THREE.Vector3(S2_PARK.x, 0.10, S2_PARK.z)];
         return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
       }
       /* ---- (round4) the moon fade (items 4+6): the team's
@@ -9048,9 +9445,26 @@
               ? (3.4 + 4.6 * smootherstep(Math.min(1, S.pathU / 0.08)))
               : 8.0)
             : (8.5 + 3.5 * Math.sin(Math.min(1, S.pathU) * Math.PI));
+          /* (1225) landing speed discipline (returnFly only):
+             the last ~14% of the path bleeds down to ~40%
+             speed, so the flare is flown at a walk, not at the
+             cruise the old tail dived with. The outbound leg's
+             constant-speed ruling is untouched. */
+          if (st === 'returnFly') {
+            var lz = Math.max(0, Math.min(1, (1 - S.pathU) / 0.14));
+            spd *= 0.40 + 0.60 * smootherstep(lz);
+          }
           if (!S.vanishHold) S.pathU += dt * spd / S.pathLen;
           var fu = Math.min(1, S.pathU);
           var fpos = S.path.getPointAt(fu), ftan = S.path.getTangentAt(fu);
+          /* (1225) final-approach pitch guard (returnFly):
+             inside the last 12% of the path the tangent's
+             nose-down component is capped at ~9° — whatever
+             the spline does, no landing frame can show the
+             team tipped into the snow. */
+          if (st === 'returnFly' && fu > 0.88 && ftan.y < -0.16) {
+            ftan = ftan.clone(); ftan.y = -0.16; ftan.normalize();
+          }
           var m = new THREE.Matrix4().lookAt(fpos, fpos.clone().add(ftan), new THREE.Vector3(0, 1, 0));
           var q = new THREE.Quaternion().setFromRotationMatrix(m);
           /* (santaflight) Matrix4.lookAt aims the local −Z axis
@@ -9108,11 +9522,23 @@
              smooth and finish ~2 m before the path does, so
              the unload below is of something already gone —
              no dive, no snap, and (item 6) no seam with the
-             spiral behind it either. */
+             spiral behind it either.
+             (1225) re-keyed by Miller's verdict on that
+             version — arriving AT the disc and dissolving on
+             the spot still read abrupt. The silhouette is now
+             keyed to the disc CROSSING (full black while on
+             the face, ramping over ~11 m of path either side)
+             and the dissolve belongs to the receding arc
+             beyond the moon: it starts 40 m out from the
+             path's end and completes 8 m before it, while the
+             team is still moving, already a far speck — no
+             frame where it is suddenly gone. */
           if (st === 'fly') {
             var rem = (1 - fu) * S.pathLen;
-            var sil = rem >= 16 ? 0 : Math.min(1, (16 - rem) / 7);
-            var fout = rem >= 7 ? 0 : Math.min(1, (7 - rem) / 5);
+            var dCross = (S.moonCrossU != null) ? (fu - S.moonCrossU) * S.pathLen : 1e9;
+            var silRaw = Math.max(0, Math.min(1, 1 - Math.abs(dCross) / 11));
+            var sil = silRaw * silRaw * (3 - 2 * silRaw);
+            var fout = rem >= 40 ? 0 : Math.min(1, (40 - rem) / 32);
             if (S.vanishHold) fout = Math.max(fout, Math.min(1, (now - S.vanishT0) / 1.4));
             if (sil > 0 || fout > 0 || (S.teamFout || 0) > 0) s2ApplyTeamFade(sil, fout);
             // (round4) the junction + fade audit series —
@@ -9139,7 +9565,12 @@
                  (round4) and by the time we get here the speck
                  has also faded to nothing through the silhouette
                  ramp above; the trail picture starts its single
-                 slow dissolve in the same moment. */
+                 slow dissolve in the same moment.
+                 (1225) the path now ends far BEYOND the moon:
+                 the crossing and the receding dissolve (above)
+                 have both completed en route, so this unload is
+                 of a team already fully faded at ~120 m — the
+                 probe below records that distance as the proof. */
               _s2v.copy(fpos); _s2v.y += 1.1; _s2v.project(camera);
               var vTop = _s2v.y;
               _s2v.copy(fpos); _s2v.y -= 1.1; _s2v.project(camera);
@@ -9151,7 +9582,12 @@
               s2TrailCommitAll(now);
               if (S.recallQueued) { S.recallQueued = false; s2BeginReturn(true, true); }
             } else {
-              S.team.position.set(S2_PARK.x, 0, S2_PARK.z);
+              /* (1225) keep the flare's end height (the path
+                 now ends 0.10 up): 'settle' sinks the team the
+                 last hand's breadth onto its runners instead of
+                 the old snap to ground level. */
+              S.team.position.set(S2_PARK.x, fpos.y, S2_PARK.z);
+              S.settleFromY = fpos.y;
               S.settleFrom = S.team.quaternion.clone();
               s2SetDeerClip('Idle', 0.4);
               s2Gold(S2_PARK.x, 1.0, S2_PARK.z, 18, 1.4, 1.0, 0.8);
@@ -9164,6 +9600,7 @@
           // parked yaw while the snow settles, never a snap
           var sk = smootherstep(Math.min(1, e / 1.4));
           S.team.quaternion.slerpQuaternions(S.settleFrom, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, S2_PARK.yaw, 0)), sk);
+          S.team.position.y = (S.settleFromY || 0) * (1 - sk);   // (1225) the light sink onto the runners, level with the swing
           if (e >= 1.4) s2SetState('dismount');
         } else if (st === 'away') {
           if (now - S.awaySince > 180) s2BeginReturn(false, false);   // idle three minutes: they come home on their own (no camera yank)
@@ -10862,7 +11299,7 @@
         updateFallingSnow(dt, perfNow);
         // (opt3-2) once the whole town is in, merge every static
         // snow cap/slab into one mesh per parent
-        if (townReady && !snowFinalized) { snowFinalized = true; finalizeSnow(); }
+        if (townReady && !snowFinalized) { snowFinalized = true; finalizeSnow(); gateTinyShadowCasters(); }
         if (townReady && !window.__ldPineSnowDone) { window.__ldPineSnowDone = true; if (window.__ldInstallPineSnow) window.__ldInstallPineSnow(); }
         if (townReady && !window.__LD2) { window.__LD2 = { scene: scene, camera: camera, renderer: renderer, moon: moonLight }; }
         if (townReady && !window.__ldR4Done) { window.__ldR4Done = true; if (window.__ldTreeSolid) window.__ldTreeSolid(); if (window.__ldOrbitDust) window.__ldOrbitDust(); if (window.__ldFlats) window.__ldFlats(); if (window.__ldWireSockets) window.__ldWireSockets(); }
@@ -10891,6 +11328,12 @@
         snowFallMat.uniforms.uOpacity.value += ((0.96 * fwDim) - snowFallMat.uniforms.uOpacity.value) * (1 - Math.pow(0.01, dt));
         snow.material.uniforms.uOpacity.value += ((0.92 * (fwDim < 1 ? 0.45 : 1.0)) - snow.material.uniforms.uOpacity.value) * (1 - Math.pow(0.01, dt));
         tickFwFx(perfNow);   // (fwbig) shockwave rings + ground glow ride the same clock
+        // (build 1224 follow-perf) shadow refresh cadence: every
+        // 2nd frame (frameCount is this frame's index — it is
+        // incremented after the render below). Static casters'
+        // shadow content is identical between refreshes; see the
+        // note at the renderer setup.
+        if ((frameCount & 1) === 0) renderer.shadowMap.needsUpdate = true;
         applyCamera(dt);
         updateLyrics(perfNow);
         tickBeat(perfNow, dt);
