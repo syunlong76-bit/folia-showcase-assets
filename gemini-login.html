@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gemini 登录</title>
+<style>
+  body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#0b0e14;color:#e8ecf1;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .box{padding:24px;text-align:center;max-width:340px}
+  h1{font-size:20px;font-weight:600;margin:0 0 10px}
+  p{font-size:14px;color:#9aa7b5;line-height:1.6;margin:0 0 26px}
+  a.btn{display:block;background:#1a73e8;color:#fff;text-decoration:none;font-size:17px;font-weight:600;padding:16px 20px;border-radius:14px}
+  a.btn:active{background:#1765cc}
+  .tip{margin-top:22px;font-size:12px;color:#5f6b7a;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Gemini 登录授权</h1>
+  <p>点下面的按钮，用你的谷歌账号登录并一路点「允许」。授权完页面会给出一串代码，把代码发回给 Muse。</p>
+  <a class="btn" href="https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com&code_challenge=gKBOEimLYJrdeie4Ran6jUR3JXJgGfkRc407k92Rw54&code_challenge_method=S256&prompt=consent&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.profile+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcclog+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fexperimentsandconfigs+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Faicode+openid&state=MSi2X4lxUEZmS_yyFz8HLA">点我登录 Gemini</a>
+  <div class="tip">要是按钮点了页面打不开，先把 Karing 开上再点（谷歌要走你的节点）。</div>
+</div>
+</body>
+</html>
