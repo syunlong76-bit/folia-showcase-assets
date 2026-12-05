@@ -103,6 +103,9 @@
   function preheatTextures(){
     if (preheated) return;
     preheated = true;
+    preheatPass();
+  }
+  function preheatPass(){
     var sc = new THREE.Scene();
     var cam2 = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
     cam2.position.z = 5;
@@ -117,14 +120,33 @@
       n++;
       sc.add(ms); geos.push(g); mats.push(mt);
     }
-    if (!n){ preheated = false; return; }
-    var rt = new THREE.WebGLRenderTarget(256, 256);
-    renderer.setRenderTarget(rt);
-    renderer.render(sc, cam2);
-    renderer.setRenderTarget(null);
-    rt.dispose();
+    if (n){
+      var rt = new THREE.WebGLRenderTarget(256, 256);
+      renderer.setRenderTarget(rt);
+      renderer.render(sc, cam2);
+      renderer.setRenderTarget(null);
+      rt.dispose();
+    }
     geos.forEach(function(g){ g.dispose(); });
     mats.forEach(function(m){ m.dispose(); });
+    // SAMPLE FIX (round 10): also pre-compile the open spread's
+    // shader variants while the card is still closed. The fire
+    // point light joins the scene's light set the moment the
+    // pages first become visible; without this pass every
+    // standard material recompiles on that first airborne frame
+    // (and any late interior textures upload in the same frame)
+    // -- a long frame that can present as a black flash on
+    // device, in both directions (the close swing re-renders the
+    // same variants under motion). Compiling draws nothing, and
+    // visibility is restored before returning, so the closed card
+    // on screen is untouched. Runs again whenever a new interior
+    // finishes building (see finishInteriorBuild).
+    if (renderer.compile && typeof leftPage !== 'undefined' && leftPage){
+      var pvL = leftPage.visible, pvR = rightPage.visible, pvS = spine.visible;
+      leftPage.visible = true; rightPage.visible = true; spine.visible = true;
+      try { renderer.compile(scene, camera); } catch (e) {}
+      leftPage.visible = pvL; rightPage.visible = pvR; spine.visible = pvS;
+    }
   }
 
   // Alpha bounding boxes (measured from the art, alpha > 4/255):
@@ -445,7 +467,7 @@
     var g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 768);
     g.fillStyle = '#000';
-    var MSX = 512 / 10, MSY = 768 / 15;
+    var MSX = 512 / 10, MSY = 768 / 13.4;
     function MX(u){ return 256 + u * MSX; }
     function MY(u){ return 384 - u * MSY; }
     g.beginPath();
@@ -457,7 +479,18 @@
     g.closePath(); g.fill();
     return new THREE.CanvasTexture(c);
   })();
-  var mask = new THREE.Mesh(new THREE.PlaneGeometry(10, 15, 40, 56),
+  // SAMPLE FIX (round 10): the mask plane is 10x13.4, not 10x15.
+  // The round-9 clamp pulled every art layer inside the card
+  // silhouette (+-6.44), so the mask's guard margin no longer
+  // needs the old +-1.05 in Y -- and the oversized plane had
+  // become a defect of its own: its depth-only footprint extends
+  // +-7.5 in Y, so mid-flip it depth-eats a strip of floor /
+  // backdrop past the card's top and bottom edges (measured this
+  // round: the entire residual band overshoot after the squash).
+  // At 13.4 its edge sits 0.22 past the board silhouette, inside
+  // the squash loop's candidate set; the arch is rasterised in
+  // the same unit space (MSY above), so the window is unchanged.
+  var mask = new THREE.Mesh(new THREE.PlaneGeometry(10, 13.4, 40, 50),
     new THREE.MeshBasicMaterial({ colorWrite:false, depthWrite:true, side: THREE.DoubleSide,
       alphaMap: maskAlphaTex, alphaTest: 0.5 }));
   mask.position.z = 1.45;
@@ -1324,6 +1357,7 @@
     interiorGroup.__cv = st.myCv;
     leftPage.add(interiorGroup);
     winSnowMat = st.winSnowMat;
+    preheatPass();   // SAMPLE (round 10): upload + compile the new interior before first open
     if (buildInteriorFx) buildInteriorFx();
     stackDrop('interior');
     stackWalk(interiorGroup, 'interior',
@@ -1603,7 +1637,7 @@
   // get fresh normals per frame; extruded / shape geometries keep
   // their authored normals (recomputing on non-indexed geometry
   // would facet the bevels).
-  var bendEntries = [], bendForGroup = null, lastBendA = -1;
+  var bendEntries = [], bendForGroup = null, lastBendA = -1, bendACur = 0;
   function collectBend(){
     bendEntries = [];
     coverInner.traverse(function(o){
@@ -1627,6 +1661,7 @@
     // 0.62 (~8%) keeps the wide card-stock arc and thins the
     // edge-on silhouette.
     var A = 0.62 * Math.pow(Math.sin(Math.PI * p), 0.9);
+    bendACur = A;
     window.__bendA = Math.round(A * 1000) / 1000;
     if (Math.abs(A - lastBendA) < 0.0004) return;
     lastBendA = A;
@@ -1644,6 +1679,98 @@
       pos.needsUpdate = true;
       if (en.renorm) en.geo.computeVertexNormals();
     }
+  }
+
+  // ================= SAMPLE FIX (round 10): airborne page containment =================
+  // Miller's slow-drag verdict, third round on the same symptom:
+  // mid-flip the turning page stands TALLER than the book -- its
+  // silhouette pokes past the static body's top and bottom edges
+  // (dark slabs in his captures at ~36 / ~86 / ~99 degrees). The
+  // round-9 clamp only trimmed the art planes' bleed, and the
+  // round-8 z-ease only removed the 0.72 tunnel offset; neither
+  // touches the real mechanism, measured this round by rendering
+  // the frozen pose three ways (full / cover hidden / book
+  // hidden) and counting cover pixels outside the static band:
+  // the page is a rigid sheet swinging on a vertical spine, so
+  // mid-swing its free edge rides up to ~7.5 units closer to the
+  // camera than the spine plane and PERSPECTIVE MAGNIFIES the
+  // whole sheet (baseline: 21k pixels outside the band at
+  // p=0.08, 16k at p=0.2, 2.1k at edge-on; every sheet of the
+  // stack contributes -- back plate, board, art layers, liner --
+  // plus the depth mask eats a strip below the band). No single
+  // mesh is rogue, so no mesh gets trimmed: instead the sheet's
+  // Y is scaled by the exact factor that puts its projected
+  // silhouette back inside the static band, computed closed-loop
+  // from the live camera each frame (project the stack's top /
+  // bottom edge candidates and the page boards' band, take the
+  // ratio). The factor is 1 whenever the sheet is not magnified,
+  // and a window keeps it exactly 1 at the closed rest pose, so
+  // the approved closed still is bit-identical; only the airborne
+  // phase is compensated. Gesture and spring parameters are not
+  // touched (k=130, d=19.5 stand).
+  var squashVec = new THREE.Vector3();
+  function squashProjY(obj, x, y, z){
+    squashVec.set(x, y, z);
+    obj.localToWorld(squashVec);
+    squashVec.project(camera);
+    return squashVec.y;
+  }
+  var SQUASH_XS = [-3.78, -2.5, -1.25, 0, 1.25, 2.5, 3.78];
+  function applyCoverSquash(){
+    var p = THREE.MathUtils.clamp(-ang.v / Math.PI, 0, 1);
+    // Window: exactly 1 at the closed rest pose (approved still
+    // untouched), fully engaged by p=0.055 -- from the first
+    // degrees the sheet is airborne and edge-flush with the body
+    // is the natural look (the factor lands the sheet ON the
+    // band, it does not shrink it past the body).
+    var wIn = THREE.MathUtils.smoothstep(p, 0.008, 0.055);
+    if (wIn <= 0 || !readyFlag){ coverInner.scale.y = 1; return; }
+    coverInner.scale.y = 1;
+    scene.updateMatrixWorld(true);
+    camera.updateMatrixWorld();
+    var bandTop = -Infinity, bandBot = Infinity, v;
+    [leftBoard, rightBoard].forEach(function(bd){
+      [-3.78, 3.78].forEach(function(x){
+        v = squashProjY(bd, x, 6.48, 0.19); if (v > bandTop) bandTop = v;
+        v = squashProjY(bd, x, -6.48, 0.19); if (v < bandBot) bandBot = v;
+        v = squashProjY(bd, x, 6.48, -0.03); if (v > bandTop) bandTop = v;
+        v = squashProjY(bd, x, -6.48, -0.03); if (v < bandBot) bandBot = v;
+      });
+    });
+    v = squashProjY(spine, 0, 6.45, 0.17); if (v > bandTop) bandTop = v;
+    v = squashProjY(spine, 0, -6.45, 0.17); if (v < bandBot) bandBot = v;
+    var covTop = -Infinity, covBot = Infinity, A = bendACur;
+    function cand(x, y, z){
+      var u = (x + 3.75) / 7.5; u = u < 0 ? 0 : u > 1 ? 1 : u;
+      var s = Math.sin(Math.PI * Math.pow(u, 1.12));
+      var bx = x - A * 0.10 * s * u, bz = z + A * s;
+      var pr = squashProjY(coverInner, bx, y, bz);
+      if (y > 0){ if (pr > covTop) covTop = pr; } else if (pr < covBot) covBot = pr;
+    }
+    SQUASH_XS.forEach(function(x){
+      cand(x, 6.48, board.position.z + 0.15); cand(x, -6.48, board.position.z + 0.15);
+      cand(x, 6.48, board.position.z - 0.03); cand(x, -6.48, board.position.z - 0.03);
+    });
+    [-3.75, 0, 3.75].forEach(function(x){
+      cand(x, 6.45, back.position.z); cand(x, -6.45, back.position.z);
+      cand(x, 6.45, liner.position.z); cand(x, -6.45, liner.position.z);
+      cand(x, 6.45, aging.position.z); cand(x, -6.45, aging.position.z);
+    });
+    [-3.74, 0, 3.74].forEach(function(x){
+      cand(x, 6.44, 1.40); cand(x, -6.44, 1.40);
+    });
+    // the depth mask is invisible but its depth footprint counts:
+    // keep its (round-10 shortened) edge inside the band too
+    [-5, -2.5, 0, 2.5, 5].forEach(function(x){
+      cand(x, 6.70, mask.position.z); cand(x, -6.70, mask.position.z);
+    });
+    if (!(covTop > 0) || !(covBot < 0) || !(bandTop > 0) || !(bandBot < 0)){
+      coverInner.scale.y = 1; return;
+    }
+    var sNeed = Math.min(1, bandTop / covTop, bandBot / covBot);
+    var s = 1 - (1 - sNeed * 0.985) * wIn;
+    coverInner.scale.y = THREE.MathUtils.clamp(s, 0.6, 1);
+    window.__squash = Math.round(coverInner.scale.y * 1000) / 1000;
   }
 
   // ================= SAMPLE FIX (round 7): layer lock =================
@@ -2017,6 +2144,7 @@
     eggTick(dt);
     applyStackLock(dt);
     applyBend();
+    applyCoverSquash();
     renderer.render(scene, camera);
     if (!window.__ready && readyFlag){
       window.__ready = true;

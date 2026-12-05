@@ -40,7 +40,12 @@
   #gl{ position:absolute; inset:0; cursor:grab; }
   #gl:active{ cursor:grabbing; }
   #gl canvas{ display:block; }
-  #grain{ position:fixed; inset:0; z-index:2; pointer-events:none; opacity:.5; mix-blend-mode:multiply;
+  /* SAMPLE FIX (round 10): no mix-blend-mode over the WebGL canvas.
+     A full-screen blended overlay forces the compositor to blend
+     the canvas layer every frame; on iOS that layer path is a
+     known black-flash source during animation. The grain now rides
+     as plain low-alpha noise (same SVG, same opacity). */
+  #grain{ position:fixed; inset:0; z-index:2; pointer-events:none; opacity:.5;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.5 0 0 0 0 0.42 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
   #to{ position:fixed; left:0; right:0; bottom:8.6vh; z-index:5; text-align:center;
     color:#e8dfc9; font-size:15px; letter-spacing:.55em; text-indent:.55em;
