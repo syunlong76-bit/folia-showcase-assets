@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>晴天 · 羊毛毡歌词舞台</title>
+<style>
+  :root{
+    --felt-cream:#f7efdc;
+    --felt-ink:#5a4028;
+    --felt-amber:#e8a33d;
+    --stitch:rgba(146,104,58,.55);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#2c3436;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  #stage{position:fixed;inset:0;perspective:1300px;perspective-origin:50% 42%;background:#2c3436}
+  .act{position:absolute;inset:0;overflow:hidden;opacity:0;visibility:hidden;transform-origin:50% 100%;
+       transition:transform 1.6s cubic-bezier(.23,1.15,.36,1),opacity 1.15s ease,visibility 0s linear 1.6s}
+  .act img{width:100%;height:100%;object-fit:cover;display:block}
+  @media (orientation:portrait){
+    .act[data-act="3"] img{object-position:68% 50%}
+    .act[data-act="0"] img{object-position:58% 50%}
+  }
+  .act.kb1 img{animation:kbA 26s ease-in-out infinite alternate}
+  .act.kb2 img{animation:kbB 30s ease-in-out infinite alternate}
+  @keyframes kbA{from{transform:scale(1.03) translate(0,0)}to{transform:scale(1.12) translate(-1.6%,-1.2%)}}
+  @keyframes kbB{from{transform:scale(1.11) translate(1.4%,0.8%)}to{transform:scale(1.03) translate(-0.6%,-0.4%)}}
+  .act.from-below{transform:rotateX(56deg) translateY(5%) scale(.95);opacity:0}
+  .act.active{opacity:1;visibility:visible;transform:rotateX(0deg) translateY(0) scale(1);z-index:2;
+       transition:transform 1.6s cubic-bezier(.23,1.15,.36,1),opacity .9s ease,visibility 0s}
+  .act.leaving{opacity:0;visibility:visible;transform:rotateX(-9deg) scale(.965);z-index:1;
+       transition:transform 1.3s ease,opacity 1.1s ease,visibility 0s linear 1.3s}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;
+       box-shadow:inset 0 0 150px rgba(24,18,10,.36),inset 0 0 46px rgba(24,18,10,.16)}
+
+  /* 幕名布签 */
+  #actTag{position:fixed;top:calc(env(safe-area-inset-top,0px) + 18px);left:50%;transform:translateX(-50%) rotate(-1.2deg);
+       z-index:8;background:var(--felt-cream);color:var(--felt-ink);font-size:13px;letter-spacing:.35em;text-indent:.35em;
+       padding:7px 16px 7px 16px;border-radius:9px;opacity:0;transition:opacity .6s ease;pointer-events:none;
+       box-shadow:0 3px 10px rgba(20,14,6,.35)}
+  #actTag::after{content:"";position:absolute;inset:3px;border:1.5px dashed var(--stitch);border-radius:6px;pointer-events:none}
+  #actTag.show{opacity:.96}
+
+  /* 歌词毛毡布签 */
+  #lyricTag{position:fixed;left:50%;bottom:19%;transform:translateX(-50%) rotate(-.8deg);z-index:9;
+       max-width:88vw;background:var(--felt-cream);border-radius:14px;padding:15px 22px 17px;
+       box-shadow:0 8px 24px rgba(20,14,6,.4),inset 0 0 22px rgba(190,150,90,.18);
+       transition:opacity .5s ease,transform .5s ease}
+  #lyricTag::before{content:"";position:absolute;inset:0;border-radius:14px;opacity:.5;pointer-events:none;
+       background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.33 0 0 0 0 0.18 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+  #lyricTag::after{content:"";position:absolute;inset:5px;border:2px dashed var(--stitch);border-radius:10px;pointer-events:none}
+  #lyricTag.hide{opacity:0;transform:translateX(-50%) translateY(10px) rotate(-.8deg);pointer-events:none}
+  #lyricText{position:relative;font-size:clamp(19px,5.4vw,27px);font-weight:600;letter-spacing:.06em;line-height:1.5;
+       text-align:center;color:var(--felt-ink);white-space:nowrap}
+  #lyricText .ch{opacity:.32;transition:opacity .18s ease,color .18s ease}
+  #lyricText .ch.sung{opacity:1}
+  #lyricText .ch.now{opacity:1;color:#c47b16;text-shadow:0 0 9px rgba(232,163,61,.75)}
+  @media (orientation:landscape){
+    #lyricTag{bottom:16%}
+    #lyricText{font-size:clamp(17px,3.4vw,25px)}
+  }
+
+  /* 底部控制 */
+  #controls{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;align-items:center;gap:12px;
+       padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 12px);
+       background:linear-gradient(transparent,rgba(18,14,8,.45))}
+  #playBtn{flex:0 0 auto;width:46px;height:46px;border-radius:50%;border:none;cursor:pointer;position:relative;
+       background:var(--felt-cream);color:var(--felt-ink);font-size:19px;line-height:1;
+       box-shadow:0 4px 12px rgba(10,8,4,.45)}
+  #playBtn::after{content:"";position:absolute;inset:4px;border:1.5px dashed var(--stitch);border-radius:50%;pointer-events:none}
+  #track{flex:1 1 auto;height:22px;display:flex;align-items:center;cursor:pointer}
+  #trackLine{position:relative;width:100%;height:6px;border-radius:3px;background:rgba(247,239,220,.35);
+       box-shadow:inset 0 1px 2px rgba(10,8,4,.4)}
+  #trackFill{position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:3px;background:var(--felt-amber)}
+  #trackFill::after{content:"";position:absolute;right:-5px;top:50%;transform:translateY(-50%);
+       width:11px;height:11px;border-radius:50%;background:var(--felt-cream);box-shadow:0 1px 4px rgba(10,8,4,.5)}
+  #timeLab{flex:0 0 auto;color:rgba(247,239,220,.92);font-size:12px;font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
+  #dots{flex:0 0 auto;display:flex;gap:7px}
+  #dots button{width:11px;height:11px;border-radius:50%;border:1.5px solid rgba(247,239,220,.75);
+       background:transparent;cursor:pointer;padding:0}
+  #dots button.on{background:var(--felt-amber);border-color:var(--felt-amber)}
+
+  /* 常驻错误面 */
+  #errBox{position:fixed;top:0;left:0;right:0;z-index:99;display:none;background:rgba(165,20,20,.94);color:#fff;
+       font:12px/1.55 ui-monospace,Menlo,monospace;padding:8px 12px;white-space:pre-wrap;word-break:break-all;max-height:42vh;overflow:auto}
+  #errBox.show{display:block}
+</style>
+</head>
+<body>
+<div id="errBox"></div>
+<div id="stage">
+  <div class="act kb1" data-act="0"><img src="felt-stage-assets/act1-campus.webp" alt="开场·晴天校园" decoding="async"></div>
+  <div class="act kb2" data-act="1"><img src="felt-stage-assets/act2-swing.webp" alt="秋千与教室" decoding="async"></div>
+  <div class="act kb1" data-act="2"><img src="felt-stage-assets/act3-rain.webp" alt="雨幕" decoding="async"></div>
+  <div class="act kb2" data-act="3"><img src="felt-stage-assets/act4-farewell.webp" alt="放晴·告别" decoding="async"></div>
+</div>
+<div id="vignette"></div>
+<div id="actTag"></div>
+<div id="lyricTag" class="hide"><div id="lyricText"></div></div>
+
+<div id="controls">
+  <button id="playBtn" aria-label="播放/暂停">❚❚</button>
+  <div id="track"><div id="trackLine"><div id="trackFill"></div></div></div>
+  <div id="dots">
+    <button data-seek="0" aria-label="第一幕"></button>
+    <button data-seek="1" aria-label="第二幕"></button>
+    <button data-seek="2" aria-label="第三幕"></button>
+    <button data-seek="3" aria-label="第四幕"></button>
+  </div>
+  <div id="timeLab">0:00 / 4:29</div>
+</div>
+
+<script>
+"use strict";
+/* ---------- 常驻错误面 ---------- */
+var errBox=document.getElementById('errBox'),errs=[];
+function showErr(msg){errs.push(msg);errBox.textContent='⚠ '+errs.join('\n⚠ ');errBox.classList.add('show');}
+window.addEventListener('error',function(e){showErr((e.message||'script error')+(e.filename?' @ '+e.filename+':'+e.lineno:''));},true);
+window.addEventListener('unhandledrejection',function(e){showErr('promise: '+(e.reason&&e.reason.message||e.reason));});
+document.querySelectorAll('img').forEach(function(im){
+  im.addEventListener('error',function(){showErr('图片加载失败: '+im.getAttribute('src'));});
+});
+
+/* ---------- 数据：幕与歌词时间轴（近似，样板验证用） ---------- */
+var TOTAL=269;
+var ACTS=[
+  {name:'开场 · 晴天校园',start:0,end:59},
+  {name:'秋千与教室',start:59,end:105},
+  {name:'雨幕',start:105,end:188},
+  {name:'放晴 · 告别',start:188,end:269}
+];
+var LINES=[
+  {t0:14.0,t1:23.5,text:'故事的小黄花 从出生那年就飘着'},
+  {t0:23.5,t1:33.0,text:'童年的荡秋千 随记忆一直晃到现在'},
+  {t0:33.0,t1:44.0,text:'吹着前奏 望着天空 我想起花瓣试着掉落'},
+  {t0:44.0,t1:51.5,text:'为你翘课的那一天 花落的那一天'},
+  {t0:51.5,t1:59.0,text:'教室的那一间 我怎么看不见'},
+  {t0:59.0,t1:66.5,text:'消失的下雨天 我好想再淋一遍'},
+  {t0:66.5,t1:74.5,text:'没想到 失去的勇气我还留着'},
+  {t0:74.5,t1:83.5,text:'好想再问一遍 你会等待还是离开'},
+  {t0:83.5,t1:94.5,text:'刮风这天 我试过握着你手'},
+  {t0:94.5,t1:105.0,text:'但偏偏 雨渐渐 大到我看你不见'},
+  {t0:105.0,t1:116.0,text:'还要多久 我才能在你身边'},
+  {t0:116.0,t1:127.5,text:'等到放晴的那天 也许我会比较好一点'},
+  {t0:150.0,t1:161.5,text:'从前从前 有个人爱你很久'},
+  {t0:161.5,t1:173.5,text:'但偏偏 风渐渐 把距离吹得好远'},
+  {t0:173.5,t1:188.0,text:'好不容易 又能再多爱一天'},
+  {t0:188.0,t1:199.5,text:'但故事的最后 你好像还是说了拜拜'},
+  {t0:199.5,t1:211.0,text:'刮风这天 我试过握着你手'},
+  {t0:211.0,t1:222.5,text:'但偏偏 雨渐渐 大到我看你不见'},
+  {t0:222.5,t1:238.0,text:'等到放晴的那天 也许我会比较好一点'}
+];
+
+/* ---------- 状态 ---------- */
+var actEls=[].slice.call(document.querySelectorAll('.act'));
+var lyricTag=document.getElementById('lyricTag'),lyricText=document.getElementById('lyricText');
+var actTag=document.getElementById('actTag');
+var playBtn=document.getElementById('playBtn'),trackFill=document.getElementById('trackFill');
+var timeLab=document.getElementById('timeLab');
+var dotBtns=[].slice.call(document.querySelectorAll('#dots button'));
+var state={t:0,playing:true,act:-1,line:-1,char:-2,lastTs:0,tagTimer:0};
+
+function fmt(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}
+function actAt(t){for(var i=0;i<ACTS.length;i++){if(t<ACTS[i].end)return i;}return ACTS.length-1;}
+function lineAt(t){for(var i=0;i<LINES.length;i++){if(t>=LINES[i].t0&&t<LINES[i].t1)return i;}return -1;}
+
+function showActTag(i){
+  actTag.textContent=ACTS[i].name;actTag.classList.add('show');
+  clearTimeout(state.tagTimer);
+  state.tagTimer=setTimeout(function(){actTag.classList.remove('show');},3600);
+}
+function goAct(i,instant){
+  if(i===state.act)return;
+  var prev=state.act;state.act=i;
+  var el=actEls[i];
+  if(instant||prev<0){
+    actEls.forEach(function(e,j){e.classList.remove('active','leaving','from-below');if(j!==i)e.style.visibility='hidden';});
+    el.classList.add('active');el.style.visibility='';
+  }else{
+    var old=actEls[prev];
+    el.classList.remove('leaving');el.classList.add('from-below');el.style.visibility='visible';
+    void el.offsetWidth; /* reflow 后再展开 */
+    el.classList.remove('from-below');el.classList.add('active');
+    old.classList.remove('active');old.classList.add('leaving');
+    setTimeout(function(){old.classList.remove('leaving');old.style.visibility='hidden';},1500);
+  }
+  dotBtns.forEach(function(b,j){b.classList.toggle('on',j===i);});
+  showActTag(i);
+  /* 预加载下一幕 */
+  if(i+1<actEls.length){var im=new Image();im.src=actEls[i+1].querySelector('img').getAttribute('src');}
+}
+function fitLine(){
+  var base=window.innerHeight>window.innerWidth?Math.min(27,window.innerWidth*0.054):Math.min(25,window.innerWidth*0.034);
+  var size=base;lyricText.style.fontSize=size+'px';
+  var maxW=Math.min(window.innerWidth*0.88,720)-46;
+  while(size>14&&lyricText.scrollWidth>maxW){size-=1;lyricText.style.fontSize=size+'px';}
+}
+function setLine(i){
+  state.line=i;state.char=-2;
+  if(i<0){lyricTag.classList.add('hide');lyricText.innerHTML='';return;}
+  var txt=LINES[i].text,html='';
+  for(var k=0;k<txt.length;k++){html+='<span class="ch">'+(txt[k]===' '?'&nbsp;':txt[k])+'</span>';}
+  lyricText.innerHTML=html;lyricTag.classList.remove('hide');fitLine();
+}
+window.addEventListener('resize',function(){if(state.line>=0)fitLine();});
+function render(){
+  var t=state.t;
+  var ai=actAt(t);if(ai!==state.act)goAct(ai,false);
+  var li=lineAt(t);if(li!==state.line)setLine(li);
+  if(li>=0){
+    var L=LINES[li],p=(t-L.t0)/(L.t1-L.t0),idx=Math.floor(p*L.text.length);
+    if(idx!==state.char){
+      state.char=idx;
+      var spans=lyricText.children;
+      for(var k=0;k<spans.length;k++){
+        spans[k].className='ch'+(k<idx?' sung':(k===idx?' now':''));
+      }
+    }
+  }
+  trackFill.style.width=(t/TOTAL*100)+'%';
+  timeLab.textContent=fmt(t)+' / '+fmt(TOTAL);
+}
+function loop(ts){
+  if(state.playing){
+    if(state.lastTs)state.t+=(ts-state.lastTs)/1000;
+    if(state.t>=TOTAL){state.t=TOTAL;state.playing=false;playBtn.textContent='↻';}
+    render();
+  }
+  state.lastTs=ts;
+  requestAnimationFrame(loop);
+}
+
+/* ---------- 控件 ---------- */
+playBtn.addEventListener('click',function(){
+  if(state.t>=TOTAL){state.t=0;state.act=-1;state.line=-1;}
+  state.playing=!state.playing;
+  playBtn.textContent=state.playing?'❚❚':'▶';
+  state.lastTs=0;
+});
+document.getElementById('track').addEventListener('click',function(e){
+  var r=document.getElementById('trackLine').getBoundingClientRect();
+  var p=(e.clientX-r.left)/r.width;state.t=Math.min(TOTAL,Math.max(0,p*TOTAL));
+  state.act=-1;state.line=-1;render();
+});
+dotBtns.forEach(function(b){
+  b.addEventListener('click',function(){
+    state.t=ACTS[+b.getAttribute('data-seek')].start+0.01;
+    state.act=-1;state.line=-1;render();
+  });
+});
+
+/* ---------- 截图/调试钩子（?t=秒 定格，?mid=幕序 转场中帧） ---------- */
+var qs=new URLSearchParams(location.search);
+if(qs.has('t')){
+  state.t=parseFloat(qs.get('t'))||0;state.playing=false;playBtn.textContent='▶';
+  goAct(actAt(state.t),true);render();
+}else{
+  goAct(0,true);render();
+  requestAnimationFrame(loop);
+}
+if(qs.has('mid')){
+  var mi=parseInt(qs.get('mid'),10);
+  if(mi>0&&mi<actEls.length){
+    state.playing=false;
+    actEls.forEach(function(e){e.classList.remove('active','leaving','from-below');e.style.visibility='hidden';});
+    var cur=actEls[mi-1],nxt=actEls[mi];
+    cur.style.visibility='visible';cur.style.opacity='.55';cur.style.transform='rotateX(-5deg) scale(.98)';
+    nxt.style.visibility='visible';nxt.style.opacity='.85';nxt.style.transform='rotateX(30deg) translateY(2.5%) scale(.97)';nxt.style.zIndex=2;
+    state.act=mi;showActTag(mi);
+  }
+}
+/* 看门狗：首图 15 秒未就绪则报错上屏 */
+setTimeout(function(){
+  var im=actEls[0].querySelector('img');
+  if(!im.complete||im.naturalWidth===0)showErr('首幕图片 15 秒未加载完成: '+im.getAttribute('src'));
+},15000);
+</script>
+</body>
+</html>
