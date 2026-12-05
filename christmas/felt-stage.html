@@ -78,14 +78,56 @@
        background:transparent;cursor:pointer;padding:0}
   #dots button.on{background:var(--felt-amber);border-color:var(--felt-amber)}
 
-  /* 常驻错误面 */
-  #errBox{position:fixed;top:0;left:0;right:0;z-index:99;display:none;background:rgba(165,20,20,.94);color:#fff;
-       font:12px/1.55 ui-monospace,Menlo,monospace;padding:8px 12px;white-space:pre-wrap;word-break:break-all;max-height:42vh;overflow:auto}
+  /* 错误面 v2：去重合并 / 过滤无信息量错误 / 最多 3 条 / 可关闭 / 避开顶部内容 */
+  #errBox{position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);left:10px;right:10px;z-index:99;display:none;
+       background:rgba(168,60,46,.97);color:#fff;font-size:12.5px;line-height:1.55;padding:9px 36px 9px 12px;border-radius:8px;
+       box-shadow:0 4px 16px rgba(60,20,10,.3)}
   #errBox.show{display:block}
+  #errBox .erow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #errBox .emore{opacity:.85;font-size:11.5px}
+  #errClose{position:absolute;top:1px;right:3px;width:32px;height:32px;border:none;background:transparent;color:#fff;font-size:16px;line-height:1;cursor:pointer}
 </style>
 </head>
 <body>
-<div id="errBox"></div>
+<div id="errBox"><button id="errClose" aria-label="关闭">✕</button><div id="errRows"></div></div>
+<script>
+/* ---------- 错误面 v2（与 felt-models.html 同一份实现） ----------
+   规则：同类错误去重合并计数；过滤跨域 "Script error." 这类无信息量条目与空资源错误；
+   最多同时显示 3 条，其余折叠计数；可点 ✕ 关闭；位置避开页面顶部内容。 */
+(function () {
+  var box = document.getElementById('errBox'), rows = document.getElementById('errRows');
+  var list = [], seen = {}, dismissed = false;
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function norm(m) { return String(m || '').replace(/\?\S+/g, '').replace(/:\d+(?::\d+)?/g, '').trim().slice(0, 120); }
+  function render() {
+    if (dismissed || !list.length) { box.classList.remove('show'); return; }
+    var html = '';
+    list.slice(0, 3).forEach(function (it) { html += '<div class="erow">⚠ ' + esc(it.msg) + (it.n > 1 ? '（×' + it.n + '）' : '') + '</div>'; });
+    if (list.length > 3) html += '<div class="erow emore">…另有 ' + (list.length - 3) + ' 条错误</div>';
+    rows.innerHTML = html;
+    box.classList.add('show');
+  }
+  window.showErr = function (msg) {
+    msg = String(msg == null ? '' : msg).trim();
+    if (!msg) return;
+    if (/^script error\.?$/i.test(msg)) return;
+    var key = norm(msg);
+    if (seen[key]) { seen[key].n++; render(); return; }
+    var it = { msg: msg, n: 1 }; seen[key] = it; list.push(it); render();
+  };
+  document.getElementById('errClose').addEventListener('click', function () { dismissed = true; box.classList.remove('show'); });
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window && t.tagName) {
+      var src = t.getAttribute && (t.getAttribute('src') || t.getAttribute('href'));
+      if (src) window.showErr('资源加载失败：' + src.split('/').pop());
+      return;
+    }
+    if (e.message) window.showErr(e.message + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { window.showErr('加载失败：' + (e.reason && e.reason.message || e.reason)); });
+})();
+</script>
 <div id="stage">
   <div class="act kb1" data-act="0"><img src="felt-stage-assets/act1-campus.webp" data-l="felt-stage-assets/act1-campus.webp" data-p="felt-stage-assets/act1-campus-p.webp" alt="开场·晴天校园" decoding="async"></div>
   <div class="act kb2" data-act="1"><img src="felt-stage-assets/act2-swing.webp" data-l="felt-stage-assets/act2-swing.webp" data-p="felt-stage-assets/act2-swing-p.webp" alt="秋千与教室" decoding="async"></div>
@@ -110,14 +152,7 @@
 
 <script>
 "use strict";
-/* ---------- 常驻错误面 ---------- */
-var errBox=document.getElementById('errBox'),errs=[];
-function showErr(msg){errs.push(msg);errBox.textContent='⚠ '+errs.join('\n⚠ ');errBox.classList.add('show');}
-window.addEventListener('error',function(e){showErr((e.message||'script error')+(e.filename?' @ '+e.filename+':'+e.lineno:''));},true);
-window.addEventListener('unhandledrejection',function(e){showErr('promise: '+(e.reason&&e.reason.message||e.reason));});
-document.querySelectorAll('img').forEach(function(im){
-  im.addEventListener('error',function(){showErr('图片加载失败: '+im.getAttribute('src'));});
-});
+/* 错误面已换 v2（见 body 顶部脚本）：window.showErr 去重/过滤/限 3 条/可关闭，资源错误由全局捕获监听统一处理 */
 
 /* ---------- 数据：幕与歌词时间轴（近似，样板验证用） ---------- */
 var TOTAL=269;

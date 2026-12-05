@@ -7,125 +7,119 @@
 <link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: #eceae6; color: #33302b; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
-  header { padding: 16px 16px 4px; }
-  header h1 { font-size: 19px; margin: 0 0 2px; }
-  header .count { font-size: 12.5px; color: #8a857c; }
-  section { padding: 6px 12px 4px; }
-  section h2 { font-size: 13px; letter-spacing: .14em; color: #8a6d3b; margin: 14px 4px 9px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
-  .card { background: #fff; border: 1px solid #ddd8cf; border-radius: 10px; overflow: hidden; cursor: zoom-in; box-shadow: 0 2px 8px rgba(60,50,30,.07); }
-  .card .thumb { aspect-ratio: 4 / 3; background: #f4f2ee; display: flex; align-items: center; justify-content: center; }
-  .card img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .card .name { font-size: 13px; padding: 7px 10px 9px; color: #44403a; }
-  #viewer { position: fixed; inset: 0; z-index: 50; display: none; background: rgba(24,22,19,.94); flex-direction: column; }
-  #viewer.show { display: flex; }
-  #viewer .vname { color: #f2ede3; font-size: 15px; padding: 14px 16px 8px; text-align: center; }
-  #viewer .vimg { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 12px 18px; }
-  #viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
-  /* 常驻错误面 */
-  #errBox { position: fixed; top: 0; left: 0; right: 0; z-index: 99; display: none; background: rgba(165,20,20,.94); color: #fff;
-    font-size: 12.5px; line-height: 1.5; padding: 9px 12px; white-space: pre-wrap; word-break: break-all; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #b9c9cf; color: #3c3630; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; }
+  .vig { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, transparent 60%, rgba(43,52,38,.18) 100%); }
+  #bottomBar { position: fixed; z-index: 10; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  #note { font-size: 13.5px; line-height: 1.5; color: #57503f; background: rgba(252,250,244,.96); border: 1px solid #ddd6c2; border-radius: 10px; padding: 8px 13px; margin-bottom: 8px; box-shadow: 0 2px 10px rgba(60,54,32,.12); display: inline-block; }
+  #note b { color: #5d6e3e; font-size: 14.5px; }
+  #note .cnt { color: #8a8271; font-size: 12px; margin-left: 8px; }
+  .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; align-items: center; }
+  .chip { flex: 0 0 auto; border: 1px solid #cfc7ab; background: rgba(252,250,244,.96); color: #57503f; border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: #5d6e3e; border-color: #5d6e3e; color: #f4f6e8; }
+  .glabel { flex: 0 0 auto; font-size: 11.5px; font-weight: 700; letter-spacing: .12em; color: #fff6e4; background: #8a6a44; border-radius: 6px; padding: 6px 9px; margin-left: 6px; }
+  .glabel:first-child { margin-left: 0; }
+  #boot { position: fixed; z-index: 20; left: 50%; top: 46%; transform: translate(-50%,-50%); background: rgba(252,250,244,.94); border: 1px solid #ddd6c2; color: #7d7462; border-radius: 999px; padding: 9px 18px; font-size: 13px; letter-spacing: .08em; }
+  /* 错误面 v2：去重合并 / 过滤无信息量错误 / 最多 3 条 / 可关闭 / 避开顶部内容 */
+  #errBox { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 56px); left: 10px; right: 10px; z-index: 99; display: none;
+    background: rgba(168,60,46,.97); color: #fff; font-size: 12.5px; line-height: 1.55; padding: 9px 36px 9px 12px; border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(60,20,10,.3); }
   #errBox.show { display: block; }
+  #errBox .erow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #errBox .emore { opacity: .85; font-size: 11.5px; }
+  #errClose { position: absolute; top: 1px; right: 3px; width: 32px; height: 32px; border: none; background: transparent; color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+  body.capture #bottomBar, body.capture #boot { display: none; }
 </style>
+<script type="importmap">{ "imports": { "three": "../papercraft-felt/three.module.js" } }</script>
 </head>
 <body>
-<div id="errBox"></div>
-<header>
-  <h1>毛毡素材库 · 《晴天》</h1>
-  <div class="count">共 38 件 · 点任意一件看大图</div>
-</header>
-<main id="main"></main>
-<div id="viewer">
-  <div class="vname" id="vName"></div>
-  <div class="vimg"><img id="vImg" alt=""></div>
+<div id="stage"></div>
+<div class="vig"></div>
+<div id="errBox"><button id="errClose" aria-label="关闭">✕</button><div id="errRows"></div></div>
+<div id="boot">正在戳毛毡…</div>
+<div id="bottomBar">
+  <div><span id="note"><b>总览</b><span class="cnt">共 38 件 · 实时 3D 模型</span></span></div>
+  <div class="chips" id="chips"></div>
 </div>
+
 <script>
-/* ---------- 常驻错误面 ---------- */
-var errBox = document.getElementById('errBox'), errs = [];
-function showErr(msg){ errs.push(msg); errBox.textContent = '⚠ ' + errs.join('\n⚠ '); errBox.classList.add('show'); }
-window.addEventListener('error', function(e){ showErr((e.message || 'script error') + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : '')); }, true);
+/* ---------- 错误面 v2（与 felt-stage.html 同一份实现） ----------
+   规则：同类错误去重合并计数；过滤跨域 "Script error." 这类无信息量条目与空资源错误；
+   最多同时显示 3 条，其余折叠计数；可点 ✕ 关闭；位置避开页面顶部内容。 */
+(function () {
+  var box = document.getElementById('errBox'), rows = document.getElementById('errRows');
+  var list = [], seen = {}, dismissed = false;
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function norm(m) { return String(m || '').replace(/\?\S+/g, '').replace(/:\d+(?::\d+)?/g, '').trim().slice(0, 120); }
+  function render() {
+    if (dismissed || !list.length) { box.classList.remove('show'); return; }
+    var html = '';
+    list.slice(0, 3).forEach(function (it) { html += '<div class="erow">⚠ ' + esc(it.msg) + (it.n > 1 ? '（×' + it.n + '）' : '') + '</div>'; });
+    if (list.length > 3) html += '<div class="erow emore">…另有 ' + (list.length - 3) + ' 条错误</div>';
+    rows.innerHTML = html;
+    box.classList.add('show');
+  }
+  window.showErr = function (msg) {
+    msg = String(msg == null ? '' : msg).trim();
+    if (!msg) return;
+    if (/^script error\.?$/i.test(msg)) return;
+    var key = norm(msg);
+    if (seen[key]) { seen[key].n++; render(); return; }
+    var it = { msg: msg, n: 1 }; seen[key] = it; list.push(it); render();
+  };
+  document.getElementById('errClose').addEventListener('click', function () { dismissed = true; box.classList.remove('show'); });
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window && t.tagName) {
+      var src = t.getAttribute && (t.getAttribute('src') || t.getAttribute('href'));
+      if (src) window.showErr('资源加载失败：' + src.split('/').pop());
+      return;
+    }
+    if (e.message) window.showErr(e.message + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { window.showErr('加载失败：' + (e.reason && e.reason.message || e.reason)); });
+  setTimeout(function () { if (window.__feltReady) return;
+    if (window.__feltBooted) { /* 场景已开始构建：首帧着色器编译在慢设备上可能更久，再宽限 60 秒，不误报 */
+      setTimeout(function () { if (!window.__feltReady) window.showErr('加载超时：模型构建过久，请刷新重试。'); }, 60000);
+    } else window.showErr('加载超时：模型脚本 25 秒内未启动，请检查网络后刷新。'); }, 25000);
+  if (new URLSearchParams(location.search).has('errtest')) {
+    window.showErr('测试错误甲'); window.showErr('测试错误甲'); window.showErr('Script error.');
+    window.showErr('测试错误乙'); window.showErr('测试错误丙'); window.showErr('测试错误丁'); window.showErr('测试错误戊');
+  }
+})();
+if (new URLSearchParams(location.search).has('capture')) document.body.classList.add('capture');
 
-/* ---------- 素材清单 ---------- */
-var BASE = 'felt-stage-assets/library/';
-var GROUPS = [
-  ['人物', [
-    ['felt-lib-hero-01-boy-stand.webp', '男孩 · 站姿'],
-    ['felt-lib-hero-02-boy-sit.webp', '男孩 · 坐姿'],
-    ['felt-lib-hero-03-boy-run.webp', '男孩 · 奔跑'],
-    ['felt-lib-hero-04-boy-lookback.webp', '男孩 · 回头望'],
-    ['felt-lib-hero-05-girl-stand.webp', '女孩 · 站姿'],
-    ['felt-lib-hero-06-girl-sit.webp', '女孩 · 坐姿'],
-    ['felt-lib-hero-07-girl-umbrella.webp', '女孩 · 撑伞'],
-    ['felt-lib-hero-08-duo-umbrella.webp', '双人 · 共伞'],
-    ['felt-lib-hero-09-duo-back.webp', '双人 · 背影并肩'],
-    ['felt-lib-hero-10-duo-swing.webp', '双人 · 秋千同坐']
-  ]],
-  ['场景', [
-    ['felt-lib-scene-01-schoolhouse.webp', '毡校舍'],
-    ['felt-lib-scene-02-classroom-window.webp', '教室的窗'],
-    ['felt-lib-scene-03-gate.webp', '校门'],
-    ['felt-lib-scene-04-pomtree.webp', '毛球树'],
-    ['felt-lib-scene-05-swing.webp', '秋千（空）'],
-    ['felt-lib-scene-06-bikeshed.webp', '车棚'],
-    ['felt-lib-scene-07-bicycle.webp', '自行车'],
-    ['felt-lib-scene-08-grasshill.webp', '草丘'],
-    ['felt-lib-scene-09-flowerbed.webp', '花丛'],
-    ['felt-lib-scene-10-mountains.webp', '远山'],
-    ['felt-lib-scene-11-ground.webp', '地面片'],
-    ['felt-lib-scene-12-sidebuilding.webp', '教学楼侧楼']
-  ]],
-  ['天气氛围', [
-    ['felt-lib-sky-01-sun.webp', '毡太阳'],
-    ['felt-lib-sky-02-cloud.webp', '毡云朵'],
-    ['felt-lib-sky-03-rain.webp', '毡线雨幕'],
-    ['felt-lib-sky-04-rainbow.webp', '彩虹'],
-    ['felt-lib-sky-05-leaves.webp', '飘落的树叶'],
-    ['felt-lib-sky-06-grasswind.webp', '风吹草浪']
-  ]],
-  ['本体光源', [
-    ['felt-lib-light-01-moon.webp', '毡月亮'],
-    ['felt-lib-light-02-stars.webp', '毡星星'],
-    ['felt-lib-light-03-streetlamp.webp', '路灯'],
-    ['felt-lib-light-04-litwindow.webp', '透光的窗'],
-    ['felt-lib-light-05-fireflies.webp', '萤火虫光点']
-  ]],
-  ['道具', [
-    ['felt-lib-prop-01-schoolbag.webp', '书包'],
-    ['felt-lib-prop-02-pinwheel.webp', '风车'],
-    ['felt-lib-prop-03-paperplane.webp', '纸飞机'],
-    ['felt-lib-prop-04-woodsign.webp', '空白木牌'],
-    ['felt-lib-prop-05-umbrella.webp', '雨伞']
-  ]]
+/* ---------- 件目与分组（件名标签；点 chip 镜头飞近细看） ---------- */
+var GROUPS = [['heroes', '人物'], ['scene', '场景'], ['weather', '天气'], ['light', '光源'], ['prop', '道具']];
+var PIECES = [
+  ['overview', '总览', ''],
+  ['boyStand', '男孩 · 站姿', 'heroes'], ['boySit', '男孩 · 坐姿', 'heroes'], ['boyRun', '男孩 · 奔跑', 'heroes'], ['boyBack', '男孩 · 回头望', 'heroes'],
+  ['girlStand', '女孩 · 站姿', 'heroes'], ['girlSit', '女孩 · 坐姿', 'heroes'], ['girlUmb', '女孩 · 撑伞', 'heroes'],
+  ['duoUmb', '双人 · 共伞', 'heroes'], ['duoBack', '双人 · 背影并肩', 'heroes'], ['duoSwing', '双人 · 秋千同坐', 'heroes'],
+  ['school', '毡校舍', 'scene'], ['classWin', '教室的窗', 'scene'], ['gate', '校门', 'scene'], ['pomtree', '毛球树', 'scene'],
+  ['swing', '秋千（空）', 'scene'], ['bikeshed', '车棚', 'scene'], ['bicycle', '自行车', 'scene'], ['grasshill', '草丘', 'scene'],
+  ['flowerbed', '花丛', 'scene'], ['mountains', '远山', 'scene'], ['groundpiece', '地面片', 'scene'], ['sidebldg', '教学楼侧楼', 'scene'],
+  ['sun', '毡太阳', 'weather'], ['cloud', '毡云朵', 'weather'], ['rain', '毡线雨幕', 'weather'],
+  ['rainbow', '彩虹', 'weather'], ['leaves', '飘落的树叶', 'weather'], ['grasswind', '风吹草浪', 'weather'],
+  ['moon', '毡月亮', 'light'], ['stars', '毡星星', 'light'], ['lamp', '路灯', 'light'], ['litwin', '透光的窗', 'light'], ['fireflies', '萤火虫', 'light'],
+  ['schoolbag', '书包', 'prop'], ['pinwheel', '风车', 'prop'], ['paperplane', '纸飞机', 'prop'], ['woodsign', '空白木牌', 'prop'], ['umbrella', '雨伞', 'prop']
 ];
-
-var main = document.getElementById('main');
-GROUPS.forEach(function(g){
-  var sec = document.createElement('section');
-  var h = document.createElement('h2'); h.textContent = g[0]; sec.appendChild(h);
-  var grid = document.createElement('div'); grid.className = 'grid';
-  g[1].forEach(function(p){
-    var card = document.createElement('div'); card.className = 'card';
-    var thumb = document.createElement('div'); thumb.className = 'thumb';
-    var img = document.createElement('img');
-    img.src = BASE + p[0]; img.alt = p[1]; img.loading = 'lazy';
-    img.addEventListener('error', function(){ showErr('图片加载失败: ' + img.getAttribute('src')); });
-    thumb.appendChild(img);
-    var name = document.createElement('div'); name.className = 'name'; name.textContent = p[1];
-    card.appendChild(thumb); card.appendChild(name);
-    card.addEventListener('click', function(){ openViewer(BASE + p[0], p[1]); });
-    grid.appendChild(card);
-  });
-  sec.appendChild(grid);
-  main.appendChild(sec);
+var chipsEl = document.getElementById('chips'), noteEl = document.getElementById('note');
+var chipsHTML = PIECES.slice(0, 1).map(function (p) { return '<button class="chip" data-k="' + p[0] + '">' + p[1] + '</button>'; }).join('');
+GROUPS.forEach(function (g) {
+  chipsHTML += '<span class="glabel">' + g[1] + '</span>' + PIECES.filter(function (p) { return p[2] === g[0]; }).map(function (p) { return '<button class="chip" data-k="' + p[0] + '">' + p[1] + '</button>'; }).join('');
 });
-
-/* ---------- 大图查看 ---------- */
-var viewer = document.getElementById('viewer'), vImg = document.getElementById('vImg'), vName = document.getElementById('vName');
-vImg.addEventListener('error', function(){ showErr('大图加载失败: ' + vImg.getAttribute('src')); });
-function openViewer(src, name){ vImg.src = src; vName.textContent = name; viewer.classList.add('show'); }
-viewer.addEventListener('click', function(){ viewer.classList.remove('show'); vImg.src = ''; });
-window.addEventListener('keydown', function(e){ if (e.key === 'Escape') viewer.classList.remove('show'); });
+chipsEl.innerHTML = chipsHTML;
+function selectPiece(name) {
+  document.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c.dataset.k === name); });
+  var p = PIECES.find(function (q) { return q[0] === name; });
+  noteEl.innerHTML = '<b>' + p[1] + '</b><span class="cnt">共 38 件 · 实时 3D 模型</span>';
+  if (window.__setView) window.__setView(name);
+}
+chipsEl.addEventListener('click', function (e) { var b = e.target.closest('.chip'); if (b) selectPiece(b.dataset.k); });
+selectPiece(new URLSearchParams(location.search).get('view') || 'overview');
 </script>
+<script type="module" src="./felt-models/scene.js"></script>
 </body>
 </html>
