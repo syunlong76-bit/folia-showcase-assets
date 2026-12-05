@@ -26,7 +26,7 @@
 // BANNED     AI 生图、几何凑形、镜面/高光、灰黑阴影、贴纸白边、文字印刷、无源发光、书本/桌面入画
 // ============================================================================
 import { createHarness } from './harness.js';
-import { boxFold, prismFold, layeredCard, makeCard } from 'papercraft/lib/paperkit-3d.js';
+import { boxFold, prismFold, layeredCard, makeCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 
 const C = {
@@ -94,6 +94,7 @@ const SPOTS = {
   petals: [-26, 48, 18, 3.0],
   fireflies: [26, 54, 15, 1.6],
   boy: [-32, 58, 13, 1.55], girl: [-8, 58, 13, 1.55], heroes: [-20, 58, 17, 1.6],
+  paperboy: [6, 58, 13, 1.6], papergirl: [17, 58, 13, 1.6],
   lightdemo: [0, 66, 68, 3.2], nightscene: [-24, 66, 62, 3.4],
 };
 for (const k in SPOTS) H.spots[k] = [SPOTS[k][0], SPOTS[k][1]];
@@ -1072,6 +1073,14 @@ if (heroSolo) { placeHero(false, 'walk', -14, 47, 0, 301, 0); placeHero(true, 'w
 else { const [bx, bz] = SPOTS.boy; placeHero(false, 'walk', bx, bz, 0, 301, 0);
   const [gx, gz] = SPOTS.girl; placeHero(true, 'wave', gx, gz, 0, 331, 0);
   const [hx, hz] = SPOTS.heroes; placeHero(false, 'duoBoy', hx - 0.98, hz, 0.16, 361, 1.2); placeHero(true, 'duoGirl', hx + 0.98, hz, -0.16, 391, 2.5); }
+// ---- 纸片人立片（皮克斯定妆为身份锚的印刷立绘，imageCard：薄卡厚 + 轮廓投影 + kraft 背） ----
+for (const [key, file] of [['paperboy', 'boy-paper.png'], ['papergirl', 'girl-paper.png']]) {
+  const [px, pz] = SPOTS[key];
+  const img = new Image();
+  img.onload = () => { const card = imageCard(img, { height: 3.2, paper: H.paper, thickness: 0.08, rim: 0 }); card.position.set(px, 0, pz); H.scene.add(card); };
+  img.onerror = () => { throw new Error('纸片人贴图加载失败：' + file); };
+  img.src = './papercraft-models/paper-heroes/' + file;
+}
 const ss01 = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 H.onStep((t0) => {
   for (const h of heroAnims) {
@@ -1218,7 +1227,7 @@ window.__setWinLit = (r) => { if (nsSchool) nsSchool.setLit(r); };
 // 截图钩子（自验用）：?cap&view=<件>&mood=<态>&self=off&winlit=0.55；无头出帧帧数有限，直接吸附终态保证确定性
 { const Q = new URLSearchParams(location.search);
   if (Q.has('cap')) { const v = Q.get('view'); if (v) window.__setView(v); const md = Q.get('mood'); if (md) window.__setMood(md);
-    const fc = Q.get('focus'); if (fc) { const [fx, fz, fd, fp, fy] = fc.split(',').map(Number); goal = { t: [fx, fy || 1.45, fz], d: fd || 10, p: fp || 42, f: 0.62 }; }
+    const fc = Q.get('focus'); if (fc) { const [fx, fz, fd, fp, fy, faz] = fc.split(',').map(Number); goal = { t: [fx, fy || 1.45, fz], d: fd || 10, p: fp || 42, f: 0.62, az: faz || 0 }; }
     if (Q.get('self') === 'off') { selfMasterNSGoal = 0; selfMasterNS = 0; }
     if (Q.get('winlit') && nsSchool) nsSchool.setLit(parseFloat(Q.get('winlit')));
     let snapped = false;
