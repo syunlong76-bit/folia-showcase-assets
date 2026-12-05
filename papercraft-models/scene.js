@@ -2,7 +2,10 @@
 // ============================================================================
 // 纸艺规格卡（paper spec，本页所有件的统一依据）
 // BRIEF      《晴天》校园 · 雨后初晴 · 怀念暖黄 × 雨青；评审页：每件独立立于中性地面，近距离机位逐件看工艺
-// SUBJECT    46 件模型样板（主元素 12 + 主角 3 + 光源组 4 + 光演示 1 + 本体光源新增萤火虫 1 + 校园 19 + 天气 6）+ 夜景演示格 1，不组装整场
+// SUBJECT    43 件模型样板（主元素 12 + 主角 3 + 光源组 4 + 光演示 1 + 本体光源新增萤火虫 1 + 校园 16 + 天气 6）+ 夜景演示格 1，不组装整场
+// HEROES     主角例外（Miller 2026-12-05 定版参考图 + 羊毛毡视频纠正）：人物不用纸片——真 3D 体积人偶（皮克斯式
+//            Q 版比例与表情、表面全羊毛毡语言：纤维纹理 + sheen 柔散射 + fresnel 绒毛壳、分层眼、缕状体积发），
+//            brief 优先于 skill 的 flat-sheet 默认；被否试验件（侧影/背影/共伞）已撤除
 // STOCK      丝绒纸（植绒）：细密植绒噪点表面（无粗纤维）+ 材质 sheen 掠射绒光 + 全线印刷加深提饱和
 //            —— Miller 2026-12-05 定版覆盖 skill 默认「never plush」（SKILL.md：brief 优先于默认）
 // PALETTE    地面(中性) #ddd4bf / 草坪 #93b264 / 深绿 #5d8140 / 叶 #7fa653 / 小黄花 #f2b53a / 砖 #c08552
@@ -83,12 +86,12 @@ const SPOTS = {
   sun: [-26, -48, 15, 4.2], moon: [-13, -48, 13, 3.4], stars: [0, -48, 14, 3.2], lamp: [13, -48, 13, 2.4], notes: [26, -48, 21, 2.8],
   school: [-8, -36, 40, 4.2], tree: [10, -36, 17, 3.2], gate: [23, -36, 30, 2.0],
   swing: [-26, -24, 22, 1.9], window: [-13, -24, 17.5, 2.6], flower: [0, -24, 10.5, 1.7], shed: [13, -24, 21, 2.2], mountains: [26, -24, 27, 2.8],
-  bush: [-26, -12, 14, 1.5], sunbow: [-13, -12, 24, 2.6], ground: [0, -12, 22, 0.8], desk: [13, -12, 19, 1.1], couple: [26, -12, 15, 2.3],
+  bush: [-26, -12, 14, 1.5], sunbow: [-13, -12, 24, 2.6], ground: [0, -12, 22, 0.8], desk: [13, -12, 19, 1.1],
   flag: [-26, 0, 20, 3.4], hoop: [-13, 0, 15, 2.7], bars: [0, 0, 14, 1.7], bench: [13, 0, 13, 1.5], fence: [26, 0, 20, 1.7],
   board: [-26, 12, 16, 2.1], bike: [-13, 12, 13, 1.5], flowerbed: [0, 12, 15, 1.1], shrubR: [13, 12, 12, 1.7], shrubS: [26, 12, 12, 1.7],
   grass2: [-26, 24, 11, 1.3], grass3: [-13, 24, 11, 1.3], leafpile: [0, 24, 13, 0.9], plane: [13, 24, 13, 2.4], birds: [26, 24, 17, 4.0],
   butterfly: [-26, 36, 11, 1.7], cloud: [-13, 36, 20, 4.0], rain: [0, 36, 20, 2.6], puddle: [13, 36, 13, 0.6], umbrella: [26, 36, 15, 2.1],
-  petals: [-26, 48, 18, 3.0], student1: [-13, 48, 11, 1.7], student2: [0, 48, 13, 2.3],
+  petals: [-26, 48, 18, 3.0],
   fireflies: [26, 54, 15, 1.6],
   boy: [-32, 58, 13, 1.55], girl: [-8, 58, 13, 1.55], heroes: [-20, 58, 17, 1.6],
   lightdemo: [0, 66, 68, 3.2], nightscene: [-24, 66, 62, 3.4],
@@ -199,20 +202,28 @@ function buildLamp(x, z, k = 0.66, master = () => 1) {
   buildLamp(x, z, 0.66);
   popup(mound(2.2, 0.9, 6, 0.3), tuftPaint(C.lawn), { x: x - 1.6, z: z + 1.0, sway: 0.4 });
 }
-// ---- 萤火虫（本体光源）：每只 = 1 张卡（亮芯 + 柔光晕同印，glow 通道发黄绿光），成群缓漂移 + 明暗呼吸；地面微光斑同步 ----
-const fireflyPaint = (P) => { const { box } = P; const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
-  P.glow((gc) => { const gr = gc.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.5); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.32, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gc.fillStyle = gr; gc.fillRect(box.x0, box.y0, box.w, box.h); });
-  P.draw((gg) => { const gr = gg.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.5); gr.addColorStop(0, '#f8ffc4'); gr.addColorStop(0.3, '#e4f0a0'); gr.addColorStop(1, '#e6eac6'); gg.fillStyle = gr; gg.fillRect(box.x0, box.y0, box.w, box.h); });
-  P.felt(0.4); };
+// ---- 萤火虫（本体光源）：真萤火虫形态——极小亮芯（小球）+ 三层渐隐柔光晕（Sprite 径向渐变，边缘全透明），
+//      不再是带纸边硬轮廓的圆盘卡；成群缓漂移 + 明暗呼吸（驱动接口 fns 不变）；地面微光斑同步 ----
+const fireflyHaloTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const gc = cv.getContext('2d');
+  const gr = gc.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(246,255,176,0.9)'); gr.addColorStop(0.28, 'rgba(226,247,143,0.42)'); gr.addColorStop(0.62, 'rgba(205,238,125,0.13)'); gr.addColorStop(1, 'rgba(200,235,120,0)');
+  gc.fillStyle = gr; gc.fillRect(0, 0, 128, 128); const tx = new T.CanvasTexture(cv); return tx; })();
 function buildFireflies(x, z, { n = 24, w = 7, d = 3.2, master = () => 1 } = {}) {
   const g = new T.Group(); g.position.set(x, 0, z); H.scene.add(g);
   const frnd = P2.rng(20251207);
   const items = [];
   for (let i = 0; i < n; i++) {
-    const card = makeCard(circlePts(0.19), { paint: fireflyPaint, paper: H.paper, seed: 400 + i, pxPerUnit: 40, glowColor: '#e2f78f' });
+    const card = new T.Group();
+    const coreMat = new T.MeshBasicMaterial({ color: '#f8ffc4' });
+    const core = new T.Mesh(new T.SphereGeometry(0.034, 12, 10), coreMat); card.add(core);
+    const haloMats = [];
+    [[0.30, 0.50], [0.62, 0.26], [1.05, 0.12]].forEach(([sc, op]) => { const sm = new T.SpriteMaterial({ map: fireflyHaloTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
+      const spr = new T.Sprite(sm); spr.scale.set(sc, sc, 1); card.add(spr); haloMats.push({ sm, op }); });
+    const setGlow = (v) => { const k = Math.max(0, Math.min(1.6, v)); coreMat.color.setRGB(0.97 * Math.min(1, k + 0.25), 1.0 * Math.min(1, k + 0.25), 0.77 * Math.min(1, k * 0.9 + 0.18));
+      for (const h of haloMats) h.sm.opacity = h.op * Math.min(1, k); };
     const hx = (frnd() - 0.5) * w, hz = (frnd() - 0.5) * d, hy = 0.7 + frnd() * 1.5;
-    card.position.set(hx, hy, hz); card.castShadow = false; g.add(card);
-    items.push({ card, fns: stashGlow(card), hx, hy, hz, ph: frnd() * 6.28, ph2: frnd() * 6.28, sp: 0.5 + frnd() * 0.5 });
+    card.position.set(hx, hy, hz); g.add(card);
+    items.push({ card, fns: [setGlow], hx, hy, hz, ph: frnd() * 6.28, ph2: frnd() * 6.28, sp: 0.5 + frnd() * 0.5 });
   }
   const spots = [];
   for (let i = 0; i < 7; i++) {
@@ -864,202 +875,230 @@ let petalLife = null;
   H.onRestart(() => petalLife.reset(new T.Vector3(x, 0, z + 1.6)));
 }
 
-// ================= 人物试验件（剪影分层卡，不做脸） =================
-const student1Outline = P2.shape.fromDrawing((g) => {
-  g.fillRect(0.38, 1.52, 0.62, 1.16);                       // 书包（背后，与躯干宽叠连通）
-  g.beginPath(); g.moveTo(0.84, 1.40); g.lineTo(1.32, 1.40); g.lineTo(1.38, 2.58); g.lineTo(0.88, 2.62); g.closePath(); g.fill(); // 躯干
-  g.fillRect(1.14, 2.48, 0.22, 0.34);                       // 脖颈（连头与躯干）
-  g.beginPath(); g.arc(1.28, 3.04, 0.34, 0, 7); g.fill();   // 头（前探出躯干前缘）
-  g.fillRect(1.30, 3.16, 0.54, 0.10);                       // 帽檐（朝前）
-  g.beginPath(); g.moveTo(1.26, 2.34); g.lineTo(1.54, 1.64); g.lineTo(1.39, 1.55); g.lineTo(1.13, 2.26); g.closePath(); g.fill(); // 前臂（下垂前摆）
-  g.beginPath(); g.moveTo(1.00, 0); g.lineTo(1.30, 0); g.lineTo(1.22, 1.48); g.lineTo(0.98, 1.48); g.closePath(); g.fill(); // 前腿（迈步）
-  g.beginPath(); g.moveTo(0.52, 0); g.lineTo(0.80, 0); g.lineTo(0.92, 1.48); g.lineTo(0.70, 1.48); g.closePath(); g.fill(); // 后腿
-}, { w: 3.6, h: 3.5, name: 'student-side' }).map(([px, py]) => [px - 1.12, py]);
-{
-  const [x, z] = SPOTS.student1;
-  const paint = (P) => { const { box, g } = P; P.fill(C.navy); P.felt(0.6);
-    P.draw((gg) => { gg.fillStyle = C.roof; gg.fillRect(box.x0 + box.w * 0.03, box.y0 + box.h * 0.46, box.w * 0.33, box.h * 0.32); gg.fillStyle = P2.shade(C.roof, -0.25); gg.fillRect(box.x0 + box.w * 0.03, box.y0 + box.h * 0.46, box.w * 0.05, box.h * 0.32);
-      gg.fillStyle = '#e9e2d0'; gg.fillRect(box.x0 + box.w * 0.62, box.y0 + box.h * 0.69, box.w * 0.10, box.h * 0.055);
-      gg.fillStyle = C.ink; gg.fillRect(box.x0 + box.w * 0.16, box.y0 + box.h * 0.005, box.w * 0.64, box.h * 0.038); });
-    P.innerShade(P2.shade(C.navy, -0.5), { alpha: 0.3, blurPx: 5 }); };
-  popup(student1Outline, paint, { x, z, sway: 0.3 });
-  popup(mound(2.0, 0.8, 6, 0.3), tuftPaint(C.lawn), { x: x + 2.0, z: z + 1.0, sway: 0.4 });
-}
-const student2Outline = P2.shape.fromDrawing((g) => {
-  g.beginPath(); g.ellipse(0, 1.72, 0.66, 0.92, 0, 0, 7); g.fill();  // 身体（背）
-  g.fillRect(-0.80, 1.15, 0.17, 1.30); g.fillRect(0.63, 1.15, 0.17, 1.30); // 双臂
-  g.fillRect(-0.52, 0, 0.42, 1.0); g.fillRect(0.10, 0, 0.42, 1.0);   // 双腿
-  g.beginPath(); g.arc(0, 2.98, 0.37, 0, 7); g.fill();               // 头
-  g.fillRect(-0.54, 1.30, 1.08, 1.28);                                // 书包（覆背）
-}, { w: 2.0, h: 3.5, name: 'student-back' });
-{
-  const [x, z] = SPOTS.student2;
-  const paint = (P) => { const { box, g } = P; P.fill(C.navy); P.felt(0.6);
-    P.draw((gg) => { gg.fillStyle = C.roof; gg.fillRect(box.x0 + box.w * 0.23, box.y0 + box.h * 0.36, box.w * 0.54, box.h * 0.375); gg.fillStyle = C.cream; gg.fillRect(box.x0 + box.w * 0.36, box.y0 + box.h * 0.44, box.w * 0.28, box.h * 0.14); gg.fillStyle = P2.shade(C.roof, -0.3); gg.fillRect(box.x0 + box.w * 0.23, box.y0 + box.h * 0.36, box.w * 0.54, box.h * 0.035);
-      gg.fillStyle = C.ink; gg.beginPath(); gg.arc((box.x0 + box.x1) / 2, box.y0 + box.h * 0.852, box.w * 0.185, Math.PI, 0); gg.fill();
-      gg.fillStyle = C.ink; gg.fillRect(box.x0 + box.w * 0.24, box.y0, box.w * 0.55, box.h * 0.03); });
-    P.innerShade(P2.shade(C.navy, -0.5), { alpha: 0.3, blurPx: 5 }); };
-  popup(student2Outline, paint, { x, z, sway: 0.3 });
-  popup(mound(2.0, 0.8, 6, 0.3), tuftPaint(C.lawn), { x: x - 2.0, z: z + 1.0, sway: 0.4 });
-}
-// ---- 双人共伞剪影（试验件：并肩共伞、衣袖相牵） ----
-const coupleOutline = P2.shape.fromDrawing((g) => {
-  g.beginPath(); g.moveTo(-1.95, 3.02); for (let i = 1; i <= 16; i++) { const a = Math.PI - i / 16 * Math.PI; g.lineTo(Math.cos(a) * 1.95, 3.02 + Math.sin(a) * 1.95); } g.lineTo(1.95, 2.86); g.lineTo(-1.95, 2.86); g.closePath(); g.fill(); // 伞盖（采样弧：canvas arc 在 fromDrawing 的 y 翻转下会反向）
-  g.fillRect(0.30, 1.62, 0.085, 1.30);                        // 伞杆（连伞盖与相牵衣袖）
-  g.fillRect(-0.55, 1.62, 1.0, 0.18);                         // 相牵的衣袖（跨过两人之间的空隙，连通两人）
-  g.beginPath(); g.arc(-0.78, 2.42, 0.31, 0, 7); g.fill();    // 左头（与伞盖留空隙）
-  g.beginPath(); g.moveTo(-1.12, 0); g.lineTo(-0.44, 0); g.lineTo(-0.50, 2.20); g.lineTo(-1.06, 2.16); g.closePath(); g.fill(); // 左身
-  g.beginPath(); g.arc(0.62, 2.48, 0.31, 0, 7); g.fill();     // 右头（略高）
-  g.beginPath(); g.moveTo(0.28, 0); g.lineTo(0.96, 0); g.lineTo(0.92, 2.26); g.lineTo(0.32, 2.20); g.closePath(); g.fill(); // 右身
-}, { w: 4.3, h: 5.2, name: 'couple' });
-{
-  const [x, z] = SPOTS.couple;
-  const paint = (P) => { const { box, g } = P; P.fill(C.navyDeep); P.felt(0.6);
-    P.draw((gg) => { gg.fillStyle = C.roof; gg.beginPath(); gg.moveTo(box.x0, box.y0 + box.h * 0.575); gg.lineTo(box.x1, box.y0 + box.h * 0.575); gg.lineTo(box.x1, box.y1); gg.lineTo(box.x0, box.y1); gg.closePath(); gg.fill();
-      gg.fillStyle = P2.shade(C.roof, -0.28); for (let i = 0; i < 7; i++) { const sx = box.x0 + box.w * (0.10 + i * 0.135); gg.fillRect(sx, box.y0 + box.h * 0.60, box.w * 0.012, box.h * 0.36); }
-      gg.fillStyle = '#3a4f6d'; gg.fillRect(box.x0 + box.w * 0.245, box.y0, box.w * 0.155, box.h * 0.42); });
-    P.marks('dot', { color: C.cream, alpha: 0.4, size: 0.03, density: 0.35, region: { x0: box.x0, x1: box.x1, y0: box.y0 + box.h * 0.6, y1: box.y1 } });
-    P.innerShade('#10161f', { alpha: 0.32, blurPx: 6 }); };
-  popup(coupleOutline, paint, { x, z, sway: 0.25 });
-  popup(mound(2.2, 0.85, 6, 0.3), tuftPaint(C.lawn), { x: x - 2.4, z: z + 1.1, sway: 0.4 });
-}
-
-// ================= 主角（Q 版纸片人：正面分层卡 + 十字侧卡 + 独立手臂卡，约 2.5 头身） =================
-// 构造与印刷分离：所有件走 makeCard 同一纸材管线，材质（丝绒/毛毡）换皮只换 paper/paint 基底，构造不动。
+// ================= 主角（真 3D Q 版人偶：体积建模，推翻印刷脸纸片人） =================
+// Miller 2026-12-05 定版参考：皮克斯式 3D 人偶——大头小身约 2.5 头身、立体体积、脸有真表情（大眼分层：
+// 眼白/虹膜/瞳孔/高光、雀斑、腮红、鼻头微红）、头发分缕体积块、衣服立体剪裁；表面全按羊毛毡定格视频纠正：
+// 物件本身是羊毛毡——形体圆润无硬边、表面真实纤维丝（多向细丝 + 双色混纺）、轮廓 fresnel 绒毛亮边、光柔散射。
+// 造型：男孩温和微笑（棕色卷发）+ 女孩灵动（黑长发 + 黄耳机配件），均穿《晴天》校园校服 + 红领巾。
+// 结构：颈/肩/肘/髋枢轴分组；动作三段沿用——站立轻晃（idle）/ 原地踏步（walk）/ 挥手（wave）。
 const heroFreeze = new URLSearchParams(location.search).get('hero'); // wave | walk（截图冻结）
-const SKIN = '#f2c9a8', HAIRC = '#38271c', SCARF = '#c23b2a';
-function buildHero(girl, seedB) {
-  const rootG = new T.Group();
-  const bob = new T.Group(); rootG.add(bob);
-  const addCard = (pts, paint, o = {}) => { const m = makeCard(pts, { paint, paper: H.paper, seed: seedB + (o.seed || 0), pxPerUnit: o.px || 48, thickness: o.th ?? 0.05, ...(o.edge ? { edgeColor: o.edge } : {}), ...(o.back ? { back: o.back } : {}) }); m.position.set(o.dx || 0, o.dy || 0, o.dz || 0); if (o.ry) m.rotation.y = o.ry; (o.parent || bob).add(m); return m; };
-  // ---- 腿 + 鞋（并集一张卡） ----
-  const legPts = P2.shape.fromDrawing((g) => {
-    if (girl) { g.fillRect(-0.30, 0.13, 0.16, 0.52); g.fillRect(0.14, 0.13, 0.16, 0.52); }
-    else { g.fillRect(-0.31, 0.06, 0.19, 0.62); g.fillRect(0.12, 0.06, 0.19, 0.62); }
-    g.fillRect(girl ? -0.30 : -0.31, girl ? 0.57 : 0.60, girl ? 0.60 : 0.62, 0.10); // 髋部桥：两腿连成一件（fromDrawing 只留最大连通块）
-    g.beginPath(); g.ellipse(-0.225, 0.075, 0.135, 0.075, 0, 0, 7); g.fill();
-    g.beginPath(); g.ellipse(0.225, 0.075, 0.135, 0.075, 0, 0, 7); g.fill();
-  }, { w: 1.1, h: 0.78, name: girl ? 'girl-legs' : 'boy-legs' });
-  addCard(legPts, (P) => { const { box } = P;
-    P.fill(girl ? SKIN : C.navy); P.felt(0.6);
-    P.draw((gg) => {
-      gg.fillStyle = '#2e2620';
-      for (const fx of [0.1875, 0.8125]) { gg.beginPath(); gg.ellipse(box.x0 + box.w * fx, box.y0 + box.h * 0.115, box.w * 0.185, box.h * 0.115, 0, 0, 7); gg.fill(); }
-      if (girl) { gg.fillStyle = '#f6efdd'; for (const [fx0, fx1] of [[0.085, 0.305], [0.695, 0.915]]) gg.fillRect(box.x0 + box.w * fx0, box.y0 + box.h * 0.24, box.w * (fx1 - fx0), box.h * 0.17); }
-      else { gg.fillStyle = P2.rgba(C.cream, 0.35); gg.fillRect(box.x0, box.y0 + box.h * 0.80, box.w, box.h * 0.03); }
-    });
-    P.innerShade('#3a2a1a', { alpha: 0.22, blurPx: 3 }); }, { seed: 1 });
-  // ---- 裙（女孩） ----
-  if (girl) addCard([[-0.54, 0.55], [0.54, 0.55], [0.40, 1.08], [-0.40, 1.08]], (P) => { const { box } = P;
-    P.fill(P2.shade(C.navy, -0.05)); P.felt(0.65);
-    P.draw((gg) => { gg.fillStyle = P2.rgba('#101b2c', 0.4); for (let i = 0; i < 7; i++) { const fx = 0.14 + i * 0.12; gg.fillRect(box.x0 + box.w * fx, box.y0 + box.h * 0.06, box.w * 0.022, box.h * 0.9); }
-      gg.fillStyle = P2.rgba(C.cream, 0.6); gg.fillRect(box.x0, box.y0 + box.h * 0.015, box.w, box.h * 0.035); });
-    P.innerShade('#101b2c', { alpha: 0.3, blurPx: 4 }); }, { seed: 3, dz: 0.035 });
-  // ---- 躯干（校服 + 白领 + 红领巾） ----
-  addCard([[-0.41, 0.98], [0.41, 0.98], [0.45, 1.58], [0.33, 1.72], [0.13, 1.76], [-0.13, 1.76], [-0.33, 1.72], [-0.45, 1.58]], (P) => { const { box } = P;
-    P.fill(C.navy); P.felt(0.65);
-    P.draw((gg) => { const X = (f) => box.x0 + box.w * f, Y = (f) => box.y0 + box.h * f;
-      gg.fillStyle = '#f6efdd'; gg.beginPath(); gg.moveTo(X(0.27), Y(1.0)); gg.lineTo(X(0.73), Y(1.0)); gg.lineTo(X(0.5), Y(0.76)); gg.closePath(); gg.fill();
-      gg.fillStyle = SCARF; gg.fillRect(X(0.455), Y(0.925), box.w * 0.09, box.h * 0.075);
-      gg.beginPath(); gg.moveTo(X(0.435), Y(0.94)); gg.lineTo(X(0.565), Y(0.94)); gg.lineTo(X(0.5), Y(0.58)); gg.closePath(); gg.fill();
-      gg.fillStyle = P2.rgba(C.cream, 0.5); gg.fillRect(X(0.60), Y(0.28), box.w * 0.13, box.h * 0.15);
-      gg.fillStyle = P2.rgba('#101b2c', 0.45); gg.fillRect(box.x0, Y(0.0), box.w, box.h * 0.05); });
-    P.innerShade('#101b2c', { alpha: 0.3, blurPx: 5 }); }, { seed: 5, dz: 0.07 });
-  // ---- 头（大头圆脸，五官分层印刷） ----
-  const headPts = girl
-    ? P2.shape.fromDrawing((g) => { g.beginPath(); g.arc(0, 0.86, 0.56, 0, 7); g.fill(); g.fillRect(-0.60, 0.02, 0.17, 0.92); g.fillRect(0.43, 0.02, 0.17, 0.92); }, { w: 1.5, h: 1.5, name: 'girl-head' }).map(([px, py]) => [px, py + 1.28])
-    : P2.shape.fromDrawing((g) => { g.beginPath(); g.arc(0, 0.88, 0.55, 0, 7); g.fill(); }, { w: 1.3, h: 1.5, name: 'boy-head' }).map(([px, py]) => [px, py + 1.26]);
-  addCard(headPts, (P) => { const { box } = P; const X = (f) => box.x0 + box.w * f, Y = (f) => box.y0 + box.h * f;
-    if (girl) { P.fill(HAIRC); P.felt(0.7); } else { P.fill(SKIN); P.felt(0.6); }
-    P.draw((gg) => {
-      if (girl) { gg.fillStyle = SKIN; gg.beginPath(); gg.ellipse(X(0.5), Y(0.56), box.w * 0.325, box.h * 0.345, 0, 0, 7); gg.fill();
-        gg.fillStyle = HAIRC; for (const fx of [0.30, 0.5, 0.70]) { gg.beginPath(); gg.ellipse(X(fx), Y(0.865), box.w * 0.115, box.h * 0.115, 0, 0, 7); gg.fill(); } }
-      else { gg.fillStyle = HAIRC; gg.fillRect(box.x0, Y(0.83), box.w, box.h * 0.17);
-        for (const fx of [0.25, 0.5, 0.75]) { gg.beginPath(); gg.ellipse(X(fx), Y(0.83), box.w * 0.095, box.h * 0.075, 0, 0, 7); gg.fill(); }
-        gg.fillRect(X(0.015), Y(0.60), box.w * 0.075, box.h * 0.24); gg.fillRect(X(0.91), Y(0.60), box.w * 0.075, box.h * 0.24); }
-      // 五官（克制：眼 + 高光 / 眉 / 小嘴 / 腮红）
-      for (const s of [-1, 1]) { const ex = 0.5 + s * 0.135;
-        gg.fillStyle = '#2b1c12'; gg.beginPath(); gg.ellipse(X(ex), Y(0.575), box.w * 0.030, box.h * 0.047, 0, 0, 7); gg.fill();
-        gg.fillStyle = 'rgba(255,255,255,0.9)'; gg.beginPath(); gg.arc(X(ex) - box.w * 0.009, Y(0.592), box.w * 0.010, 0, 7); gg.fill();
-        gg.strokeStyle = P2.rgba('#4a3220', 0.75); gg.lineWidth = box.w * 0.010;
-        gg.beginPath(); gg.arc(X(ex), Y(0.655), box.w * 0.042, Math.PI * 0.15, Math.PI * 0.85); gg.stroke();
-        gg.fillStyle = 'rgba(229,120,140,0.5)'; gg.beginPath(); gg.ellipse(X(0.5 + s * 0.235), Y(0.505), box.w * 0.058, box.h * 0.030, 0, 0, 7); gg.fill(); }
-      gg.fillStyle = P2.rgba('#8a5a3a', 0.5); gg.beginPath(); gg.arc(X(0.5), Y(0.52), box.w * 0.008, 0, 7); gg.fill();
-      gg.strokeStyle = '#a04a38'; gg.lineWidth = box.w * 0.013;
-      gg.beginPath(); gg.arc(X(0.5), Y(0.462), box.w * 0.036, Math.PI * 1.15, Math.PI * 1.85); gg.stroke();
-    });
-    P.innerShade('#7a4a30', { alpha: 0.16, blurPx: 5 }); }, { seed: 7, dz: 0.10, px: 96 });
-  // ---- 侧卡（十字撑体积：后置窄鳍——正面藏在正卡之后不切脸，转侧面撑住体积；绘侧面头像 + 背包） ----
-  const sidePts = P2.shape.fromDrawing((g) => {
-    g.fillRect(-0.38, 0.00, 0.56, 0.13);            // 底座
-    g.fillRect(-0.30, 0.00, 0.32, 0.15);            // 鞋（-x 为正面）
-    g.fillRect(-0.22, 0.00, 0.32, 1.92);            // 脊柱
-    g.beginPath(); g.arc(0.02, 2.02, 0.30, 0, 7); g.fill(); // 头枕
-  }, { w: 1.0, h: 2.5, name: girl ? 'girl-fin' : 'boy-fin' });
-  addCard(sidePts, (P) => { const { box } = P; const X = (f) => box.x0 + box.w * f, Y = (f) => box.y0 + box.h * f;
-    P.fill(C.navy); P.felt(0.65);
-    P.draw((gg) => {
-      gg.fillStyle = SKIN; gg.beginPath(); gg.ellipse(X(0.571), Y(0.871), box.w * 0.30, box.h * 0.115, 0, 0, 7); gg.fill();
-      gg.fillStyle = HAIRC; gg.fillRect(box.x0, Y(0.945), box.w, box.h * 0.055);
-      gg.beginPath(); gg.ellipse(X(0.571), Y(0.945), box.w * 0.33, box.h * 0.045, 0, 0, 7); gg.fill();
-      if (girl) gg.fillRect(X(0.80), Y(0.56), box.w * 0.17, box.h * 0.385);
-      gg.fillStyle = '#2b1c12'; gg.beginPath(); gg.ellipse(X(0.36), Y(0.875), box.w * 0.022, box.h * 0.012, 0, 0, 7); gg.fill();
-      gg.fillStyle = C.roof; gg.fillRect(X(0.78), Y(0.44), box.w * 0.20, box.h * 0.24);
-      gg.fillStyle = C.cream; gg.fillRect(X(0.815), Y(0.50), box.w * 0.13, box.h * 0.10);
-      gg.fillStyle = '#2e2620'; gg.beginPath(); gg.ellipse(X(0.20), Y(0.028), box.w * 0.16, box.h * 0.026, 0, 0, 7); gg.fill();
-    });
-    P.innerShade('#101b2c', { alpha: 0.28, blurPx: 5 }); }, { seed: 9, ry: Math.PI / 2, dz: -0.16, edge: '#d9c8a8', back: (P) => { const { box } = P; const X = (f) => box.x0 + box.w * f, Y = (f) => box.y0 + box.h * f;
-    P.fill(C.navy); P.felt(0.65);
-    P.draw((gg) => {
-      gg.fillStyle = HAIRC; gg.beginPath(); gg.ellipse(X(0.571), Y(0.885), box.w * 0.34, box.h * 0.115, 0, 0, 7); gg.fill();
-      if (girl) gg.fillRect(X(0.28), Y(0.55), box.w * 0.58, box.h * 0.34);
-      gg.fillStyle = C.roof; gg.fillRect(X(0.20), Y(0.40), box.w * 0.60, box.h * 0.30);
-      gg.fillStyle = P2.rgba(C.roofDeep, 0.8); gg.fillRect(X(0.20), Y(0.655), box.w * 0.60, box.h * 0.045);
-      gg.fillStyle = C.cream; gg.fillRect(X(0.34), Y(0.465), box.w * 0.32, box.h * 0.13);
-      gg.fillStyle = '#2e2620'; gg.beginPath(); gg.ellipse(X(0.30), Y(0.028), box.w * 0.16, box.h * 0.026, 0, 0, 7); gg.fill();
-    });
-    P.innerShade('#101b2c', { alpha: 0.28, blurPx: 5 }); } });
-  // ---- 手臂（独立卡，肩部枢轴） ----
-  const armPts = [[-0.095, 0.02], [0.095, 0.02], [0.105, -0.30], [0.085, -0.52], [0.045, -0.60], [-0.045, -0.60], [-0.085, -0.52], [-0.105, -0.30]];
-  const armPaint = (P) => { const { box } = P; P.fill(SKIN); P.felt(0.6);
-    P.draw((gg) => { gg.fillStyle = C.navy; gg.fillRect(box.x0, box.y0 + box.h * 0.34, box.w, box.h * 0.66);
-      gg.fillStyle = '#f6efdd'; gg.fillRect(box.x0, box.y0 + box.h * 0.28, box.w, box.h * 0.07); });
-    P.innerShade('#3a2a1a', { alpha: 0.25, blurPx: 2 }); };
-  const mkArm = (side, seed) => { const pivot = new T.Group(); pivot.position.set(0.46 * side, 1.58, 0.13); bob.add(pivot);
-    const m = makeCard(armPts, { paint: armPaint, paper: H.paper, seed, pxPerUnit: 48, thickness: 0.045 }); pivot.add(m);
-    pivot.rotation.z = 0.08 * side; return pivot; };
-  const armR = mkArm(1, seedB + 11), armL = mkArm(-1, seedB + 13);
-  return { root: rootG, bob, armL, armR };
+const heroSpin = parseFloat(new URLSearchParams(location.search).get('spin') || '0') || 0; // 截图用：主角整体转角
+// ---- 羊毛毡表面（Miller 2026-12-05 纠正定版：物件本身就是羊毛毡，不是贴图/印刷） ----
+// 三层语言：①毡面纹理——多向细纤维丝 + 双色混纺斑（非织纹、非印刷点阵），同图作 bump 让光在纤维里散；
+// ②MeshPhysicalMaterial 的 sheen——纤维层柔散射；③fresnel 绒毛壳 2 层（只给主角）——轮廓毛茸茸不锋利。
+function heroCanvas(size, fn) { const cv = document.createElement('canvas'); cv.width = cv.height = size; fn(cv.getContext('2d'), size); const tx = new T.CanvasTexture(cv); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.colorSpace = T.SRGBColorSpace; return tx; }
+function feltStrokes(g, s, n, cols, lMin, lMax, aMax, dirBase = null) { for (let i = 0; i < n; i++) { g.strokeStyle = cols[(Math.random() * cols.length) | 0]; g.globalAlpha = 0.05 + Math.random() * aMax; g.lineWidth = 0.7 + Math.random() * 0.9;
+    const x = Math.random() * s, y = Math.random() * s, a = dirBase === null ? Math.random() * Math.PI * 2 : dirBase + (Math.random() - 0.5) * 1.1, l = lMin + Math.random() * (lMax - lMin);
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } g.globalAlpha = 1; }
+function feltSpeck(g, s, n, cols, aMax) { for (let i = 0; i < n; i++) { g.fillStyle = cols[(Math.random() * cols.length) | 0]; g.globalAlpha = Math.random() * aMax; const q = 1 + Math.random() * 2.4; g.fillRect(Math.random() * s, Math.random() * s, q, q); } g.globalAlpha = 1; }
+const feltTex = (base, light, dark, dirBase = null) => heroCanvas(256, (g, s) => { g.fillStyle = base; g.fillRect(0, 0, s, s);
+  feltSpeck(g, s, 1500, [light, dark], 0.13); feltStrokes(g, s, 5200, [light, dark, base], 3, 9, 0.16, dirBase); feltStrokes(g, s, 900, [light], 2, 5, 0.20, dirBase); });
+const skinTex = feltTex('#eab184', '#f6cf9f', '#d1915c');
+const navyTex = feltTex('#2e4059', '#46597a', '#22334a'), jeanTex = feltTex('#33506e', '#476a8c', '#27405a');
+const feltMat = (map, felt, extra = {}) => { const m = new T.MeshPhysicalMaterial({ map, bumpMap: map, bumpScale: 0.35, roughness: 1.0, sheen: 0.85, sheenRoughness: 0.55, sheenColor: new T.Color(felt.color), ...extra }); m.userData.felt = felt; return m; };
+const HM = {
+  skin: feltMat(skinTex, { color: '#f5cf9f', thick: 0.022 }, { sheen: 0.5 }),
+  skinPink: feltMat(feltTex('#efa87f', '#f8c39c', '#dd9060'), { color: '#ffd9bd', thick: 0.020 }),
+  navy: feltMat(navyTex, { color: '#7d94b8', thick: 0.034 }),
+  jean: feltMat(jeanTex, { color: '#7f9cc0', thick: 0.034 }),
+  white: feltMat(feltTex('#f2ecdc', '#fffdf4', '#d9d2bd'), { color: '#fff6e0', thick: 0.030 }),
+  red: feltMat(feltTex('#c23b2a', '#d65443', '#a02c1e'), { color: '#ff9a86', thick: 0.030 }),
+  hairBoy: ['#6e4a2c', '#7d5636', '#5d3b22'].map((c) => feltMat(feltTex(c, '#96683f', '#4a2e1a', Math.PI / 2), { color: '#a87c4c', thick: 0.028 })),
+  hairGirl: feltMat(feltTex('#282119', '#59493a', '#171310', Math.PI / 2), { color: '#77644f', thick: 0.028 }),
+  cream: new T.MeshStandardMaterial({ color: '#efe6d0', roughness: 0.9 }),
+  black: new T.MeshStandardMaterial({ color: '#26221f', roughness: 0.55 }),
+  shoeCream: new T.MeshStandardMaterial({ color: '#e9e0cc', roughness: 0.8 }),
+  brick: new T.MeshStandardMaterial({ color: '#b45a38', roughness: 0.85 }),
+  eyeWhite: new T.MeshStandardMaterial({ color: '#fdfaf4', roughness: 0.32 }),
+  irisBoy: new T.MeshStandardMaterial({ color: '#6e4525', roughness: 0.25 }),
+  irisGirl: new T.MeshStandardMaterial({ color: '#3d2a1a', roughness: 0.25 }),
+  pupil: new T.MeshStandardMaterial({ color: '#17100b', roughness: 0.2 }),
+  hi: new T.MeshBasicMaterial({ color: '#ffffff' }),
+  brow: new T.MeshStandardMaterial({ color: '#4a3220', roughness: 0.85 }),
+  lid: new T.MeshStandardMaterial({ color: '#8a6844', roughness: 0.95 }),
+  mouth: new T.MeshStandardMaterial({ color: '#9c4f38', roughness: 0.7 }),
+  yellow: new T.MeshStandardMaterial({ color: '#f2c531', roughness: 0.5 }),
+  yellowSoft: new T.MeshStandardMaterial({ color: '#f7d774', roughness: 0.6 }),
+};
+// ---- fresnel 绒毛壳（只给主角）：沿法线外推 + 噪点断丝 + 轮廓 fresnel 亮边，2 层 ----
+const fuzzNoiseTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d'); const im = g.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { const v = 90 + Math.random() * 165; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); const tx = new T.CanvasTexture(cv); tx.wrapS = tx.wrapT = T.RepeatWrapping; return tx; })();
+function fuzzShell(geo, felt, layer) {
+  const mat = new T.ShaderMaterial({
+    uniforms: { uColor: { value: new T.Color(felt.color) }, uNoise: { value: fuzzNoiseTex }, uThick: { value: felt.thick * (layer ? 1.0 : 0.45) }, uLayer: { value: layer }, uAlpha: { value: layer ? 0.17 : 0.30 } },
+    vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec2 vUv; uniform float uThick;\nvoid main(){ vUv = uv; vec3 p = position + normal * uThick; vec4 mv = modelViewMatrix * vec4(p, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec3 vN; varying vec3 vV; varying vec2 vUv; uniform vec3 uColor; uniform sampler2D uNoise; uniform float uLayer; uniform float uAlpha;\nvoid main(){ float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.3); float n = texture2D(uNoise, vUv * 6.0).r; float cut = uLayer * 0.40; float a = uAlpha * fr * smoothstep(cut, cut + 0.32, n); if (a < 0.004) discard; gl_FragColor = vec4(uColor, a); }',
+    transparent: true, depthWrite: false });
+  const m = new T.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = false; return m; }
+function addFuzz(root) { const jobs = []; root.traverse((o) => { if (o.isMesh && o.material && o.material.userData && o.material.userData.felt) jobs.push(o); });
+  for (const o of jobs) for (let l = 0; l < 2; l++) { const s = fuzzShell(o.geometry, o.material.userData.felt, l); s.position.copy(o.position); s.rotation.copy(o.rotation); s.scale.copy(o.scale); o.parent.add(s); } }
+const blushTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(243,120,118,0.85)'); gr.addColorStop(0.55, 'rgba(243,130,120,0.38)'); gr.addColorStop(1, 'rgba(243,130,120,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(cv); })();
+const freckTex = (() => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const g = cv.getContext('2d'); const rr = P2.rng(777);
+  for (let i = 0; i < 60; i++) { const x = 18 + rr() * 220, y = 14 + rr() * 68, w = Math.exp(-(((x - 128) / 95) ** 2)) * Math.exp(-(((y - 48) / 34) ** 2)); if (rr() > w) continue;
+    g.fillStyle = 'rgba(122,70,34,0.9)'; g.beginPath(); g.arc(x, y, 1.5 + rr() * 1.8, 0, 7); g.fill(); } return new T.CanvasTexture(cv); })();
+// ---- 几何工具：分件合并（同材质多块 → 一件网格） ----
+function mergeParts(parts) { const pos = [], nor = [], uv = []; const M = new T.Matrix4(), NM = new T.Matrix3(), V = new T.Vector3(), NV = new T.Vector3(), E = new T.Euler();
+  for (const p of parts) { const g0 = p.g.index ? p.g.toNonIndexed() : p.g;
+    M.makeRotationFromEuler(E.set(p.rx || 0, p.ry || 0, p.rz || 0)); M.scale(V.set(p.sx ?? 1, p.sy ?? 1, p.sz ?? 1)); M.setPosition(p.x || 0, p.y || 0, p.z || 0); NM.getNormalMatrix(M);
+    const pa = g0.attributes.position, na = g0.attributes.normal, ua = g0.attributes.uv;
+    for (let i = 0; i < pa.count; i++) { V.fromBufferAttribute(pa, i).applyMatrix4(M); pos.push(V.x, V.y, V.z); NV.fromBufferAttribute(na, i).applyMatrix3(NM).normalize(); nor.push(NV.x, NV.y, NV.z); uv.push(ua ? ua.getX(i) : 0, ua ? ua.getY(i) : 0); } }
+  const out = new T.BufferGeometry();
+  out.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); out.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  return out; }
+const sph = (r, w = 20, h = 14) => new T.SphereGeometry(r, w, h);
+const hmesh = (geo, mat, parent, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; if (parent) parent.add(m); return m; };
+// 头型雕塑：球体逐顶点塑形——腮帮鼓、下巴收、额头微饱、脑后略扁
+function headGeo() { const g = new T.SphereGeometry(0.52, 56, 40); const pa = g.attributes.position; const V = new T.Vector3();
+  for (let i = 0; i < pa.count; i++) { V.fromBufferAttribute(pa, i); const ny = V.y / 0.52;
+    let w = 1 + 0.095 * Math.exp(-(((ny + 0.10) / 0.30) ** 2));
+    if (ny < -0.45) w -= 0.30 * Math.min(1, (-ny - 0.45) / 0.55);
+    if (ny > 0.35) w += 0.03;
+    V.x *= w; V.z *= (V.z < -0.05 ? w * 0.95 : w); V.y *= 1.07;
+    pa.setXYZ(i, V.x, V.y, V.z); }
+  g.computeVertexNormals(); return g; }
+function buildHead(girl, headG) {
+  hmesh(headGeo(), HM.skin, headG);
+  const irisM = girl ? HM.irisGirl : HM.irisBoy, eyeS = girl ? 1.10 : 1.0;
+  for (const s of [-1, 1]) {
+    const eye = new T.Group(); eye.position.set(0.185 * s, 0.03, 0.450); eye.rotation.y = -0.16 * s; eye.rotation.x = -0.12; headG.add(eye);
+    const ball = hmesh(sph(0.100, 24, 18), HM.eyeWhite, eye); ball.scale.set(eyeS, eyeS * 1.22, eyeS * 0.66);
+    const iris = hmesh(sph(0.063, 20, 14), irisM, eye, 0, 0.002, 0.050 * eyeS); iris.scale.set(1, 1.18, 0.42);
+    const pup = hmesh(sph(0.033, 16, 12), HM.pupil, eye, 0, 0.002, 0.066 * eyeS); pup.scale.set(1, 1.22, 0.38);
+    const hi1 = hmesh(sph(0.0155, 8, 8), HM.hi, eye, -0.022, 0.034, 0.076 * eyeS); hi1.castShadow = false;
+    const hi2 = hmesh(sph(0.008, 8, 8), HM.hi, eye, 0.020, -0.022, 0.070 * eyeS); hi2.castShadow = false;
+    const lid = hmesh(new T.TorusGeometry(0.102 * eyeS, 0.0052, 8, 24, Math.PI * 0.62), HM.lid, eye, 0, 0.055, 0.024); lid.rotation.z = Math.PI * 0.19; lid.scale.set(1, 1.18, 1);
+    const browCurve = new T.QuadraticBezierCurve3(new T.Vector3(-0.088, 0, 0), new T.Vector3(0, girl ? 0.034 : 0.027, 0.012), new T.Vector3(0.088, 0.005, 0));
+    const brow = hmesh(new T.TubeGeometry(browCurve, 12, girl ? 0.0090 : 0.0100, 6), HM.brow, headG, 0.185 * s, girl ? 0.222 : 0.212, 0.462); brow.scale.set(1, 0.62, 1); brow.rotation.y = -0.17 * s; brow.rotation.z = 0.03 * s;
+    const ear = hmesh(sph(0.098, 18, 14), HM.skin, headG, 0.545 * s, -0.03, -0.01); ear.scale.set(0.48, 0.80, 0.62);
+    const earIn = hmesh(sph(0.052, 14, 10), HM.skinPink, headG, 0.580 * s, -0.03, 0.012); earIn.scale.set(0.30, 0.58, 0.42);
+    const blush = new T.Mesh(new T.CircleGeometry(0.088, 20), new T.MeshBasicMaterial({ map: blushTex, transparent: true, depthWrite: false, opacity: 0.6 }));
+    blush.position.set(0.375 * s, -0.125, 0.468); blush.rotation.y = 0.74 * s; blush.rotation.x = -0.08; headG.add(blush);
+  }
+  const nose = hmesh(sph(0.055, 16, 12), HM.skinPink, headG, 0, -0.072, 0.530); nose.scale.set(0.92, 0.74, 0.82);
+  const mouthCurve = new T.QuadraticBezierCurve3(new T.Vector3(girl ? -0.058 : -0.078, 0, 0), new T.Vector3(0, girl ? -0.042 : -0.054, 0.014), new T.Vector3(girl ? 0.058 : 0.078, 0.007, 0));
+  const mouth = hmesh(new T.TubeGeometry(mouthCurve, 16, 0.0105, 6), HM.mouth, headG, 0, -0.178, 0.520); mouth.scale.set(1, 0.66, 1);
+  const freck = new T.Mesh(new T.CylinderGeometry(0.578, 0.578, 0.125, 24, 1, true, -0.37, 0.74), new T.MeshBasicMaterial({ map: freckTex, transparent: true, depthWrite: false, opacity: 0.75 }));
+  freck.position.set(0, -0.030, 0); headG.add(freck);
+}
+function boyHairG(seed) {
+  const rr = P2.rng(seed); const byMat = [[], [], []];
+  byMat[0].push({ g: sph(0.55, 28, 20), x: 0, y: 0.10, z: -0.10 });
+  for (let i = 0; i < 30; i++) { const th = rr() * Math.PI * 2, ph = Math.acos(1 - rr() * 0.92); let dx = Math.sin(ph) * Math.cos(th), dy = Math.cos(ph), dz = Math.sin(ph) * Math.sin(th);
+    if (dz > 0.30 && dy < 0.38) { dz = 0.30; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l; }
+    const r = 0.095 + rr() * 0.07, R = 0.50 + rr() * 0.05;
+    byMat[(rr() * 3) | 0].push({ g: sph(r, 14, 10), x: dx * R, y: 0.06 + dy * R, z: -0.06 + dz * R, sx: 1, sy: 0.82 + rr() * 0.25, sz: 1 }); }
+  for (let i = 0; i < 6; i++) { const a = -0.85 + i * 0.34, r = 0.102 + rr() * 0.026;
+    byMat[(rr() * 3) | 0].push({ g: sph(r, 14, 10), x: Math.sin(a) * 0.40, y: 0.362 + Math.cos(a * 0.7) * 0.045, z: 0.335 - Math.abs(Math.sin(a)) * 0.10, sy: 0.85 }); }
+  const grp = new T.Group();
+  byMat.forEach((parts, i) => { if (parts.length) hmesh(mergeParts(parts), HM.hairBoy[i], grp); });
+  const curl1 = hmesh(new T.TorusGeometry(0.075, 0.030, 10, 20, 4.4), HM.hairBoy[1], grp, 0.06, 0.615, 0.04); curl1.rotation.set(1.15, 0.3, 0.6);
+  const curl2 = hmesh(new T.TorusGeometry(0.055, 0.026, 10, 18, 4.0), HM.hairBoy[0], grp, -0.10, 0.585, -0.03); curl2.rotation.set(0.9, -0.4, 2.4);
+  return grp;
+}
+function girlHairG() {
+  const parts = [
+    { g: sph(0.545, 28, 20), x: 0, y: 0.10, z: -0.05 },
+    { g: sph(0.56, 28, 20), x: 0, y: -0.12, z: -0.145, sx: 1.03, sy: 1.38, sz: 1.0 },
+    { g: new T.CapsuleGeometry(0.088, 0.42, 6, 12), x: 0.465, y: -0.30, z: 0.10, rz: -0.06 },
+    { g: new T.CapsuleGeometry(0.088, 0.42, 6, 12), x: -0.465, y: -0.30, z: 0.10, rz: 0.06 },
+    { g: new T.CapsuleGeometry(0.058, 0.28, 6, 10), x: 0.40, y: -0.20, z: 0.31, rz: -0.10 },
+    { g: new T.CapsuleGeometry(0.058, 0.28, 6, 10), x: -0.40, y: -0.20, z: 0.31, rz: 0.10 },
+  ];
+  for (let i = 0; i < 5; i++) { const fx = -0.30 + i * 0.15; parts.push({ g: sph(0.115, 14, 10), x: fx, y: 0.335 - Math.abs(fx) * 0.10, z: 0.415 - Math.abs(fx) * 0.30, sx: 1.15, sy: 0.72, sz: 0.5 }); }
+  const grp = new T.Group(); hmesh(mergeParts(parts), HM.hairGirl, grp);
+  const ah1 = hmesh(new T.TorusGeometry(0.085, 0.013, 8, 18, 3.6), HM.hairGirl, grp, 0.03, 0.615, 0); ah1.rotation.set(0.4, 0, 0.5);
+  const ah2 = hmesh(new T.TorusGeometry(0.055, 0.011, 8, 16, 3.2), HM.hairGirl, grp, -0.07, 0.63, -0.03); ah2.rotation.set(-0.3, 0.4, 2.2);
+  const band = hmesh(new T.TorusGeometry(0.565, 0.034, 10, 36, Math.PI), HM.yellow, grp, 0, 0.03, 0); band.rotation.x = -0.07;
+  for (const s of [-1, 1]) { const cup = hmesh(new T.CylinderGeometry(0.160, 0.160, 0.090, 24), HM.yellow, grp, 0.548 * s, -0.01, 0.01); cup.rotation.z = Math.PI / 2;
+    const pad = hmesh(new T.CylinderGeometry(0.118, 0.118, 0.098, 20), HM.yellowSoft, grp, 0.548 * s, -0.01, 0.01); pad.rotation.z = Math.PI / 2;
+    const btn = hmesh(new T.CylinderGeometry(0.045, 0.045, 0.104, 14), HM.yellowSoft, grp, 0.548 * s, -0.01, 0.01); btn.rotation.z = Math.PI / 2; }
+  return grp;
+}
+function buildHero3D(girl, seedB) {
+  const root = new T.Group(); const bob = new T.Group(); root.add(bob);
+  const mkLeg = (side) => { const hip = new T.Group(); hip.position.set(0.155 * side, 0.64, 0); bob.add(hip);
+    if (girl) { hmesh(new T.CapsuleGeometry(0.072, 0.34, 6, 12), HM.white, hip, 0, -0.29, 0);
+      const shoe = hmesh(sph(0.096, 18, 12), HM.black, hip, 0, -0.60, 0.048); shoe.scale.set(0.84, 0.52, 1.38);
+    } else { hmesh(new T.CapsuleGeometry(0.105, 0.34, 6, 14), HM.jean, hip, 0, -0.27, 0);
+      hmesh(new T.CylinderGeometry(0.110, 0.112, 0.075, 16), HM.jean, hip, 0, -0.465, 0);
+      const sole = hmesh(sph(0.105, 18, 12), HM.shoeCream, hip, 0, -0.618, 0.045); sole.scale.set(0.76, 0.30, 1.52);
+      const upper = hmesh(sph(0.105, 18, 12), HM.shoeCream, hip, 0, -0.575, 0.038); upper.scale.set(0.74, 0.52, 1.48);
+      const toe = hmesh(sph(0.07, 14, 10), HM.brick, hip, 0, -0.578, 0.155); toe.scale.set(0.95, 0.55, 0.8); }
+    return hip; };
+  const legL = mkLeg(-1), legR = mkLeg(1);
+  const pelvis = hmesh(sph(0.30, 20, 14), girl ? HM.navy : HM.jean, bob, 0, 0.70, 0); pelvis.scale.set(1, 0.55, 0.80);
+  const torso = hmesh(new T.CylinderGeometry(0.295, 0.35, 0.68, 28), HM.navy, bob, 0, 1.02, 0); torso.scale.set(1, 1, 0.80);
+  const shoulders = hmesh(sph(0.315, 22, 16), HM.navy, bob, 0, 1.335, 0); shoulders.scale.set(1, 0.55, 0.82);
+  const shirt = hmesh(sph(0.50, 22, 16), HM.white, bob, 0, 1.16, 0.205); shirt.scale.set(0.255, 0.40, 0.155);
+  for (const s of [-1, 1]) { const col = hmesh(new T.BoxGeometry(0.115, 0.048, 0.020), HM.white, bob, 0.064 * s, 1.408, 0.230); col.rotation.set(-0.42, -0.42 * s, 0.12 * s);
+    const btn = hmesh(sph(0.019, 10, 8), HM.black, bob, 0.148 * s, 1.06, 0.243); btn.castShadow = false;
+    const btn2 = hmesh(sph(0.019, 10, 8), HM.black, bob, 0.150 * s, 0.90, 0.252); btn2.castShadow = false; }
+  const knot = hmesh(sph(0.048, 12, 10), HM.red, bob, 0, 1.345, 0.262);
+  const tail = hmesh(new T.ConeGeometry(0.088, 0.21, 14), HM.red, bob, 0, 1.205, 0.268); tail.rotation.x = Math.PI - 0.06;
+  if (girl) { const skirtGeo = new T.CylinderGeometry(0.345, 0.52, 0.42, 48, 1, true); const pa = skirtGeo.attributes.position; const V = new T.Vector3();
+    for (let i = 0; i < pa.count; i++) { V.fromBufferAttribute(pa, i); const a = Math.atan2(V.z, V.x); const k = 1 + 0.045 * Math.sin(a * 14); pa.setXYZ(i, V.x * k, V.y, V.z * k); }
+    skirtGeo.computeVertexNormals();
+    const skirtMat = feltMat(navyTex, { color: '#7d94b8', thick: 0.034 }, { side: T.DoubleSide });
+    const skirt = hmesh(skirtGeo, skirtMat, bob, 0, 0.845, 0); skirt.scale.set(1, 1, 0.88);
+    hmesh(new T.CylinderGeometry(0.348, 0.352, 0.075, 28), HM.navy, bob, 0, 1.055, 0).scale.set(1, 1, 0.86); }
+  const mkArm = (side) => { const sh = new T.Group(); sh.position.set(0.335 * side, 1.30, 0); bob.add(sh);
+    hmesh(new T.CapsuleGeometry(0.083, 0.20, 6, 12), HM.navy, sh, 0, -0.155, 0);
+    const el = new T.Group(); el.position.set(0, -0.325, 0); sh.add(el);
+    hmesh(new T.CapsuleGeometry(0.067, 0.155, 6, 12), HM.navy, el, 0, -0.125, 0);
+    hmesh(new T.CylinderGeometry(0.071, 0.073, 0.05, 14), HM.white, el, 0, -0.238, 0);
+    const hand = hmesh(sph(0.072, 14, 12), HM.skin, el, 0, -0.315, 0); hand.scale.set(0.9, 1.12, 0.92);
+    sh.rotation.z = 0.10 * side; el.rotation.x = -0.12;
+    return { sh, el }; };
+  const armL = mkArm(-1), armR = mkArm(1);
+  const neck = new T.Group(); neck.position.set(0, 1.40, 0); bob.add(neck);
+  hmesh(new T.CylinderGeometry(0.088, 0.098, 0.15, 14), HM.skin, neck, 0, 0.03, 0);
+  const headG = new T.Group(); headG.position.set(0, 0.545, 0); neck.add(headG);
+  buildHead(girl, headG);
+  headG.add(girl ? girlHairG() : boyHairG(seedB));
+  addFuzz(bob);
+  return { root, bob, neck, armL, armR, legL, legR };
 }
 const heroAnims = [];
 function placeHero(girl, kind, x, z, ry, seedB, ph) {
-  const h = buildHero(girl, seedB);
-  h.root.position.set(x, 0, z); h.root.rotation.y = ry; H.scene.add(h.root);
+  const h = buildHero3D(girl, seedB);
+  h.root.position.set(x, 0, z); h.root.rotation.y = ry + heroSpin; H.scene.add(h.root);
   heroAnims.push({ ...h, kind, ph });
 }
-{ const [bx, bz] = SPOTS.boy; placeHero(false, 'walk', bx, bz, 0, 301, 0); }
-{ const [gx, gz] = SPOTS.girl; placeHero(true, 'wave', gx, gz, 0, 331, 0); }
-{ const [hx, hz] = SPOTS.heroes; placeHero(false, 'duoBoy', hx - 0.98, hz, 0.16, 361, 1.2); placeHero(true, 'duoGirl', hx + 0.98, hz, -0.16, 391, 2.5); }
+const heroSolo = new URLSearchParams(location.search).has('solo'); // 截图专用：主角挪到空地（原位被夜景演示学校挡镜头）
+if (heroSolo) { placeHero(false, 'walk', -14, 47, 0, 301, 0); placeHero(true, 'wave', -1, 47, 0, 331, 0); placeHero(false, 'duoBoy', -8.48, 41.5, 0.16, 361, 1.2); placeHero(true, 'duoGirl', -6.52, 41.5, -0.16, 391, 2.5); }
+else { const [bx, bz] = SPOTS.boy; placeHero(false, 'walk', bx, bz, 0, 301, 0);
+  const [gx, gz] = SPOTS.girl; placeHero(true, 'wave', gx, gz, 0, 331, 0);
+  const [hx, hz] = SPOTS.heroes; placeHero(false, 'duoBoy', hx - 0.98, hz, 0.16, 361, 1.2); placeHero(true, 'duoGirl', hx + 0.98, hz, -0.16, 391, 2.5); }
 const ss01 = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 H.onStep((t0) => {
   for (const h of heroAnims) {
     const frozen = heroFreeze === 'walk' ? 0.35 : heroFreeze === 'wave' ? 2.0 : null;
     const t = frozen !== null && (h.kind === 'walk' || h.kind === 'wave') ? frozen : t0;
-    h.armL.rotation.set(0, 0, -0.08); h.armR.rotation.set(0, 0, 0.08);
-    h.bob.rotation.set(0, 0, Math.sin(t * 0.85 + h.ph) * 0.018);
-    h.bob.position.y = Math.sin(t * 1.7 + h.ph) * 0.012;
-    if (h.kind === 'walk') { const p = t * 5.4;
-      h.bob.position.y = Math.abs(Math.sin(p)) * 0.075;
-      h.bob.rotation.z = Math.sin(p) * 0.05; h.bob.rotation.x = -0.035;
-      h.armR.rotation.x = Math.sin(p) * 0.42; h.armL.rotation.x = -Math.sin(p) * 0.42;
+    h.bob.rotation.set(0, 0, Math.sin(t * 0.85 + h.ph) * 0.016);
+    h.bob.position.y = Math.sin(t * 1.7 + h.ph) * 0.010;
+    h.neck.rotation.set(Math.sin(t * 0.45 + h.ph * 1.7) * 0.02, 0, Math.sin(t * 0.6 + h.ph) * 0.035);
+    h.armL.sh.rotation.set(0, 0, -0.10); h.armR.sh.rotation.set(0, 0, 0.10);
+    h.armL.el.rotation.set(-0.12, 0, 0); h.armR.el.rotation.set(-0.12, 0, 0);
+    h.legL.rotation.set(0, 0, 0); h.legR.rotation.set(0, 0, 0);
+    if (h.kind === 'walk') { const p = t * 5.2;
+      h.legL.rotation.x = Math.sin(p) * 0.55; h.legR.rotation.x = -Math.sin(p) * 0.55;
+      h.armL.sh.rotation.x = -Math.sin(p) * 0.38; h.armR.sh.rotation.x = Math.sin(p) * 0.38;
+      h.armL.el.rotation.x = -0.25 - Math.max(0, Math.sin(p)) * 0.25; h.armR.el.rotation.x = -0.25 - Math.max(0, -Math.sin(p)) * 0.25;
+      h.bob.position.y = Math.abs(Math.sin(p)) * 0.055; h.bob.rotation.x = 0.045; h.bob.rotation.z = Math.sin(p) * 0.03;
+      h.neck.rotation.x = -0.03;
     } else if (h.kind === 'wave' || h.kind === 'duoGirl') {
       const per = h.kind === 'wave' ? 7 : 9, cyc = (t + h.ph) % per;
       const env = ss01(0.4, 1.1, cyc) * (1 - ss01(per - 3.4, per - 2.4, cyc));
-      h.armR.rotation.z = 0.08 + env * (2.17 + Math.sin(t * 6.8) * 0.26);
-      h.armR.rotation.x = env * Math.sin(t * 6.8 + 1.2) * 0.12;
+      h.armR.sh.rotation.z = 0.10 + env * 2.05;
+      h.armR.sh.rotation.x = env * Math.sin(t * 6.8 + 1.2) * 0.10;
+      h.armR.el.rotation.z = env * (0.25 + Math.sin(t * 6.8) * 0.38);
+      h.neck.rotation.z = -env * 0.06;
     } else if (h.kind === 'duoBoy') {
-      h.armR.rotation.x = Math.sin(t * 1.6 + h.ph) * 0.07; h.armL.rotation.x = -Math.sin(t * 1.6 + h.ph) * 0.07;
-      h.bob.position.y = Math.abs(Math.sin(t * 1.6 + h.ph)) * 0.02;
+      h.armR.sh.rotation.x = Math.sin(t * 1.6 + h.ph) * 0.07; h.armL.sh.rotation.x = -Math.sin(t * 1.6 + h.ph) * 0.07;
+      h.bob.position.y = Math.abs(Math.sin(t * 1.6 + h.ph)) * 0.018;
     }
   }
 });
@@ -1179,6 +1218,7 @@ window.__setWinLit = (r) => { if (nsSchool) nsSchool.setLit(r); };
 // 截图钩子（自验用）：?cap&view=<件>&mood=<态>&self=off&winlit=0.55；无头出帧帧数有限，直接吸附终态保证确定性
 { const Q = new URLSearchParams(location.search);
   if (Q.has('cap')) { const v = Q.get('view'); if (v) window.__setView(v); const md = Q.get('mood'); if (md) window.__setMood(md);
+    const fc = Q.get('focus'); if (fc) { const [fx, fz, fd, fp, fy] = fc.split(',').map(Number); goal = { t: [fx, fy || 1.45, fz], d: fd || 10, p: fp || 42, f: 0.62 }; }
     if (Q.get('self') === 'off') { selfMasterNSGoal = 0; selfMasterNS = 0; }
     if (Q.get('winlit') && nsSchool) nsSchool.setLit(parseFloat(Q.get('winlit')));
     let snapped = false;
