@@ -40,6 +40,12 @@ export const PAPER_LIGHT = {
   leak: { value: new THREE.Color('#a0602c') },            // what a shadow lets through, never black: the world's shadow colour (default: a warm ground's day amber; lilac-blue on snow, teal under water, navy at night)
   trans: { value: 0.3 },                                  // back-lit glow of thin card
   transTint: { value: new THREE.Color('#ffb070') },       // warm by day; make it cool and weak at night
+  // VELVET OVERRIDE (brief: Miller 2026-12-05 — flocked velvet paper; SKILL.md: the brief wins over the kit's
+  // "never plush" default): a fresnel sheen lobe in the paper shader (the same retro-reflective grazing model
+  // as MeshPhysicalMaterial's sheen) plus a fine flock surface (paperkit-2d paperSheet/felt) and a uniform
+  // deepen+saturate of every print, so colours stop scattering grey off coarse fibre.
+  sheen: { value: 0.55 },                                 // sheen strength at grazing angles
+  sheenColor: { value: new THREE.Color('#ffedcb') },      // warm cream nap light, tinted by the print itself
 };
 
 const LAMBERT_PAPER = /* glsl */`
@@ -89,9 +95,27 @@ export function paperMaterial({ color = '#ffffff', map = null, normalMap = null,
     shader.uniforms.uPaperLeak = PAPER_LIGHT.leak;
     shader.uniforms.uPaperTrans = PAPER_LIGHT.trans;
     shader.uniforms.uPaperTransTint = PAPER_LIGHT.transTint;
+    shader.uniforms.uVelvetSheen = PAPER_LIGHT.sheen;
+    shader.uniforms.uVelvetSheenColor = PAPER_LIGHT.sheenColor;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <lights_lambert_pars_fragment>', LAMBERT_PAPER)
-      .replace('#include <lights_fragment_begin>', paperLightsChunk());
+      .replace('#include <lights_lambert_pars_fragment>', LAMBERT_PAPER + /* glsl */`
+uniform float uVelvetSheen; uniform vec3 uVelvetSheenColor;
+`)
+      .replace('#include <lights_fragment_begin>', paperLightsChunk())
+      // velvet colour: every print deepened and saturated once, in the material (coarse fibre no longer greys it)
+      .replace('#include <color_fragment>', /* glsl */`
+#include <color_fragment>
+{ float velvetLuma = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+  diffuseColor.rgb = mix( vec3( velvetLuma ), diffuseColor.rgb, 1.24 ) * 0.95; }
+`)
+      // velvet sheen: fresnel grazing nap light, scaled by how much key light the face actually receives
+      .replace('#include <opaque_fragment>', /* glsl */`
+{ vec3 velvetViewDir = normalize( vViewPosition );
+  float velvetFres = pow( 1.0 - saturate( dot( normal, velvetViewDir ) ), 3.0 );
+  float velvetLit = clamp( dot( reflectedLight.directDiffuse, vec3( 0.3333 ) ) / max( dot( diffuseColor.rgb, vec3( 0.3333 ) ), 0.05 ), 0.0, 1.4 );
+  outgoingLight += uVelvetSheenColor * mix( vec3( 1.0 ), diffuseColor.rgb, 0.35 ) * ( velvetFres * uVelvetSheen * ( 0.22 + 0.78 * velvetLit ) ); }
+#include <opaque_fragment>
+`);
   };
   m.customProgramCacheKey = () => (alphaTest > 0 ? 'papercraft-paper-cutout' : 'papercraft-paper');
   return m;

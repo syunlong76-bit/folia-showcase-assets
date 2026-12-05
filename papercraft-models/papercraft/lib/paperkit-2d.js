@@ -105,30 +105,28 @@ export function paperSheet({ size = 512, color = '#f3ead9', seed = 7, fibres = 1
   // mottling (cloudy density of the pulp) and grain, as a multiply on the base
   // mottle (cloud of the pulp), tooth (the embossed texture of heavy paper, features ~4-6 texels: it must survive being
   // shrunk on screen, or only "felt" remains) and per-texel grain
-  const lo = tileNoise(size, 6, r), mid = tileNoise(size, 24, r), th = tileNoise(size, Math.max(8, Math.round(size / 5)), r);
+  const lo = tileNoise(size, 6, r), mid = tileNoise(size, 24, r), th = tileNoise(size, Math.max(8, Math.round(size / 3)), r); // finer tooth for flock
   const img = g.getImageData(0, 0, size, size), d = img.data;
   for (let i = 0, p = 0; i < lo.length; i++, p += 4) {
     const m = 1 + mottle * ((lo[i] - 0.5) * 1.4 + (mid[i] - 0.5) * 0.6) + tooth * (th[i] - 0.5) * 2 + grain * (r() - 0.5) * 2;
     d[p] *= m; d[p + 1] *= m; d[p + 2] *= m * 0.995;
   }
   g.putImageData(img, 0, 0);
-  // fibres: short, slightly curved strands, mostly lighter than the sheet, a few darker; drawn wrapped so it tiles
-  const n = Math.round((size * size) / 260 * fibres);
-  const lightF = rgba(mix(color, '#ffffff', 0.7), 0.24), darkF = rgba(shade(color, -0.45), 0.14);
+  // VELVET OVERRIDE (brief: Miller 2026-12-05 — this page's stock is flocked velvet paper, not fibrous card):
+  // no strands at all; the surface is a dense field of tiny flock specks (0.8–2.4 px dashes, mostly lighter,
+  // a few darker), drawn wrapped so it tiles. Fine and even, so colour reads deep instead of scattered grey.
+  const n = Math.round((size * size) / 26 * fibres);
+  const lightF = rgba(mix(color, '#ffffff', 0.75), 0.20), darkF = rgba(shade(color, -0.5), 0.12);
   g.lineCap = 'round';
   for (let i = 0; i < n; i++) {
     const x = r() * size, y = r() * size;
-    const a = (r() < direction ? 0.15 * (r() - 0.5) : r() * Math.PI);
-    const len = 3 + r() * r() * 30, bend = (r() - 0.5) * len * 0.5;
+    const a = r() * Math.PI, len = 0.8 + r() * 1.6;
     const dx = Math.cos(a) * len, dy = Math.sin(a) * len;
-    g.strokeStyle = r() < 0.72 ? lightF : darkF;
-    g.lineWidth = 0.6 + r() * 1.0; // wide enough to survive minification (sub-pixel fibres read as felt)
+    g.strokeStyle = r() < 0.7 ? lightF : darkF;
+    g.lineWidth = 0.5 + r() * 0.5;
     for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
       if (x + ox + len < 0 || x + ox - len > size || y + oy + len < 0 || y + oy - len > size) continue;
-      g.beginPath();
-      g.moveTo(x + ox, y + oy);
-      g.quadraticCurveTo(x + ox + dx * 0.5 - dy / len * bend, y + oy + dy * 0.5 + dx / len * bend, x + ox + dx, y + oy + dy);
-      g.stroke();
+      g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + dx, y + oy + dy); g.stroke();
     }
   }
   // inclusions: rare dark specks and tiny light flecks (recycled pulp)
@@ -431,10 +429,11 @@ function feltPattern() {
     d[p] = d[p + 1] = d[p + 2] = v > 0 ? 30 : 255; d[p + 3] = Math.round(k * 40);
   }
   g.putImageData(img, 0, 0);
+  // velvet override: fine flock speckle instead of fibre strokes (see paperSheet)
   g.lineCap = 'round';
-  for (let i = 0; i < 520; i++) {
-    const x = r() * S, y = r() * S, an = r() * Math.PI, l = 3 + r() * 10;
-    g.strokeStyle = r() < 0.55 ? 'rgba(255,250,238,0.2)' : 'rgba(40,22,6,0.14)'; g.lineWidth = 0.7 + r() * 0.8;
+  for (let i = 0; i < 2400; i++) {
+    const x = r() * S, y = r() * S, an = r() * Math.PI, l = 0.7 + r() * 1.4;
+    g.strokeStyle = r() < 0.55 ? 'rgba(255,250,238,0.16)' : 'rgba(40,22,6,0.10)'; g.lineWidth = 0.5 + r() * 0.5;
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke();
   }
   return (_felt = c);

@@ -24,9 +24,20 @@
   #bottomBar { position: fixed; z-index: 10; left: 10px; right: 10px; bottom: 10px; }
   #note { font-size: 13px; line-height: 1.65; color: #54432c; background: rgba(251,246,234,.96); border: 1px solid #ddd0b4; border-radius: 10px; padding: 9px 13px; margin-bottom: 8px; box-shadow: 0 2px 10px rgba(90,58,32,.12); }
   #note b { color: #6e4525; }
-  .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+  #moodBar { display: none; gap: 7px; margin-bottom: 8px; align-items: center; }
+  #moodBar.show { display: flex; }
+  #moodBar .mlab { font-size: 12.5px; color: #6e4525; background: rgba(251,246,234,.96); border: 1px solid #ddd0b4; border-radius: 999px; padding: 7px 12px; }
+  .mchip { border: 1px solid #c9b890; background: rgba(251,246,234,.96); color: #54432c; border-radius: 999px; padding: 8px 16px; font-size: 13px; cursor: pointer; }
+  .mchip.on { background: #6e4525; border-color: #6e4525; color: #fff6e4; }
+  .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; align-items: center; }
   .chip { flex: 0 0 auto; border: 1px solid #c9b890; background: rgba(251,246,234,.96); color: #54432c; border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
   .chip.on { background: #b45a38; border-color: #b45a38; color: #fff6e4; }
+  .glabel { flex: 0 0 auto; font-size: 11.5px; font-weight: 700; letter-spacing: .12em; color: #fff6e4; background: #8a6a44; border-radius: 6px; padding: 6px 9px; margin-left: 6px; }
+  .glabel:first-child { margin-left: 0; }
+  .matcmp { display: flex; gap: 8px; margin-top: 4px; }
+  .matcmp figure { margin: 0; flex: 1; text-align: center; }
+  .matcmp canvas { width: 100%; height: 44px; border-radius: 6px; border: 1px solid rgba(58,44,28,.3); display: block; }
+  .matcmp figcaption { font-size: 10.5px; color: #7a6a52; margin-top: 3px; line-height: 1.4; }
   #err { display: none; position: fixed; left: 10px; right: 10px; top: 54px; z-index: 99; background: #a83c2e; color: #fff; font-size: 12.5px; line-height: 1.5; padding: 10px 12px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
   body.capture .panel, body.capture #bottomBar, body.capture #specToggle { display: none; }
 </style>
@@ -35,20 +46,27 @@
 <body>
 <div class="panel" id="specPanel">
   <h1>纸艺模型样板 · 《晴天》</h1>
-  <div class="sub">按 papercraft 教程的量化方法施工的单件样板：先审模型、后组舞台。点底部件名，镜头移到那件近处细看。</div>
+  <div class="sub">按 papercraft 教程的量化方法施工的单件样板：先审模型、后组舞台。点底部件名，镜头移到那件近处细看。共 42 件（主元素 12 · 光源 5 · 校园 19 · 天气 6）。</div>
   <h2>风格规格卡（全件统一依据）</h2>
   <div class="swatches" id="swatches"></div>
   <div class="spec">
-    <b>纸材</b> 奶油卡纸 · 单一 quiet 纤维 · 卡厚 ≈ 主体高 2.2%<br>
+    <b>纸材 · 丝绒纸（定版覆盖）</b> 植绒表面：细密植绒噪点、无粗纤维；材质带 sheen 掠射绒光通道；印刷全线加深提饱和（旧版棕黄发灰源于粗纤维散射）。此条按 Miller 2026-12-05 定版，覆盖 skill 默认「never plush」（SKILL.md：brief 优先于默认）。卡厚 ≈ 主体高 2.2%<br>
+    <b>新旧材质对照</b>
+    <div class="matcmp">
+      <figure><canvas id="matOld" width="180" height="88"></canvas><figcaption>旧 · 粗纤维卡纸<br>长纤维散射，颜色发灰</figcaption></figure>
+      <figure><canvas id="matNew" width="180" height="88"></canvas><figcaption>新 · 丝绒纸<br>细密植绒，颜色深而饱和</figcaption></figure>
+    </div>
     <b>印刷</b> 每件 3–5 墨色、3+ 明度阶；分层拼贴：每层带受光侧唇边 + 背光侧短软影；纹样大而可数<br>
     <b>切边</b> 深棕细线贴轮廓 + 仅受光侧 pale 高光；折边无切边；无贴纸白圈<br>
-    <b>光</b> 单侧暖键光（45–55° 高、偏轴 45–65°）+ 正面约 1/4 填光；阴影暖琥珀、接触紧、离地渐宽；纯漫反射无高光<br>
+    <b>光</b> 单侧暖键光（45–55° 高、偏轴 45–65°）+ 正面约 1/4 填光；阴影暖琥珀、接触紧、离地渐宽<br>
+    <b>光源（新增规格）</b> 纸面一切亮点必有物理来源：太阳/月亮（可升降的纸件本体）、路灯（灯头暖光晕纸层 + 真实灯光池，黄昏 6 / 夜 4.5）、窗光与钟面（glow 印刷，昼 0.35 / 黄昏 1.1 / 夜 1.4）；不许无源发光。三态由光演示簇验证：印刷不变，只换 key 色温、角度、leak 与 glow——昼 #ffdcb2 3.0 / 黄昏 #ffb38a 3.2 低角长影 / 夜 月光 #c8d6ff 1.6 + 藏青 leak #26368a<br>
     <b>镜头</b> 长焦俯视 47° 微缩移轴：一条锐带、上下渐虚；推近克制<br>
     <b>地面</b> 中性浅暖灰印纸（比件低饱和），色彩由件自己承担
   </div>
 </div>
 <button id="specToggle">规格卡 开/关</button>
 <div id="bottomBar">
+  <div id="moodBar"><span class="mlab">光演示 · 三态</span><button class="mchip on" data-m="day">昼</button><button class="mchip" data-m="dusk">黄昏</button><button class="mchip" data-m="night">夜</button></div>
   <div id="note"></div>
   <div class="chips" id="chips"></div>
 </div>
@@ -59,35 +77,78 @@
   const showErr = (m) => { errBox.style.display = 'block'; errBox.textContent = '⚠ 页面错误：' + m; };
   window.addEventListener('error', (e) => showErr(e.message + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')));
   window.addEventListener('unhandledrejection', (e) => showErr('模块加载失败：' + (e.reason && e.reason.message || e.reason)));
-  const PALETTE = [['#ddd4bf','中性地面'],['#93b264','草坪'],['#5d8140','深绿'],['#7fa653','叶'],['#f2b53a','小黄花'],['#c08552','砖'],['#b45a38','瓦'],['#8a5a34','木'],['#aebfca','雨云'],['#7fb3c8','雨丝·天青'],['#74987f','远山'],['#f6ead2','奶油'],['#3a2c1c','墨']];
+  const PALETTE = [['#ddd4bf','中性地面'],['#93b264','草坪'],['#5d8140','深绿'],['#7fa653','叶'],['#f2b53a','小黄花'],['#c08552','砖'],['#b45a38','瓦'],['#8a5a34','木'],['#aebfca','雨云'],['#7fb3c8','雨丝·天青'],['#74987f','远山'],['#f6ead2','奶油'],['#3a2c1c','墨'],['#dfe7f5','月白'],['#ffb070','灯暖'],['#b9cdd6','玻璃青'],['#2e4059','校服蓝'],['#e5a3b4','花瓣粉'],['#6e4f30','土壤']];
   document.getElementById('swatches').innerHTML = PALETTE.map(([h, n]) => `<div class="sw"><i style="background:${h}"></i><span>${n}<br>${h}</span></div>`).join('');
+  // 新旧材质对照格：同一底色，左画粗长纤维（旧），右画细密植绒点（新）
+  (function () {
+    const draw = (id, flock) => { const cv = document.getElementById(id); if (!cv) return; const g = cv.getContext('2d'); let s = 42; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      g.fillStyle = flock ? '#a03d24' : '#b98a68'; g.fillRect(0, 0, cv.width, cv.height);
+      if (flock) { for (let i = 0; i < 5200; i++) { g.fillStyle = r() < 0.6 ? 'rgba(255,235,210,0.20)' : 'rgba(30,10,4,0.16)'; g.fillRect(r() * cv.width, r() * cv.height, 1.3, 1.3); } }
+      else { g.lineCap = 'round'; for (let i = 0; i < 300; i++) { const x = r() * cv.width, y = r() * cv.height, a = r() * Math.PI, l = 6 + r() * 22; g.strokeStyle = r() < 0.7 ? 'rgba(255,246,230,0.28)' : 'rgba(60,35,15,0.18)'; g.lineWidth = 0.8 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } } };
+    draw('matOld', false); draw('matNew', true);
+  })();
   const specPanel = document.getElementById('specPanel');
   document.getElementById('specToggle').addEventListener('click', () => { specPanel.style.display = specPanel.style.display === 'none' ? '' : 'none'; });
   if (innerWidth < 560) specPanel.style.display = 'none';
+  const GROUPS = [['main', '主元素'], ['light', '光源'], ['campus', '校园'], ['weather', '天气']];
   const PIECES = [
-    ['overview', '总览', '12 件样板全景：主元素 5（小黄花·秋千·教室的窗·雨幕·放晴虹）+ 环境件 7（教学楼·纸树·校门·车棚·远山层·草丛花丛·地面片）。每件独立立在中性地面上，点件名逐件近看。'],
-    ['building', '教学楼', '折叠体 boxFold：砖墙印刷（砖纹 + 基座带）+ 瓦屋顶（scallop 瓦行）+ 发光窗格（暖黄）+ 板门。墙体是折起来的体，不是单张立牌。'],
-    ['tree', '纸树', '十字插接 full cross：两张印刷面 90° 咬合、主面偏相机约 24°，没有刃口对镜头；冠面印刷 = 枝干层 → 21 片大叶（约冠宽 1/7）→ 小黄花点缀。'],
-    ['gate', '校门', '组合型：棱柱折立柱 ×2（石砖印刷 + 瓦帽）+ 木横梁 + 门牌卡（奶油底、瓦红边框、花饰；按规格不印文字）。'],
-    ['swing', '秋千', '摆锤件 mover：A 形架（三角卡 + 三角镂空）×2 + 横梁 + 链节印刷 + 座板，座板绕横梁轴真实摆动。'],
-    ['window', '教室的窗', '分层 layered：砖墙卡 + 窗框层 + 发光窗格 + 两片粉窗帘（scallop 浪边）+ 窗台花盒，层与层之间留纸的厚度。'],
-    ['flower', '小黄花', '正对卡 facing card：单卡正对相机（±14° 内）；花头分层印刷——6 瓣逐瓣带唇边与短影 + 花心点阵；茎叶同卡。'],
-    ['shed', '车棚', '建成结构 built：4 根立柱卡 + 斜顶卡（波纹 stripe 印刷）+ 自行车卡（线描即卡面印刷）。'],
-    ['mountains', '远山层', '分层帆 stack of sails：4 层山形卡同铰前后排布，逐层变浅约 12%、层距 0.85，近层带雪冠。高度来自层叠，不来自地形块。'],
-    ['bush', '草丛花丛', '分层卡 layeredCard：深色灌木体 + 浅色内层（花点印刷）双卡同铰；旁配草簇卡（叶片 tick 印）。'],
-    ['rain', '雨幕件', '分层云卡（双层）+ 纸雨丝（130 丝，雨青三色，细长纸条形不是粒子点）+ 样品杆。'],
-    ['sunbow', '放晴太阳/虹', '组合轮廓卡：虹弧带与日轮一体剪形，弧面印 5 色带（红橙黄绿青）；两端脚云为奶油分层卡。'],
-    ['ground', '地面片', '印刷地面样品：扁台盖面整幅印刷——草坪底 + 陶土跑道环（双圈奶油线）+ 沙色小路 + 花汀点；侧面是纸层断面色。'],
+    ['overview', '总览', '', '42 件样板全景：主元素 12 · 光源组（太阳/月亮/星星/路灯 + 光演示簇）· 校园 19 · 天气 6。全件丝绒纸同批出帧。点件名逐件近看；光演示簇可切昼/黄昏/夜三态。'],
+    ['school', '教学楼', 'main', '真教学楼（推翻旧小木屋）：折叠体 boxFold 三层楼——成排教室窗 5×3（日间玻璃青、两扇暖光）、楼层分层压线、基座带、正门 + 校名牌（不印字）、楼顶小钟塔（发光钟面）。'],
+    ['tree', '纸树', 'main', '十字插接 full cross：两张印刷面 90° 咬合、主面偏相机约 24°；冠面印刷 = 枝干层 → 21 片大叶 → 小黄花点缀。'],
+    ['gate', '校门', 'main', '组合型：棱柱折立柱 ×2（石砖印刷 + 瓦帽）+ 木横梁 + 门牌卡（奶油底、瓦红边框、花饰；不印文字）。'],
+    ['swing', '秋千', 'main', '修正版：A 形架沿画面横向展开（左右两架 + 横梁），正向机位一眼认出；座板绕横梁轴朝镜头前后摆动。'],
+    ['window', '教室的窗', 'main', '分层 layered：砖墙卡 + 窗框层 + 发光窗格 + 两片粉窗帘（scallop 浪边）+ 窗台花盒。'],
+    ['flower', '小黄花', 'main', '正对卡 facing card：花头分层印刷——6 瓣逐瓣带唇边与短影 + 花心点阵；茎叶同卡。'],
+    ['shed', '车棚', 'main', '建成结构 built：4 根立柱卡 + 斜顶卡（波纹 stripe 印刷）+ 自行车卡（线描即卡面印刷）。'],
+    ['mountains', '远山层', 'main', '分层帆 stack of sails：4 层山形卡同铰前后排布，逐层变浅、层距 0.85，近层带雪冠。'],
+    ['bush', '草丛花丛', 'main', '分层卡 layeredCard：深色灌木体 + 浅色内层（花点印刷）双卡同铰；旁配草簇卡。'],
+    ['sunbow', '放晴太阳/虹', 'main', '组合轮廓卡：虹弧带与日轮一体剪形，弧面印 5 色带；两端脚云为奶油分层卡。'],
+    ['ground', '地面片', 'main', '印刷地面样品：扁台盖面整幅印刷——草坪底 + 陶土跑道环（双圈奶油线）+ 沙色小路 + 花汀点；侧面是纸层断面色。'],
+    ['notes', '飘浮音符', 'main', '歌词哼唱段（Re So So Si Do Si La）：五枚八分音符剪形卡拾级而上立在细杆上，墨色印刷。'],
+    ['sun', '纸太阳', 'light', '光源本体：光芒环 + 日轮 + 发光日芯三层纸件，沿立杆可升降——场景里看得见的那盏灯。亮来自它，不来自无源特效。'],
+    ['moon', '月亮', 'light', '月牙剪形卡（双弧轮廓）+ 微光斑印刷；夜态的光源本体。'],
+    ['stars', '星星', 'light', '三颗星卡高低错落立在细杆上，星芯带微光印刷（夜态才显眼，昼态只是纸）。'],
+    ['lamp', '路灯', 'light', '校园路灯：灯头带暖光晕纸层 + 发光灯芯，并登记真实灯光池——黄昏/夜态在地面投出暖光池（演示簇里验证）。'],
+    ['lightdemo', '光演示', 'light', '同一小簇（教学楼＋纸树＋地面片＋路灯＋日月）出三态：点上方昼/黄昏/夜切换——key 光随太阳/月亮走、影子随之拉长转向、窗光与灯池入夜点亮。印刷一张不换，只换光。'],
+    ['desk', '课桌', 'campus', '教室段：桌面卡 + 两侧板 + 背板，桌上书摞两本（瓦红/青灰封面）+ 黄铅笔。'],
+    ['flag', '旗杆＋旗', 'campus', '细杆 + 杆顶金球 + 瓦红旗面（奶油圆 + 花饰），旗面随风摆动（mover）。'],
+    ['hoop', '篮球架', 'campus', '立柱 + 横臂 + 背板卡（奶油底、瓦红框线）+ 篮圈（真孔圆环卡）+ 网兜印刷卡。'],
+    ['bars', '双杠', 'campus', '四根立柱 + 两根横杠卡（高低两副，1.65 / 1.95），铁灰绿印刷。'],
+    ['bench', '长椅', 'campus', '木条座面 + 靠背 + 两侧铁艺腿（L 形剪形卡）。'],
+    ['fence', '栅栏段', 'campus', '四根栅柱 + 两道横栏长卡，木纹 stripe 印刷。'],
+    ['board', '公告栏', 'campus', '双柱 + 栏板（奶油底、四张彩纸公告：色条 + 灰线假字行，不印真字）+ 瓦顶小檐。'],
+    ['bike', '自行车', 'campus', '单件卡：线描即印刷——双轮 + 三角架 + 车座，瓦红线。'],
+    ['flowerbed', '花坛', 'campus', '砖砌扁台：侧面砖纹、顶面土壤印刷 + 两行花苗（叶 + 花点）。'],
+    ['shrubR', '灌木·圆', 'campus', '修剪灌木圆型：半球剪形十字插接，细密点印模拟修剪面。'],
+    ['shrubS', '灌木·方', 'campus', '修剪灌木方型：boxFold 立方体，全面包修剪点印。'],
+    ['grass2', '草丛·刃簇', 'campus', '草丛型二：九刃锯齿轮廓卡十字插接，叶片 tick 印。'],
+    ['grass3', '草丛·穗簇', 'campus', '草丛型三：双层刃簇 + 麦穗印刷（茎线 + 穗点）。'],
+    ['leafpile', '落叶堆', 'campus', '双层扁丘：42 片落叶椭圆印（瓦红/橙/黄/深红）铺面。'],
+    ['plane', '纸飞机', 'campus', '折纸飞镖剪形卡（fromDrawing 描形），折线印刷，悬停轻浮（mover）。'],
+    ['birds', '飞鸟剪影', 'campus', '三只燕剪影 + 一线（fromDrawing 整图连通），墨色剪影卡立在双杆之间。'],
+    ['student1', '学生·侧影（试验件）', 'campus', '人物试验件：侧面剪影分层卡——校服蓝块 + 瓦红书包 + 白领口，不做脸。造型与比例待 Miller 判。'],
+    ['student2', '学生·背影（试验件）', 'campus', '人物试验件：背影剪影卡——书包覆背（瓦红 + 奶油口袋）、黑发、校服蓝。'],
+    ['couple', '双人共伞（试验件）', 'campus', '副歌核心动作试验件：刚性纸做不了十指相扣，改并肩共伞 + 衣袖相牵剪影——一把瓦红伞、两道深蓝身影、袖口相连。'],
+    ['cloud', '云朵', 'weather', '云朵 3 型：大/中/小三朵分层云卡（双层 mound）高低错落。'],
+    ['rain', '雨幕件', 'weather', '分层云卡（双层）+ 纸雨丝（130 丝，雨青三色，细长纸条形不是粒子点）+ 样品杆。'],
+    ['puddle', '积水洼', 'weather', '雨后反光纸片：平铺椭圆卡——天青渐变 + 涟漪环 + 高光斑 + 一抹瓦红倒影。'],
+    ['umbrella', '雨伞', 'weather', '单伞卡：瓦红伞盖（scallop 边 + 奶油点）斜撑在细杆上。'],
+    ['petals', '飘落花瓣', 'weather', '动态件：粉花树下 paper-life 花瓣 30 瓣缓落（前景层），花瓣出自树冠，不是凭空粒子。'],
+    ['butterfly', '蝴蝶', 'weather', '双翅卡绕身体振翅（mover），停在花丛卡上方；粉翅带奶油斑。'],
   ];
-  const chipsEl = document.getElementById('chips'), noteEl = document.getElementById('note');
+  const chipsEl = document.getElementById('chips'), noteEl = document.getElementById('note'), moodBar = document.getElementById('moodBar');
   function select(name) {
     document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.k === name));
     const p = PIECES.find((q) => q[0] === name);
-    noteEl.innerHTML = '<b>' + p[1] + '</b>　' + p[2];
+    noteEl.innerHTML = '<b>' + p[1] + '</b>　' + p[3];
+    moodBar.classList.toggle('show', name === 'lightdemo');
     if (window.__setView) window.__setView(name);
   }
-  chipsEl.innerHTML = PIECES.map(([k, n]) => `<button class="chip" data-k="${k}">${n}</button>`).join('');
+  let chipsHTML = PIECES.slice(0, 1).map(([k, n]) => `<button class="chip" data-k="${k}">${n}</button>`).join('');
+  for (const [gk, gn] of GROUPS) chipsHTML += `<span class="glabel">${gn}</span>` + PIECES.filter((p) => p[2] === gk).map(([k, n]) => `<button class="chip" data-k="${k}">${n}</button>`).join('');
+  chipsEl.innerHTML = chipsHTML;
   chipsEl.addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) select(b.dataset.k); });
+  moodBar.addEventListener('click', (e) => { const b = e.target.closest('.mchip'); if (!b) return; moodBar.querySelectorAll('.mchip').forEach((c) => c.classList.toggle('on', c === b)); if (window.__setMood) window.__setMood(b.dataset.m); });
   select('overview');
 </script>
 <script type="module" src="./papercraft-models/scene.js"></script>
