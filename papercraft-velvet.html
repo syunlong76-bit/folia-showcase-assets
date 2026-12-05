@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>材质对比 · 卡纸 vs 丝绒 vs 毛毡 — 《晴天》纸艺</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #ddd4bf; color: #3a2c1c; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { display: block; }
+  .panel { position: fixed; z-index: 10; background: rgba(251,246,234,.96); border: 1px solid #ddd0b4; border-radius: 12px; box-shadow: 0 4px 18px rgba(90,58,32,.16); }
+  #specPanel { top: 10px; left: 10px; width: min(430px, calc(100vw - 20px)); max-height: calc(100vh - 260px); overflow-y: auto; padding: 13px 15px; }
+  #specPanel h1 { font-size: 17px; margin: 0 0 3px; }
+  #specPanel .sub { font-size: 12px; color: #7a6a52; margin-bottom: 9px; line-height: 1.6; }
+  #specPanel h2 { font-size: 12.5px; margin: 10px 0 7px; color: #6e4525; letter-spacing: .06em; }
+  .spec { font-size: 12px; line-height: 1.8; color: #54432c; }
+  .spec b { color: #3a2c1c; }
+  #specToggle { position: fixed; z-index: 11; top: 10px; right: 10px; border: 1px solid #c9b890; background: rgba(251,246,234,.96); color: #54432c; border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer; box-shadow: 0 2px 8px rgba(90,58,32,.14); }
+  .tag { position: fixed; z-index: 9; top: 64px; font-size: 12.5px; font-weight: 600; letter-spacing: .08em; padding: 6px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
+  #tagL { left: 12px; background: rgba(251,246,234,.92); border: 1px solid #c9b890; color: #6e4525; }
+  #tagM { left: 50%; transform: translateX(-50%); background: rgba(74,42,66,.88); border: 1px solid rgba(255,237,214,.5); color: #ffedd6; }
+  #tagR { right: 12px; background: rgba(88,84,70,.9); border: 1px solid rgba(240,236,220,.5); color: #f0ecdc; }
+  #cropPanel { position: fixed; z-index: 10; left: 10px; right: 10px; bottom: 118px; display: flex; gap: 8px; pointer-events: none; }
+  .cropFig { flex: 1 1 0; background: rgba(251,246,234,.96); border: 1px solid #ddd0b4; border-radius: 10px; padding: 6px; box-shadow: 0 2px 10px rgba(90,58,32,.12); }
+  .cropFig .im { height: 118px; border-radius: 6px; overflow: hidden; background: #e7dec9; }
+  .cropFig img { width: 100%; height: 100%; object-fit: none; object-position: center; display: block; }
+  .cropFig figcaption { font-size: 11px; color: #7a6a52; text-align: center; margin-top: 4px; letter-spacing: .05em; }
+  #bottomBar { position: fixed; z-index: 10; left: 10px; right: 10px; bottom: 10px; }
+  #note { font-size: 13px; line-height: 1.65; color: #54432c; background: rgba(251,246,234,.96); border: 1px solid #ddd0b4; border-radius: 10px; padding: 9px 13px; margin-bottom: 8px; box-shadow: 0 2px 10px rgba(90,58,32,.12); }
+  #note b { color: #6e4525; }
+  .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+  .chip { flex: 0 0 auto; border: 1px solid #c9b890; background: rgba(251,246,234,.96); color: #54432c; border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: #4a2a42; border-color: #4a2a42; color: #ffedd6; }
+  #err { display: none; position: fixed; left: 10px; right: 10px; top: 54px; z-index: 99; background: #a83c2e; color: #fff; font-size: 12.5px; line-height: 1.5; padding: 10px 12px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
+  body.capture .panel, body.capture #bottomBar, body.capture #specToggle, body.capture .tag, body.capture #cropPanel { display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./papercraft-velvet/three.module.js", "papercraft/": "./papercraft-velvet/papercraft/" } }</script>
+</head>
+<body>
+<div class="panel" id="specPanel">
+  <h1>材质对比 · 卡纸 vs 丝绒 vs 毛毡</h1>
+  <div class="sub">同一件样板三方并排：同机位、同光、同印刷，只换材质。左 = 现版卡纸（粗长纤维、明亮干爽），中 = 丝绒（掠射绒光、颜色沉润），右 = 毛毡（全哑光、混纺毡面、颜色柔和）。点底部件名逐件对比；下方三张小图是三方各自的 100% 近景裁切（不缩放，放大判质感用）。</div>
+  <h2>丝绒版参数（中）</h2>
+  <div class="spec">
+    <b>绒面</b> MeshPhysicalMaterial sheen 1.0 · sheenRoughness 0.52 · sheen 色 #ffedd6，按本件印刷图逐像素着色——掠射角度有一层绒光，迎光面仍是死哑光<br>
+    <b>纸面</b> 植绒噪点（逐像素绒毛斑点 + 1–3px 微绒丝）替换长纤维纹；法线强度 1.15，纹理单位 1.8：细而软<br>
+    <b>颜色</b> 同色板加深：饱和 ×1.30、明度 ×0.88——绒面吸光，颜色沉下去、润起来<br>
+    <b>纸边</b> 白芯边保留但收细：edgeWidth 0.08 → 0.035
+  </div>
+  <h2>毛毡版参数（右）</h2>
+  <div class="spec">
+    <b>光泽</b> 完全哑光：材质里没有任何高光项（沿用全哑光的纸光模型、不加 sheen），任何角度都没有方向性光泽<br>
+    <b>毡面</b> 毡化纤维纹：更密更短的交缠纤维 + 双色混纺杂色斑 + 强凹凸（bump）——近看是“压实的绒团”，不是编织纹<br>
+    <b>颜色</b> 降饱和走柔和：饱和 ×0.70 再掺 14% 明度灰——粉而闷，不加深、不提艳<br>
+    <b>边与厚</b> 件厚 0.08 → 0.14 显软；白芯边收至 0.02，侧边覆毡面凹凸成纤维毛边，不是硬白边
+  </div>
+  <h2>卡纸版（左）</h2>
+  <div class="spec">现版原样：长纤维纸纹（最长 ~33px 纤维丝）、原色板、edgeWidth 0.08 硬白芯边、件厚 0.08。三方光位、阴影色、印刷图案逐点一致。</div>
+</div>
+<button id="specToggle">规格卡 开/关</button>
+<div class="tag" id="tagL">左 · 卡纸</div>
+<div class="tag" id="tagM">中 · 丝绒</div>
+<div class="tag" id="tagR">右 · 毛毡</div>
+<div id="cropPanel">
+  <figure class="cropFig" style="margin:0"><div class="im"><img id="cropL" alt="卡纸版 100% 近景裁切"></div><figcaption>卡纸 · 100% 近景</figcaption></figure>
+  <figure class="cropFig" style="margin:0"><div class="im"><img id="cropM" alt="丝绒版 100% 近景裁切"></div><figcaption>丝绒 · 100% 近景</figcaption></figure>
+  <figure class="cropFig" style="margin:0"><div class="im"><img id="cropR" alt="毛毡版 100% 近景裁切"></div><figcaption>毛毡 · 100% 近景</figcaption></figure>
+</div>
+<div id="bottomBar">
+  <div id="note"></div>
+  <div class="chips" id="chips"></div>
+</div>
+<div id="err"></div>
+<script>
+  if (new URLSearchParams(location.search).has('capture')) document.body.classList.add('capture');
+  const errBox = document.getElementById('err');
+  const showErr = (m) => { errBox.style.display = 'block'; errBox.textContent = '⚠ 页面错误：' + m; };
+  window.addEventListener('error', (e) => showErr(e.message + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')));
+  window.addEventListener('unhandledrejection', (e) => showErr('模块加载失败：' + (e.reason && e.reason.message || e.reason)));
+  const specPanel = document.getElementById('specPanel');
+  document.getElementById('specToggle').addEventListener('click', () => { specPanel.style.display = specPanel.style.display === 'none' ? '' : 'none'; });
+  if (innerWidth < 560) specPanel.style.display = 'none';
+  const PIECES = [
+    ['cluster', '全景簇', '楼＋树＋地面片拼成的一小簇，综合看三方成景差别：卡纸最亮最“纸”；丝绒颜色最沉、掠射处带绒光；毛毡最闷最软、通体哑光带杂色。'],
+    ['building', '教学楼', '看瓦顶与砖墙：卡纸是长纤维纹；丝绒瓦面更深红、斜光下有绒光；毛毡瓦色发灰发粉、全哑光，近看有混纺斑驳与毛边。'],
+    ['tree', '纸树', '冠面印刷三方逐点一致，差别只在表面：丝绒的绿最深、叶缘有柔光；毛毡的绿降饱和、带灰，冠面是压实的毡团感、没有任何亮边。'],
+    ['flower', '小黄花', '小件看近景：卡纸的花黄亮而干；丝绒更饱和浓烈；毛毡偏柔偏粉，花瓣边缘带纤维毛糙感。下方 100% 裁切看花心与瓣面。'],
+    ['ground', '地面片', '大面积纯色最见材质：卡纸有长纤维划痕；丝绒均匀细绒、草色深；毛毡草色柔和发闷，表面是细密毡噪与混纺斑。'],
+    ['mountains', '远山层', '四层帆叠，明度阶三方相同：丝绒的远山更沉；毛毡更灰更软，雪冠的白也带一点毡的暖灰。'],
+  ];
+  const chipsEl = document.getElementById('chips'), noteEl = document.getElementById('note');
+  const cropL = document.getElementById('cropL'), cropM = document.getElementById('cropM'), cropR = document.getElementById('cropR');
+  function select(name) {
+    document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.k === name));
+    const p = PIECES.find((q) => q[0] === name);
+    noteEl.innerHTML = '<b>' + p[1] + '</b>　' + p[2];
+    cropL.src = './papercraft-velvet/crops/' + name + '-paper.png';
+    cropM.src = './papercraft-velvet/crops/' + name + '-velvet.png';
+    cropR.src = './papercraft-velvet/crops/' + name + '-felt.png';
+    if (window.__setView) window.__setView(name);
+  }
+  chipsEl.innerHTML = PIECES.map(([k, n]) => `<button class="chip" data-k="${k}">${n}</button>`).join('');
+  chipsEl.addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) select(b.dataset.k); });
+  const startView = new URLSearchParams(location.search).get('view') || 'cluster';
+  select(PIECES.some((q) => q[0] === startView) ? startView : 'cluster');
+</script>
+<script type="module" src="./papercraft-velvet/scene.js"></script>
+</body>
+</html>
