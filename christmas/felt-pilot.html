@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>毛毡图生 3D 试点 · 男孩站姿</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #b9c9cf; color: #3c3630; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; }
+  .vig { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, transparent 60%, rgba(43,52,38,.18) 100%); }
+  #bottomBar { position: fixed; z-index: 10; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  #note { font-size: 13.5px; line-height: 1.5; color: #57503f; background: rgba(252,250,244,.96); border: 1px solid #ddd6c2; border-radius: 10px; padding: 8px 13px; margin-bottom: 8px; box-shadow: 0 2px 10px rgba(60,54,32,.12); display: inline-block; }
+  #note b { color: #5d6e3e; font-size: 14.5px; }
+  #note .cnt { color: #8a8271; font-size: 12px; margin-left: 8px; }
+  .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; align-items: center; }
+  .chip { flex: 0 0 auto; border: 1px solid #cfc7ab; background: rgba(252,250,244,.96); color: #57503f; border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: #5d6e3e; border-color: #5d6e3e; color: #f4f6e8; }
+  #boot { position: fixed; z-index: 20; left: 50%; top: 46%; transform: translate(-50%,-50%); background: rgba(252,250,244,.94); border: 1px solid #ddd6c2; color: #7d7462; border-radius: 999px; padding: 9px 18px; font-size: 13px; letter-spacing: .08em; }
+  /* 错误面 v2：去重合并 / 过滤无信息量错误 / 最多 3 条 / 可关闭 / 避开顶部内容 */
+  #errBox { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 56px); left: 10px; right: 10px; z-index: 99; display: none;
+    background: rgba(168,60,46,.97); color: #fff; font-size: 12.5px; line-height: 1.55; padding: 9px 36px 9px 12px; border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(60,20,10,.3); }
+  #errBox.show { display: block; }
+  #errBox .erow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #errBox .emore { opacity: .85; font-size: 11.5px; }
+  #errClose { position: absolute; top: 1px; right: 3px; width: 32px; height: 32px; border: none; background: transparent; color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+  body.capture #bottomBar, body.capture #boot { display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "../papercraft-felt/three.module.js", "three/addons/": "./felt-pilot/addons/" } }</script>
+</head>
+<body>
+<div id="stage"></div>
+<div class="vig"></div>
+<div id="errBox"><button id="errClose" aria-label="关闭">✕</button><div id="errRows"></div></div>
+<div id="boot">正在加载试点模型…</div>
+<div id="bottomBar">
+  <div><span id="note"><b>男孩 · 站姿</b><span class="cnt">图生 3D 试点 · SF3D</span></span></div>
+  <div class="chips" id="chips"></div>
+</div>
+
+<script>
+/* ---------- 错误面 v2（与 felt-models.html 同一份实现） ---------- */
+(function () {
+  var box = document.getElementById('errBox'), rows = document.getElementById('errRows');
+  var list = [], seen = {}, dismissed = false;
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function norm(m) { return String(m || '').replace(/\?\S+/g, '').replace(/:\d+(?::\d+)?/g, '').trim().slice(0, 120); }
+  function render() {
+    if (dismissed || !list.length) { box.classList.remove('show'); return; }
+    var html = '';
+    list.slice(0, 3).forEach(function (it) { html += '<div class="erow">⚠ ' + esc(it.msg) + (it.n > 1 ? '（×' + it.n + '）' : '') + '</div>'; });
+    if (list.length > 3) html += '<div class="erow emore">…另有 ' + (list.length - 3) + ' 条错误</div>';
+    rows.innerHTML = html;
+    box.classList.add('show');
+  }
+  window.showErr = function (msg) {
+    msg = String(msg == null ? '' : msg).trim();
+    if (!msg) return;
+    if (/^script error\.?$/i.test(msg)) return;
+    var key = norm(msg);
+    if (seen[key]) { seen[key].n++; render(); return; }
+    var it = { msg: msg, n: 1 }; seen[key] = it; list.push(it); render();
+  };
+  document.getElementById('errClose').addEventListener('click', function () { dismissed = true; box.classList.remove('show'); });
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window && t.tagName) {
+      var src = t.getAttribute && (t.getAttribute('src') || t.getAttribute('href'));
+      if (src) window.showErr('资源加载失败：' + src.split('/').pop());
+      return;
+    }
+    if (e.message) window.showErr(e.message + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { window.showErr('加载失败：' + (e.reason && e.reason.message || e.reason)); });
+  setTimeout(function () { if (window.__feltReady) return;
+    if (window.__feltBooted) {
+      setTimeout(function () { if (!window.__feltReady) window.showErr('加载超时：模型构建过久，请刷新重试。'); }, 60000);
+    } else window.showErr('加载超时：模型脚本 25 秒内未启动，请检查网络后刷新。'); }, 25000);
+  if (new URLSearchParams(location.search).has('errtest')) {
+    window.showErr('测试错误甲'); window.showErr('测试错误甲'); window.showErr('Script error.');
+    window.showErr('测试错误乙'); window.showErr('测试错误丙'); window.showErr('测试错误丁'); window.showErr('测试错误戊');
+  }
+})();
+if (new URLSearchParams(location.search).has('capture')) document.body.classList.add('capture');
+
+/* ---------- 件目（试点仅一件；点 chip 回正近看） ---------- */
+var chipsEl = document.getElementById('chips');
+chipsEl.innerHTML = '<button class="chip on" data-k="boySf3d">男孩 · 站姿（SF3D）</button>';
+chipsEl.addEventListener('click', function (e) { var b = e.target.closest('.chip'); if (b && window.__setView) window.__setView(b.dataset.k); });
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+window.__feltBooted = true;
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xb9c9cf);
+scene.fog = new THREE.Fog(0xb9c9cf, 14, 30);
+
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 100);
+const TARGET = new THREE.Vector3(0, 1.05, 0);
+function placeCamera(azDeg, dist) {
+  const az = THREE.MathUtils.degToRad(azDeg);
+  camera.position.set(Math.sin(az) * dist, 1.55, Math.cos(az) * dist);
+  camera.lookAt(TARGET);
+}
+placeCamera(parseFloat(new URLSearchParams(location.search).get('az') || '180'), 4.6);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(TARGET);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 1.6;
+controls.maxDistance = 10;
+controls.maxPolarAngle = Math.PI * 0.55;
+
+scene.add(new THREE.HemisphereLight(0xeaf2ff, 0x8a7f63, 0.95));
+const sun = new THREE.DirectionalLight(0xfff2dd, 1.6);
+sun.position.set(3.5, 6, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -3; sun.shadow.camera.right = 3;
+sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -2;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xdfeaff, 0.45);
+fill.position.set(-4, 3, -3);
+scene.add(fill);
+
+/* 地面圆盘（与素材库评审页同一陈列语言） */
+const ground = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.55, 1.6, 0.09, 48),
+  new THREE.MeshStandardMaterial({ color: 0xe9e2cf, roughness: 0.95 })
+);
+ground.position.y = -0.045;
+ground.receiveShadow = true;
+scene.add(ground);
+const lawn = new THREE.Mesh(
+  new THREE.CircleGeometry(30, 32),
+  new THREE.MeshStandardMaterial({ color: 0xaebf9d, roughness: 1 })
+);
+lawn.rotation.x = -Math.PI / 2;
+lawn.position.y = -0.095;
+lawn.receiveShadow = true;
+scene.add(lawn);
+
+const holder = new THREE.Group();
+scene.add(holder);
+
+new GLTFLoader().load('./felt-pilot/boy_sf3d.glb', (gltf) => {
+  const model = gltf.scene;
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const s = 2.15 / (size.y || 1);
+  model.scale.setScalar(s);
+  model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+  holder.add(model);
+  document.getElementById('boot').style.display = 'none';
+  window.__feltReady = true;
+}, undefined, (err) => {
+  window.showErr('模型加载失败：' + (err && err.message || err));
+  document.getElementById('boot').style.display = 'none';
+});
+
+/* 慢速自转展示，手指一碰即停（评审页惯例：静止件靠拖拽看） */
+let idleSpin = true;
+renderer.domElement.addEventListener('pointerdown', () => { idleSpin = false; }, { once: true });
+window.__setView = () => { placeCamera(180, 4.6); controls.target.copy(TARGET); };
+window.__setAz = (deg) => { placeCamera(parseFloat(deg), 4.6); controls.target.copy(TARGET); };
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+renderer.setAnimationLoop(() => {
+  if (idleSpin && !new URLSearchParams(location.search).has('az')) holder.rotation.y += 0.0035;
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
