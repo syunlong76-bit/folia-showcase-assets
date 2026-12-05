@@ -10,7 +10,54 @@
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   .hint { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); font: italic 14px/1.3 Georgia, 'Songti SC', serif;
           color: #fff6e4; opacity: .85; letter-spacing: .03em; pointer-events: none; text-shadow: 0 1px 3px #44543a; }
+  #errbar { position: fixed; top: 0; left: 0; right: 0; z-index: 99; display: none; padding: 10px 12px;
+            background: rgba(150, 10, 10, .92); color: #fff; font: 12px/1.5 ui-monospace, Menlo, monospace;
+            white-space: pre-wrap; word-break: break-word; max-height: 46%; overflow: auto; }
+  #stagebar { position: fixed; top: 6px; left: 8px; z-index: 98; padding: 3px 8px; border-radius: 8px;
+              background: rgba(30, 40, 25, .55); color: #eef3df; font: 11px/1.4 ui-monospace, Menlo, monospace;
+              pointer-events: none; max-width: 92vw; white-space: pre-wrap; word-break: break-word; }
 </style>
+<script>
+  // Permanent error surface: any failure on any device prints itself here in red instead of a silent blank page.
+  window.__stages = [];
+  window.__stage = function (name) {
+    window.__stages.push(name);
+    var el = document.getElementById('stagebar');
+    if (el) el.textContent = 'boot: ' + window.__stages.join(' → ');
+  };
+  window.__err = function (msg) {
+    var el = document.getElementById('errbar');
+    if (!el) { window.__pendingErr = (window.__pendingErr || '') + msg + '\n'; return; }
+    el.style.display = 'block';
+    el.textContent += '✗ ' + msg + '\n';
+  };
+  window.__note = function (msg) {
+    var el = document.getElementById('stagebar');
+    if (el) el.textContent += '\n⚠ ' + msg;
+  };
+  window.addEventListener('error', function (e) {
+    window.__err('JS 错误: ' + (e.message || e.type) + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    window.__err('未处理 Promise 拒绝: ' + (e.reason && (e.reason.message || e.reason) || 'unknown'));
+  });
+  (function () {
+    var orig = console.error.bind(console), n = 0;
+    console.error = function () {
+      if (n++ < 3) { try { window.__err('console.error: ' + Array.prototype.map.call(arguments, String).join(' ').slice(0, 400)); } catch (x) {} }
+      return orig.apply(null, arguments);
+    };
+  })();
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.__pendingErr) { var p = window.__pendingErr; window.__pendingErr = ''; p.split('\n').forEach(function (m) { if (m) window.__err(m); }); }
+    window.__stage('DOM 就绪');
+  });
+  setTimeout(function () {
+    if (window.__stages.indexOf('first-frame') < 0) {
+      window.__note('20 秒仍未进入渲染，最后阶段: ' + (window.__stages[window.__stages.length - 1] || '无（模块未加载）'));
+    }
+  }, 20000);
+</script>
 <script>
   // Probe B: DPR pinned to 1.5 by default (the E1 tier); ?dpr= overrides.
   var _dpr = parseFloat(new URLSearchParams(location.search).get('dpr')) || 1.5;
@@ -19,6 +66,8 @@
 <script type="importmap">{ "imports": { "three": "./papercraft-probe/three.module.js", "papercraft/": "./papercraft-probe/" } }</script>
 </head>
 <body>
+<div id="errbar"></div>
+<div id="stagebar">boot: 壳已加载</div>
 <div class="hint" id="hint">纸山水 B · 合批＋实例化＋假影档（镜头自动巡游中）</div>
 <div id="probe-result" style="display:none"></div>
 <script type="module" src="./papercraft-probe/scene-b.js"></script>

@@ -21,6 +21,7 @@ import * as EX from 'papercraft/examples/countryside.js';
 import { bridge } from 'papercraft/examples/built-ground.js';
 import { polarCameraPos } from 'papercraft/lib/paper-motion.js';
 import { createHarness } from './harness.js';
+window.__stage && window.__stage('scene-b 模块已求值');
 
 // ---- palette: spring paper landscape (misty greens, blue-green ranges, sakura accents) -------------------
 const C = {
@@ -35,6 +36,7 @@ const H = createHarness({ ground: C.ground, view: { pitch: 47, dist: 62, target:
   light: { mapSize: 1024, shadowExtent: 46 },              // cut 1: shadow map size (harness default 4096)
   lens: { taps: 8, maxBlur: 5 },                           // cut 2: DOF gather (kit default 40 taps / 14 px)
   autoOpen: true, roam: true });
+window.__stage && window.__stage('harness 已建');
 let RES = 1;
 const popup = (pts, paint, o = {}) => H.popup(pts, paint, { res: RES, ...o });
 
@@ -182,6 +184,32 @@ H.start();
 H.renderer.shadowMap.autoUpdate = false;
 let lastShadow = -1;
 H.onStep((t) => { if (t < 3.2 || shadowDirty || t - lastShadow > 0.5) { H.renderer.shadowMap.needsUpdate = true; lastShadow = t; shadowDirty = false; } });
+
+// ---- resilience: the PaperPost chain (HalfFloat + 4x MSAA + depth texture) takes an Apple-only path in
+// three (WEBGL_multisampled_render_to_texture); if it errors on a device, degrade to a direct render so
+// the scene still shows, and say so on the page's error surface instead of going silently blank.
+{
+  const gl = H.renderer.getContext();
+  const post = window.__papercraft.post;
+  const origPostRender = post.render.bind(post);
+  let postDead = false, framesSeen = 0;
+  H.renderer.debug.onShaderError = (id, code, msg) => { window.__err && window.__err('着色器错误: ' + String(msg).slice(0, 300)); };
+  post.render = (t) => {
+    if (postDead) { H.renderer.render(H.scene, H.camera); return; }
+    try {
+      origPostRender(t);
+      const e = gl.getError();
+      if (e !== gl.NO_ERROR) throw new Error('后期链 GL 错误 0x' + e.toString(16));
+    } catch (err) {
+      postDead = true;
+      window.__err && window.__err('后期链失败，已降级为直渲: ' + ((err && err.message) || err));
+      H.renderer.render(H.scene, H.camera);
+    }
+  };
+  H.renderer.domElement.addEventListener('webglcontextlost', () => { window.__err && window.__err('WebGL 上下文丢失'); });
+  H.onStep(() => { framesSeen++; if (framesSeen === 1) window.__stage && window.__stage('first-frame'); if (framesSeen % 240 === 0) window.__stage && window.__stage('渲染中 ' + framesSeen + ' 帧'); });
+  window.__stage && window.__stage('已启动');
+}
 
 // ---- B cut: batch the world shortly after start (reset(1) inside batchWorld snaps the rise shut;
 // 4 s wall time is before the probe sampling window opens, and long after the rise on a real device) --
