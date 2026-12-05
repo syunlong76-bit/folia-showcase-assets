@@ -2,7 +2,7 @@
 // ============================================================================
 // 纸艺规格卡（paper spec，本页所有件的统一依据）
 // BRIEF      《晴天》校园 · 雨后初晴 · 怀念暖黄 × 雨青；评审页：每件独立立于中性地面，近距离机位逐件看工艺
-// SUBJECT    42 件模型样板（主元素 12 + 光源组 4 + 光演示 1 + 校园 19 + 天气 6），不组装整场
+// SUBJECT    46 件模型样板（主元素 12 + 主角 3 + 光源组 4 + 光演示 1 + 本体光源新增萤火虫 1 + 校园 19 + 天气 6）+ 夜景演示格 1，不组装整场
 // STOCK      丝绒纸（植绒）：细密植绒噪点表面（无粗纤维）+ 材质 sheen 掠射绒光 + 全线印刷加深提饱和
 //            —— Miller 2026-12-05 定版覆盖 skill 默认「never plush」（SKILL.md：brief 优先于默认）
 // PALETTE    地面(中性) #ddd4bf / 草坪 #93b264 / 深绿 #5d8140 / 叶 #7fa653 / 小黄花 #f2b53a / 砖 #c08552
@@ -10,6 +10,10 @@
 //            月白 #dfe7f5 / 灯暖 #ffb070 / 玻璃青 #b9cdd6 / 校服蓝 #2e4059 / 花瓣粉 #e5a3b4 / 土壤 #6e4f30
 // LIGHT      模板日光：key #ffdcb2 3.0（45–55° 高、偏轴 45–65°）、正面 fill #f2dcc2 0.8、leak #a0602c（暖琥珀影）
 //            光必有源：纸面亮点只来自太阳/月亮/路灯/窗光（glow 件已登记，灯光池 H.lamp 随 mood 点亮）
+// SELF-LIGHT 本体光源（Miller 2026-12-05 澄清：光从物件本体发出，不是外部打光）：透光窗（逐扇 glow 覆盖卡
+//            + 窗下漏光卡 + 楼前光池，亮窗比例可控）、萤火虫（本体发光 + 光晕纸层 + 地面微光斑，缓漂移 + 呼吸）、
+//            路灯透光头 + 同轴光池、月面柔光 + 星星闪烁——全部覆盖件不进 harness 全局登记，由文件末
+//            本体光源驱动逐帧给值（基准 = 当前 mood 的 glow/lamp 插值）；夜景演示格可一键关本体光对照剪影
 // MOODS      光演示簇三态 = harness 实测集：昼 day / 黄昏 dusk（key #ffb38a 3.2 低角、glow 1.1、lamp 6）/
 //            夜 night（月光 key #c8d6ff 1.6、glow 1.4、lamp 4.5、leak #26368a 藏青）——印刷不变，只换光
 // LENS       长焦 fov≈28、俯角 47°、锐带 ~36–45% 帧高、最大模糊 18px@1080（模板 PaperPost 定版值）
@@ -39,13 +43,40 @@ const RAINBOW = ['#d96a4e', '#eda83e', '#f2d06b', '#7fa653', '#5e8f86'];
 const H = createHarness({
   ground: C.ground, stock: '#f7efdd',
   view: { pitch: 47, dist: 66, target: [0, 1.5, 6], closer: 1.9 },
-  bounds: { x0: -34, x1: 34, z0: -54, z1: 74 },
+  bounds: { x0: -40, x1: 40, z0: -54, z1: 80 },
   roam: true, autoOpen: true,
 });
 const { P2 } = H;
 const rnd = P2.rng(20251205);
 const popup = (pts, paint, o = {}) => { if (o.yaw === undefined && !o.node) o.yaw = o.cross ? -0.42 : 0; return H.popup(pts, paint, o); }; // 评审页：卡面一律正对评审相机（harness 默认 autoYaw 按建场相机算，远排件会侧对镜头）
 const T = H.THREE;
+
+// ================= 本体光源基础设施（光从物件本体发出） =================
+// 本体光覆盖件一律不进 harness 全局 glow 登记：建时把 setGlow 摘下自管，文件末的驱动钩子逐帧给值。
+// 基准值与 harness MOODS 对齐（glow：昼 0.35 / 黄昏 1.1 / 夜 1.4；lamp：昼 0 / 黄昏 6 / 夜 4.5）。
+const GLOWV = { day: 0.35, golden: 0.35, dusk: 1.1, night: 1.4 };
+const LAMPV = { day: 0, golden: 0, dusk: 6, night: 4.5 };
+const SELF = { schools: [], lamps: [], moons: [], stars: [], flies: [], lampOverrides: [] };
+let selfMasterNS = 1, selfMasterNSGoal = 1;   // 夜景演示格「本体光开/关」总闸（缓动趋近，慢而稳）
+let nsSchool = null, nsLampPos = null;        // 夜景演示格的教学楼控制器与路灯灯头世界坐标（驱动钩子用）
+const stashGlow = (obj) => { const fns = []; obj.traverse((o) => { if (o.userData && o.userData.setGlow) { fns.push(o.userData.setGlow); o.userData.setGlow = undefined; } }); return fns; };
+// 平铺 glow 光池/光斑卡：径向渐变印刷（rgb 淡暖）+ glow 通道径向白渐变；关光时只剩一层淡纸色
+const poolPaint = (tint = '#e8d09c') => (P) => { const { box } = P; const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+  P.glow((gc) => { const gr = gc.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.5); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.38)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gc.fillStyle = gr; gc.fillRect(box.x0, box.y0, box.w, box.h); });
+  P.draw((gg) => { const gr = gg.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.5); gr.addColorStop(0, tint); gr.addColorStop(0.6, P2.shade(tint, -0.05)); gr.addColorStop(1, P2.shade(tint, -0.13)); gg.fillStyle = gr; gg.fillRect(box.x0, box.y0, box.w, box.h); });
+  P.felt(0.6); };
+const flatGlowDisc = (rx, rz, paint, seed) => { const pts = circlePts(1, 30).map(([px, py]) => [px * rx, py * rz]); const m = makeCard(pts, { paint, paper: H.paper, seed, pxPerUnit: 28 }); m.rotation.x = -Math.PI / 2; m.castShadow = false; return m; };
+// 月牙轮廓（双弧）与月面印刷：本体柔光 = glow 通道径向满月式渐变（只在月牙几何上显形）
+const crescentPts = (R) => { const pts = []; for (let i = 0; i <= 22; i++) { const a = Math.PI * 0.36 + i / 22 * Math.PI * 1.28; pts.push([Math.cos(a) * R, Math.sin(a) * R]); } for (let i = 22; i >= 0; i--) { const a = Math.PI * 0.36 + i / 22 * Math.PI * 1.28; pts.push([Math.cos(a) * R + R * 0.4, Math.sin(a) * R * 0.8]); } return pts; };
+const moonPaintF = (P) => { const { box } = P; P.gradient(P2.shade(C.moon, 0.06), P2.shade(C.moon, -0.14), 0.4); P.felt(0.7); P.marks('dot', { color: C.moonDeep, alpha: 0.35, size: 0.045, density: 0.4 });
+  P.glow((gc) => { const cx = box.x0 + box.w * 0.38, cy = box.y0 + box.h * 0.55; const gr = gc.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.62); gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0.15)'); gc.fillStyle = gr; gc.fillRect(box.x0, box.y0, box.w, box.h); });
+  P.innerShade(P2.shade(C.moonDeep, -0.3), { alpha: 0.25, blurPx: 6 }); };
+const moonHaloPaint = (P) => { const { box } = P; const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+  P.glow((gc) => { const gr = gc.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.5); gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gc.fillStyle = gr; gc.fillRect(box.x0, box.y0, box.w, box.h); });
+  P.draw((gg) => { const gr = gg.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.5); gr.addColorStop(0, '#eef2fa'); gr.addColorStop(0.7, '#dde5f2'); gr.addColorStop(1, '#ccd6ea'); gg.fillStyle = gr; gg.fillRect(box.x0, box.y0, box.w, box.h); });
+  P.felt(0.5); };
+const starPtsG = (R) => { const p = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i / 10 * Math.PI * 2, r = i % 2 ? R * 0.45 : R; p.push([Math.cos(a) * r, Math.sin(a) * r]); } return p; };
+const starPaintG = (P) => { P.gradient('#f8efdb', '#e8d9ae', 0.5); P.felt(0.6); P.glow((gc) => { const { box } = P; gc.beginPath(); gc.arc((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, box.w * 0.16, 0, 7); gc.fill(); }); P.innerShade('#c9a86a', { alpha: 0.25, blurPx: 4 }); };
 
 // ---- 样板位（x, z, 相机距, 焦点高） ----
 const SPOTS = {
@@ -58,12 +89,14 @@ const SPOTS = {
   grass2: [-26, 24, 11, 1.3], grass3: [-13, 24, 11, 1.3], leafpile: [0, 24, 13, 0.9], plane: [13, 24, 13, 2.4], birds: [26, 24, 17, 4.0],
   butterfly: [-26, 36, 11, 1.7], cloud: [-13, 36, 20, 4.0], rain: [0, 36, 20, 2.6], puddle: [13, 36, 13, 0.6], umbrella: [26, 36, 15, 2.1],
   petals: [-26, 48, 18, 3.0], student1: [-13, 48, 11, 1.7], student2: [0, 48, 13, 2.3],
-  lightdemo: [0, 66, 68, 3.2],
+  fireflies: [26, 54, 15, 1.6],
+  boy: [-32, 58, 13, 1.55], girl: [-8, 58, 13, 1.55], heroes: [-20, 58, 17, 1.6],
+  lightdemo: [0, 66, 68, 3.2], nightscene: [-24, 66, 62, 3.4],
 };
 for (const k in SPOTS) H.spots[k] = [SPOTS[k][0], SPOTS[k][1]];
 H.printGround(({ washes, torn }) => {
   washes(['#e4dfd0', '#e0dac9', '#e6e0cf', '#ddd6c2']);
-  for (const k in SPOTS) { const [x, z] = SPOTS[k]; const hw = k === 'lightdemo' ? 11.5 : k === 'mountains' || k === 'school' ? 7.2 : 5.4; const hh = k === 'lightdemo' ? 6.4 : 3.6; torn([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([u, v]) => [x + u, z + v]), C.mat); }
+  for (const k in SPOTS) { const [x, z] = SPOTS[k]; const hw = k === 'lightdemo' || k === 'nightscene' ? 11.5 : k === 'mountains' || k === 'school' ? 7.2 : 5.4; const hh = k === 'lightdemo' || k === 'nightscene' ? 6.4 : 3.6; torn([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([u, v]) => [x + u, z + v]), C.mat); }
 });
 
 // ---- 通用印刷件 ----
@@ -125,41 +158,39 @@ let sunSolo;
   poleCard(x, z - 0.2, 5.6, 0.13, '#8a7355');
   sunSolo = buildSun(x, z, 1.55);
 }
-// ---- 月亮件：月牙轮廓（双弧）+ 微光面 ----
+// ---- 月亮件（本体光源升级）：月牙本体柔光 + 身后光晕纸层，光是月亮自己发的 ----
 {
   const [x, z] = SPOTS.moon;
   poleCard(x, z - 0.2, 4.6, 0.13, '#5d6a86');
   const g = skyGroup(x, z, 3.6);
-  const pts = [];
-  for (let i = 0; i <= 22; i++) { const a = Math.PI * 0.36 + i / 22 * Math.PI * 1.28; pts.push([Math.cos(a) * 1.55, Math.sin(a) * 1.55]); }
-  for (let i = 22; i >= 0; i--) { const a = Math.PI * 0.36 + i / 22 * Math.PI * 1.28; pts.push([Math.cos(a) * 1.55 + 0.62, Math.sin(a) * 1.24]); }
-  const moonPaint = (P) => { const { box } = P; P.gradient(P2.shade(C.moon, 0.06), P2.shade(C.moon, -0.14), 0.4); P.felt(0.7); P.marks('dot', { color: C.moonDeep, alpha: 0.35, size: 0.045, density: 0.4 }); P.glow((gc) => { gc.beginPath(); gc.ellipse(box.x0 + box.w * 0.34, box.y0 + box.h * 0.62, box.w * 0.10, box.h * 0.07, 0, 0, 7); gc.fill(); }); P.innerShade(P2.shade(C.moonDeep, -0.3), { alpha: 0.25, blurPx: 6 }); };
-  const m = cardIn(g, P2.roughen(pts, rnd), moonPaint, { seed: 109 });
-  H.glowing(m);
+  cardIn(g, circlePts(2.35), moonHaloPaint, { dz: -0.3, seed: 111 });   // 光晕纸层（glow 通道径向渐变，夜里才显形）
+  const m = cardIn(g, P2.roughen(crescentPts(1.55), rnd), moonPaintF, { seed: 109 });
+  H.glowing(g);
   popup(mound(2.4, 1.0, 6, 0.3), tuftPaint(C.lawnDeep), { x: x + 1.4, z: z + 1.1, sway: 0.4 });
 }
-// ---- 星星件：三颗星卡（高低错落）+ 光点 ----
+// ---- 星星件（本体光源升级）：三颗星卡，本体亮 + 慢闪烁（明暗交替，周期 ≥7s，逐颗手动驱动） ----
 {
   const [x, z] = SPOTS.stars;
-  const starPts = (R) => { const p = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i / 10 * Math.PI * 2, r = i % 2 ? R * 0.45 : R; p.push([Math.cos(a) * r, Math.sin(a) * r]); } return p; };
-  const starPaint = (P) => { P.gradient('#f8efdb', '#e8d9ae', 0.5); P.felt(0.6); P.glow((gc) => { const { box } = P; gc.beginPath(); gc.arc((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, box.w * 0.16, 0, 7); gc.fill(); }); P.innerShade('#c9a86a', { alpha: 0.25, blurPx: 4 }); };
   [[-1.7, 3.1, 0.62], [0.1, 4.3, 0.85], [1.8, 3.5, 0.55]].forEach(([dx, h, R], i) => {
     poleCard(x + dx, z - 0.15, h, 0.09, '#5d6a86');
     const g = skyGroup(x + dx, z, h + R * 0.8);
-    const s = cardIn(g, starPts(R), starPaint, { seed: 113 + i * 2 });
-    H.glowing(s);
+    const s = cardIn(g, starPtsG(R), starPaintG, { seed: 113 + i * 2 });
+    SELF.stars.push({ fns: stashGlow(s), ph: i * 1.93, sp: 0.8 + i * 0.17 });
   });
 }
 // ---- 路灯件：杆 + 灯臂 + 灯头（暖光晕纸层 + 发光灯芯），登记真实灯光池 ----
-function buildLamp(x, z, k = 0.66) {
+function buildLamp(x, z, k = 0.66, master = () => 1) {
   const g = new T.Group(); g.position.set(x, 0, z); H.scene.add(g);
   const iron = (P) => { P.fill('#4c574f'); P.marks('stripe', { color: '#333d37', alpha: 0.4, size: 0.16 }); P.innerShade('#232a26', { alpha: 0.3, blurPx: 3 }); };
   cardIn(g, P2.shape.rect(0.16, 3.4), iron, { seed: 127 });
   cardIn(g, P2.shape.rect(1.15, 0.15), iron, { dx: -0.45, dy: 3.32, seed: 129 });
-  // 暖光晕：灯头后一层暖色圆片（纸层，不是屏幕光斑；小而暖，避免大白盘）
-  cardIn(g, circlePts(0.60), (P) => { const { box, g: gg } = P; const gr = gg.createRadialGradient((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, 0, (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, box.w * 0.5); gr.addColorStop(0, 'rgba(255,186,92,0.95)'); gr.addColorStop(0.62, 'rgba(255,196,110,0.55)'); gr.addColorStop(1, 'rgba(255,205,130,0.18)'); gg.fillStyle = gr; gg.fillRect(box.x0, box.y0, box.w, box.h); }, { dx: -0.95, dy: 3.05, dz: -0.10, seed: 131 });
+  // 暖光晕：灯头后一层暖色圆片（纸层，不是屏幕光斑；小而暖，避免大白盘）——本体光源升级：加 glow 通道，夜里光晕由灯头本体透出
+  const halo = cardIn(g, circlePts(0.60), (P) => { const { box, g: gg } = P; const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+    P.glow((gc) => { const gr = gc.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.5); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.62, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gc.fillStyle = gr; gc.fillRect(box.x0, box.y0, box.w, box.h); });
+    const gr = gg.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.5); gr.addColorStop(0, 'rgba(255,186,92,0.95)'); gr.addColorStop(0.62, 'rgba(255,196,110,0.55)'); gr.addColorStop(1, 'rgba(255,205,130,0.18)'); gg.fillStyle = gr; gg.fillRect(box.x0, box.y0, box.w, box.h); }, { dx: -0.95, dy: 3.05, dz: -0.10, seed: 131 });
   const head = cardIn(g, P2.shape.rect(0.62, 0.78), (P) => { const { box } = P; P.fill('#3d4741'); P.layer((gg) => gg.fillRect(box.x0 + box.w * 0.16, box.y0 + box.h * 0.14, box.w * 0.68, box.h * 0.6), '#ffc45a', { lip: 0.5 }); P.glow((gc) => gc.fillRect(box.x0 + box.w * 0.16, box.y0 + box.h * 0.14, box.w * 0.68, box.h * 0.6)); P.draw((gg) => { gg.fillStyle = '#2c332e'; gg.fillRect(box.x0, box.y1 - box.h * 0.12, box.w, box.h * 0.12); }); P.innerShade('#14181a', { alpha: 0.3, blurPx: 4 }); }, { dx: -0.95, dy: 2.72, dz: 0.02, seed: 133 });
-  H.glowing(head);
+  // 地面光池：不用纸盘（近景硬边像金币）——下方 H.lamp 真实点光在地面自然成池，中心与灯头铅垂点严格同轴（x-0.95 / z+0.3）
+  SELF.lamps.push({ headFns: stashGlow(head), haloFns: stashGlow(halo), master });
   H.lamp(x - 0.95, 3.05, z + 0.3, k, 9);
   return g;
 }
@@ -167,6 +198,37 @@ function buildLamp(x, z, k = 0.66) {
   const [x, z] = SPOTS.lamp;
   buildLamp(x, z, 0.66);
   popup(mound(2.2, 0.9, 6, 0.3), tuftPaint(C.lawn), { x: x - 1.6, z: z + 1.0, sway: 0.4 });
+}
+// ---- 萤火虫（本体光源）：每只 = 1 张卡（亮芯 + 柔光晕同印，glow 通道发黄绿光），成群缓漂移 + 明暗呼吸；地面微光斑同步 ----
+const fireflyPaint = (P) => { const { box } = P; const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+  P.glow((gc) => { const gr = gc.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.5); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.32, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gc.fillStyle = gr; gc.fillRect(box.x0, box.y0, box.w, box.h); });
+  P.draw((gg) => { const gr = gg.createRadialGradient(cx, cy, 0, cx, cy, box.w * 0.5); gr.addColorStop(0, '#f8ffc4'); gr.addColorStop(0.3, '#e4f0a0'); gr.addColorStop(1, '#e6eac6'); gg.fillStyle = gr; gg.fillRect(box.x0, box.y0, box.w, box.h); });
+  P.felt(0.4); };
+function buildFireflies(x, z, { n = 24, w = 7, d = 3.2, master = () => 1 } = {}) {
+  const g = new T.Group(); g.position.set(x, 0, z); H.scene.add(g);
+  const frnd = P2.rng(20251207);
+  const items = [];
+  for (let i = 0; i < n; i++) {
+    const card = makeCard(circlePts(0.19), { paint: fireflyPaint, paper: H.paper, seed: 400 + i, pxPerUnit: 40, glowColor: '#e2f78f' });
+    const hx = (frnd() - 0.5) * w, hz = (frnd() - 0.5) * d, hy = 0.7 + frnd() * 1.5;
+    card.position.set(hx, hy, hz); card.castShadow = false; g.add(card);
+    items.push({ card, fns: stashGlow(card), hx, hy, hz, ph: frnd() * 6.28, ph2: frnd() * 6.28, sp: 0.5 + frnd() * 0.5 });
+  }
+  const spots = [];
+  for (let i = 0; i < 7; i++) {
+    const disc = flatGlowDisc(0.26 + frnd() * 0.18, 0.2 + frnd() * 0.14, poolPaint('#e6ebbc'), 430 + i);
+    disc.position.set(x + (frnd() - 0.5) * w * 0.92, 0.05, z + (frnd() - 0.5) * d * 0.92); H.scene.add(disc);
+    spots.push({ fn: stashGlow(disc)[0] || (() => {}), ph: frnd() * 6.28 });
+  }
+  SELF.flies.push({ items, spots, master });
+  return g;
+}
+{
+  const [x, z] = SPOTS.fireflies;
+  buildFireflies(x, z, {});
+  popup(mound(2.6, 1.0, 6, 0.3), tuftPaint(C.lawn), { x: x - 2.6, z: z + 0.9, sway: 0.4 });
+  popup(mound(2.2, 0.85, 6, 0.3), tuftPaint(C.lawnDeep), { x: x + 2.8, z: z + 1.0, sway: 0.5 });
+  popup(mound(1.8, 0.7, 5, 0.3), bushPaint(C.leafDeep, false), { x: x + 0.4, z: z + 1.5, sway: 0.35 });
 }
 // ---- 飘浮音符件（歌词音阶哼唱段：五枚音符拾级而上） ----
 {
@@ -204,7 +266,7 @@ const paneDraw = (P, x, y, w, h, lit) => {
   }
   P.draw((gg) => { gg.fillStyle = C.cream; gg.fillRect(x + w * 0.485, y, w * 0.03, h); gg.fillRect(x, y + h * 0.485, w, h * 0.03); });
 };
-const schoolFront = (seedLit) => (P) => {
+const schoolFront = () => (P) => {
   const { box } = P;
   P.gradient(P2.shade(C.brick, 0.07), P2.shade(C.brick, -0.09), 0.5); P.felt(0.9);
   P.marks('brick', { color: P2.shade(C.brickDeep, -0.2), alpha: 0.42, size: 0.05 });
@@ -214,7 +276,7 @@ const schoolFront = (seedLit) => (P) => {
   for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) {
     if (r === 0 && c === 2) continue;
     const x = box.x0 + box.w * (0.115 + c * 0.185), y = box.y0 + box.h * (0.135 + r * 0.315);
-    paneDraw(P, x, y, ww, wh, (r * 5 + c + seedLit) % 6 === 2);
+    paneDraw(P, x, y, ww, wh, false);   // 本体光源版：底印只画玻璃，亮窗由独立 glow 覆盖卡逐扇点亮（见 buildSchool）
   }
   const cx = (box.x0 + box.x1) / 2, dw = box.w * 0.115, dh = box.h * 0.27;
   P.layer((gg) => gg.fillRect(cx - dw * 0.85, box.y0, dw * 1.7, box.h * 0.028), C.stone, { lip: 0.6 });
@@ -230,14 +292,42 @@ const schoolGable = (P) => {
   P.marks('brick', { color: P2.shade(C.brickDeep, -0.2), alpha: 0.42, size: 0.05 });
   P.layer((gg) => gg.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.07 + 1), P2.shade(C.brick, -0.24), { lip: 0.8 });
   const ww = box.w * 0.2, wh = box.h * 0.185;
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) paneDraw(P, box.x0 + box.w * (0.18 + c * 0.42), box.y0 + box.h * (0.135 + r * 0.315), ww, wh, r === 1 && c === 0);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) paneDraw(P, box.x0 + box.w * (0.18 + c * 0.42), box.y0 + box.h * (0.135 + r * 0.315), ww, wh, false);
   P.innerShade(P2.shade(C.brick, -0.55), { alpha: 0.3, blurPx: 9 });
 };
-function buildSchool(x, z, seed) {
+// 透光窗覆盖卡印刷：暗琥珀玻璃（关光即哑）+ glow 通道满窗——夜里光从窗本体透出；框线/十字与底印窗格同规格
+const litPanePaint = (P) => { const { box } = P;
+  P.layer((gg) => gg.fillRect(box.x0 - box.w * 0.07, box.y0 - box.w * 0.07, box.w * 1.14, box.h + box.w * 0.14), C.cream, { lip: 0.7 });
+  P.glow((gc) => gc.fillRect(box.x0, box.y0, box.w, box.h));
+  P.draw((gg) => { const gr = gg.createLinearGradient(0, box.y0, 0, box.y1); gr.addColorStop(0, P2.shade('#8a97a3', 0.06)); gr.addColorStop(0.55, '#8a97a3'); gr.addColorStop(1, P2.shade('#8a97a3', -0.14)); gg.fillStyle = gr; gg.fillRect(box.x0, box.y0, box.w, box.h); gg.fillStyle = 'rgba(255,255,255,0.16)'; gg.fillRect(box.x0, box.y0, box.w, box.h * 0.45); });
+  P.draw((gg) => { gg.fillStyle = C.cream; gg.fillRect(box.x0 + box.w * 0.485, box.y0, box.w * 0.03, box.h); gg.fillRect(box.x0, box.y0 + box.h * 0.485, box.w, box.h * 0.03); });
+  P.felt(0.5); };
+// 窗下漏光卡印刷：上强下弱的暖漏光（glow 通道同梯度），rgb 近砖色融入墙面，关光几乎看不见
+const spillPaint = (P) => { const { box } = P;
+  P.glow((gc) => { const gr = gc.createLinearGradient(0, box.y0, 0, box.y1); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0.9)'); gc.fillStyle = gr; gc.fillRect(box.x0, box.y0, box.w, box.h); });
+  P.draw((gg) => { const gr = gg.createLinearGradient(0, box.y0, 0, box.y1); gr.addColorStop(0, P2.shade(C.brick, -0.03)); gr.addColorStop(1, P2.shade(C.brick, 0.10)); gg.fillStyle = gr; gg.fillRect(box.x0, box.y0, box.w, box.h); });
+  P.felt(0.85); };
+function buildSchool(x, z, seed, master = () => 1) {
   const node = boxFold({ w: 11, d: 6.5, wallH: 6.4, roofH: 1.5, paper: H.paper, seed, print: H.cardOpts(x, z),
-    paints: { front: schoolFront(seed % 3), gable: schoolGable, roof: roofPaint } });
+    paints: { front: schoolFront(), gable: schoolGable, roof: roofPaint } });
+  // 透光窗组：每扇窗一张独立 glow 覆盖卡（贴正面 +z）+ 窗下一张漏光梯形卡；逐扇摘下 setGlow 自管，亮窗比例可控
+  const paneFns = [], spillFns = [];
+  const PW = 11 * 0.105, PH = 6.4 * 0.185;
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) {
+    if (r === 0 && c === 2) continue;
+    const lx = -5.5 + 11 * (0.115 + c * 0.185), lyb = 6.4 * (0.135 + r * 0.315);
+    const pane = makeCard(P2.shape.rect(PW, PH), { paint: litPanePaint, paper: H.paper, seed: seed + 300 + (r * 5 + c), pxPerUnit: 40 });
+    pane.position.set(lx + PW / 2, lyb, 0.14); pane.castShadow = false; node.add(pane);
+    paneFns.push(stashGlow(pane)[0] || (() => {}));
+    const hs = Math.min(1.3, lyb - 0.05), sw = PW * 0.62;
+    const spill = makeCard([[-sw, 0], [sw, 0], [PW * 0.55, hs], [-PW * 0.55, hs]], { paint: spillPaint, paper: H.paper, seed: seed + 340 + (r * 5 + c), pxPerUnit: 28 });
+    spill.position.set(lx + PW / 2, lyb - hs, 0.11); spill.castShadow = false; node.add(spill);
+    spillFns.push(stashGlow(spill)[0] || (() => {}));
+  }
   const h = popup(null, null, { node, height: 7.9, x, z, yaw: 0.0 });
-  H.glowing(h.group);
+  // 楼前地面光池：不用纸盘（硬边像金币），登记一盏真实点光——光池与任何地面自然相融；
+  // 中心与窗列同轴（楼体中心线），强度由驱动钩子按亮窗比例逐帧覆写（见 SELF.lampOverrides）
+  H.lamp(x, 2.0, z + 2.6, 1.0, 12);
   const towerFront = (P) => { const { box, g } = P; P.gradient(P2.shade(C.brick, 0.07), P2.shade(C.brick, -0.09), 0.5); P.felt(0.9); P.marks('brick', { color: P2.shade(C.brickDeep, -0.2), alpha: 0.42, size: 0.06 });
     const cx = (box.x0 + box.x1) / 2, cy = box.y0 + box.h * 0.58, r = box.w * 0.30;
     P.layer((gg) => { gg.fillStyle = C.cream; gg.beginPath(); gg.arc(cx, cy, r, 0, 7); gg.fill(); }, C.cream, { lip: 0.7 });
@@ -249,8 +339,12 @@ function buildSchool(x, z, seed) {
   const tower = boxFold({ w: 2.4, d: 2.4, wallH: 2.3, roofH: 1.3, paper: H.paper, seed: seed + 5, print: H.cardOpts(x, z), paints: { front: towerFront, gable: schoolGable, roof: roofPaint } });
   const th = popup(null, null, { node: tower, height: 3.6, x, z: z - 0.4 });
   th.group.position.y = 7.55;
-  H.glowing(th.group);
-  return h;
+  const clockFns = stashGlow(th.group);   // 钟面 glow 一并自管（与窗光同闸）
+  const ctl = { paneFns, spillFns, clockFns, lampPos: [x, z + 2.6], lit: [], ratio: 0, master,
+    setLit(ratio) { const n = this.paneFns.length; const key = (i) => (i * 2654435761 + seed * 40503) % 997; const order = this.paneFns.map((_, i) => i).sort((a, b) => key(a) - key(b)); const k = Math.round(ratio * n); this.lit = this.paneFns.map((_, i) => order.indexOf(i) < k); this.ratio = n ? k / n : 0; } };
+  ctl.setLit(0.36);
+  SELF.schools.push(ctl);
+  return ctl;
 }
 { const [x, z] = SPOTS.school; buildSchool(x, z, 71); }
 
@@ -619,21 +713,83 @@ let planeGroup = null;
   const g2 = skyGroup(x, z, 3.15);
   cardIn(g2, birds, birdPaint, { seed: 171 });
 }
-// ---- 蝴蝶（双翅振翅，停在花丛上） ----
-let wingL = null, wingR = null;
+// ---- 蝴蝶（返工版：薄翅分层印刷、细长分节身体、铰链开合振翅——停花收翅慢扇 / 起飞快扇 / 滞后弯曲） ----
+let bflyStep = null;
 {
   const [x, z] = SPOTS.butterfly;
   popup(mound(2.6, 1.2, 6, 0.3), bushPaint(C.lawnDeep, true, C.petal), { x, z: z + 0.6, sway: 0.5 });
-  const g = skyGroup(x, z, 1.75);
-  const wingPts = P2.shape.fromDrawing((gg) => {
-    gg.beginPath(); gg.ellipse(0.48, 0.74, 0.34, 0.28, 0, 0, 7); gg.fill();   // 上翅
-    gg.beginPath(); gg.ellipse(0.34, 0.32, 0.25, 0.23, 0, 0, 7); gg.fill();   // 下翅
-    gg.fillRect(0.0, 0.25, 0.16, 0.55);                                       // 翅根（贴身）
-  }, { w: 1.9, h: 1.1, name: 'wing' });
-  const wingPaint = (col) => (P) => { const { box, g: gg } = P; P.gradient(P2.shade(col, 0.14), P2.shade(col, -0.10), 0.5); P.felt(0.65); P.draw((ggg) => { ggg.fillStyle = P2.rgba(C.cream, 0.75); ggg.beginPath(); ggg.arc(box.x0 + box.w * 0.62, box.y0 + box.h * 0.58, box.w * 0.10, 0, 7); ggg.fill(); ggg.fillStyle = P2.rgba(C.ink, 0.5); ggg.beginPath(); ggg.arc(box.x0 + box.w * 0.70, box.y0 + box.h * 0.34, box.w * 0.055, 0, 7); ggg.fill(); }); P.innerShade(P2.shade(col, -0.45), { alpha: 0.28, blurPx: 4 }); };
-  wingL = cardIn(g, wingPts, wingPaint(C.petal), { dy: -0.45, seed: 173 });
-  wingR = cardIn(g, wingPts.map(([px, py]) => [-px, py]), wingPaint(C.petal), { dy: -0.45, seed: 175 });
-  cardIn(g, P2.shape.rect(0.13, 0.62), (P) => { P.fill(C.ink); P.innerShade('#14100c', { alpha: 0.3, blurPx: 2 }); }, { dy: -0.28, dz: 0.03, seed: 177 });
+  const root = skyGroup(x, z + 0.55, 1.32);
+  const PERCH = { x, y: 1.32, z: z + 0.55 }, HOVER = { x, y: 2.2, z: z + 0.1 };
+  // 翅膀轮廓（局部坐标：翅根在原点附近、向 +X 展开；前翅大、后翅小，两叶相连成一片）
+  const wingPtsR = P2.shape.fromDrawing((gg) => {
+    gg.save(); gg.translate(0.55, 1.00); gg.rotate(-0.30); gg.beginPath(); gg.ellipse(0, 0, 0.54, 0.34, 0, 0, 7); gg.fill(); gg.restore();
+    gg.save(); gg.translate(0.42, 0.47); gg.rotate(0.35); gg.beginPath(); gg.ellipse(0, 0, 0.38, 0.28, 0, 0, 7); gg.fill(); gg.restore();
+    gg.fillRect(-0.10, 0.52, 0.34, 0.38);
+  }, { w: 2.4, h: 1.6, name: 'wing-thin' }).map(([px, py]) => [px + 0.06, py - 0.74]);
+  const wingPaint = (base) => (P) => { const { box } = P;
+    P.gradient(P2.shade(base, 0.16), P2.shade(base, -0.08), 0.45); P.felt(0.7);
+    P.draw((gg) => {
+      gg.strokeStyle = P2.rgba(P2.shade(base, -0.38), 0.5); gg.lineWidth = box.w * 0.006;
+      const rx = box.x0 + box.w * 0.05, ry = box.y0 + box.h * 0.5;
+      for (const [fx, fy] of [[0.52, 0.88], [0.76, 0.74], [0.88, 0.5], [0.62, 0.2], [0.84, 0.3]]) { gg.beginPath(); gg.moveTo(rx, ry); gg.lineTo(box.x0 + box.w * fx, box.y0 + box.h * fy); gg.stroke(); }
+      gg.fillStyle = P2.rgba(C.cream, 0.85);
+      gg.beginPath(); gg.ellipse(box.x0 + box.w * 0.56, box.y0 + box.h * 0.68, box.w * 0.10, box.h * 0.125, -0.3, 0, 7); gg.fill();
+      gg.beginPath(); gg.ellipse(box.x0 + box.w * 0.43, box.y0 + box.h * 0.25, box.w * 0.065, box.h * 0.08, 0.3, 0, 7); gg.fill();
+      gg.fillStyle = P2.rgba(C.flowerDeep, 0.85); gg.beginPath(); gg.arc(box.x0 + box.w * 0.56, box.y0 + box.h * 0.68, box.w * 0.026, 0, 7); gg.fill();
+      gg.fillStyle = P2.rgba(P2.shade(base, -0.45), 0.7);
+      for (const [fx, fy] of [[0.28, 0.94], [0.5, 0.98], [0.72, 0.92], [0.9, 0.74], [0.95, 0.5], [0.82, 0.1], [0.58, 0.04]]) { gg.beginPath(); gg.arc(box.x0 + box.w * fx, box.y0 + box.h * fy, box.w * 0.019, 0, 7); gg.fill(); }
+    });
+    P.innerShade(P2.shade(base, -0.45), { alpha: 0.3, blurPx: 4 }); };
+  const mkWing = (mirror, seed) => {
+    const pts = mirror ? wingPtsR.map(([px, py]) => [-px, py]) : wingPtsR;
+    const card = makeCard(pts, { paint: wingPaint(mirror ? P2.shade(C.petal, -0.05) : C.petal), paper: H.paper, seed, pxPerUnit: 48, thickness: 0.028 });
+    const bend = new T.Group(); bend.add(card);
+    const pivot = new T.Group(); pivot.position.set(mirror ? -0.07 : 0.07, 0.58, 0); pivot.add(bend); root.add(pivot);
+    return { pivot, bend };
+  };
+  const wR = mkWing(false, 279), wL = mkWing(true, 281);
+  // 身体：细长分节 + 小头 + 双触角（一张连通卡，不再是梯形块）
+  const bodyPts = P2.shape.fromDrawing((gg) => {
+    gg.beginPath(); gg.ellipse(0, 0.40, 0.085, 0.36, 0, 0, 7); gg.fill();
+    gg.beginPath(); gg.arc(0, 0.83, 0.115, 0, 7); gg.fill();
+    gg.save(); gg.translate(0.03, 0.90); gg.rotate(0.5); gg.fillRect(-0.016, -0.02, 0.032, 0.36); gg.restore();
+    gg.save(); gg.translate(-0.03, 0.90); gg.rotate(-0.5); gg.fillRect(-0.016, -0.02, 0.032, 0.36); gg.restore();
+  }, { w: 0.9, h: 1.35, name: 'bfly-body' });
+  const body = makeCard(bodyPts, { paint: (P) => { const { box } = P; P.fill('#4a3421'); P.felt(0.6);
+    P.draw((gg) => { gg.fillStyle = P2.rgba(C.cream, 0.30); for (const f of [0.20, 0.34, 0.48]) gg.fillRect(box.x0, box.y0 + box.h * f, box.w, box.h * 0.05); });
+    P.innerShade('#241708', { alpha: 0.35, blurPx: 3 }); }, paper: H.paper, seed: 283, pxPerUnit: 48, thickness: 0.04 });
+  root.add(body);
+  // 振翅驱动：相位累加（转速随状态缓变）+ 开合角；bend 组低通跟随出滞后弯曲感
+  const S = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const poseQ = new URLSearchParams(location.search).get('bfly');
+  let phase = 0, aLag = 1.35;
+  const setWings = (A, F) => {
+    wR.pivot.rotation.set(0, F * 0.38, A); wL.pivot.rotation.set(0, -F * 0.38, -A);
+    wR.bend.rotation.z = aLag * 0.08; wL.bend.rotation.z = -aLag * 0.08;
+  };
+  bflyStep = (t, dt) => {
+    if (poseQ) { // 截图冻结姿态：closed 收翅 / half 半开 / open 全开
+      const P0 = poseQ === 'closed' ? [1.35, 0.5, PERCH] : poseQ === 'half' ? [0.55, 0.3, { x, y: 1.85, z: z + 0.3 }] : [0.03, 0, HOVER];
+      aLag += (P0[0] - aLag) * 0.4; setWings(P0[0], P0[1]);
+      root.position.set(P0[2].x, P0[2].y, P0[2].z); root.rotation.set(0, 0, 0); return;
+    }
+    const cyc = t % 16;
+    const fly = S(6.6, 8.0, cyc) * (1 - S(13.2, 14.6, cyc));            // 起飞包络（16s 循环）
+    phase += dt * (2.2 + fly * 26);                                     // 相位速度：停歇慢、飞起快
+    const flapFast = 0.55 + 0.45 * Math.sin(phase);
+    const slowPulse = Math.pow(Math.max(0, Math.sin(t * 0.85)), 6) * 0.5; // 停歇偶发慢扇
+    const perched = cyc < 6.6 || cyc > 14.6;
+    const A = perched ? 1.35 - slowPulse : (0.35 + 0.65 * fly) * flapFast + (1 - fly) * 0.88;
+    const F = Math.min(1, Math.max(0, A / 1.35)) * (perched ? 0.5 : 0.35 + 0.65 * fly * 0.6);
+    aLag += (A - aLag) * Math.min(1, dt * 9);
+    setWings(A, F);
+    root.position.set(
+      PERCH.x + Math.sin(t * 0.62) * 0.55 * fly,
+      PERCH.y + (HOVER.y - PERCH.y) * fly + fly * Math.sin(phase - 0.7) * 0.07 + (1 - fly) * Math.sin(t * 1.3) * 0.012,
+      PERCH.z + (HOVER.z - PERCH.z) * fly + Math.cos(t * 0.47) * 0.3 * fly);
+    root.rotation.z = Math.sin(t * 0.5) * 0.04 * fly;
+    root.rotation.x = -0.06 * fly;
+  };
 }
 
 // ================= 天气件 =================
@@ -768,6 +924,146 @@ const coupleOutline = P2.shape.fromDrawing((g) => {
   popup(mound(2.2, 0.85, 6, 0.3), tuftPaint(C.lawn), { x: x - 2.4, z: z + 1.1, sway: 0.4 });
 }
 
+// ================= 主角（Q 版纸片人：正面分层卡 + 十字侧卡 + 独立手臂卡，约 2.5 头身） =================
+// 构造与印刷分离：所有件走 makeCard 同一纸材管线，材质（丝绒/毛毡）换皮只换 paper/paint 基底，构造不动。
+const heroFreeze = new URLSearchParams(location.search).get('hero'); // wave | walk（截图冻结）
+const SKIN = '#f2c9a8', HAIRC = '#38271c', SCARF = '#c23b2a';
+function buildHero(girl, seedB) {
+  const rootG = new T.Group();
+  const bob = new T.Group(); rootG.add(bob);
+  const addCard = (pts, paint, o = {}) => { const m = makeCard(pts, { paint, paper: H.paper, seed: seedB + (o.seed || 0), pxPerUnit: o.px || 48, thickness: o.th ?? 0.05, ...(o.edge ? { edgeColor: o.edge } : {}), ...(o.back ? { back: o.back } : {}) }); m.position.set(o.dx || 0, o.dy || 0, o.dz || 0); if (o.ry) m.rotation.y = o.ry; (o.parent || bob).add(m); return m; };
+  // ---- 腿 + 鞋（并集一张卡） ----
+  const legPts = P2.shape.fromDrawing((g) => {
+    if (girl) { g.fillRect(-0.30, 0.13, 0.16, 0.52); g.fillRect(0.14, 0.13, 0.16, 0.52); }
+    else { g.fillRect(-0.31, 0.06, 0.19, 0.62); g.fillRect(0.12, 0.06, 0.19, 0.62); }
+    g.fillRect(girl ? -0.30 : -0.31, girl ? 0.57 : 0.60, girl ? 0.60 : 0.62, 0.10); // 髋部桥：两腿连成一件（fromDrawing 只留最大连通块）
+    g.beginPath(); g.ellipse(-0.225, 0.075, 0.135, 0.075, 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(0.225, 0.075, 0.135, 0.075, 0, 0, 7); g.fill();
+  }, { w: 1.1, h: 0.78, name: girl ? 'girl-legs' : 'boy-legs' });
+  addCard(legPts, (P) => { const { box } = P;
+    P.fill(girl ? SKIN : C.navy); P.felt(0.6);
+    P.draw((gg) => {
+      gg.fillStyle = '#2e2620';
+      for (const fx of [0.1875, 0.8125]) { gg.beginPath(); gg.ellipse(box.x0 + box.w * fx, box.y0 + box.h * 0.115, box.w * 0.185, box.h * 0.115, 0, 0, 7); gg.fill(); }
+      if (girl) { gg.fillStyle = '#f6efdd'; for (const [fx0, fx1] of [[0.085, 0.305], [0.695, 0.915]]) gg.fillRect(box.x0 + box.w * fx0, box.y0 + box.h * 0.24, box.w * (fx1 - fx0), box.h * 0.17); }
+      else { gg.fillStyle = P2.rgba(C.cream, 0.35); gg.fillRect(box.x0, box.y0 + box.h * 0.80, box.w, box.h * 0.03); }
+    });
+    P.innerShade('#3a2a1a', { alpha: 0.22, blurPx: 3 }); }, { seed: 1 });
+  // ---- 裙（女孩） ----
+  if (girl) addCard([[-0.54, 0.55], [0.54, 0.55], [0.40, 1.08], [-0.40, 1.08]], (P) => { const { box } = P;
+    P.fill(P2.shade(C.navy, -0.05)); P.felt(0.65);
+    P.draw((gg) => { gg.fillStyle = P2.rgba('#101b2c', 0.4); for (let i = 0; i < 7; i++) { const fx = 0.14 + i * 0.12; gg.fillRect(box.x0 + box.w * fx, box.y0 + box.h * 0.06, box.w * 0.022, box.h * 0.9); }
+      gg.fillStyle = P2.rgba(C.cream, 0.6); gg.fillRect(box.x0, box.y0 + box.h * 0.015, box.w, box.h * 0.035); });
+    P.innerShade('#101b2c', { alpha: 0.3, blurPx: 4 }); }, { seed: 3, dz: 0.035 });
+  // ---- 躯干（校服 + 白领 + 红领巾） ----
+  addCard([[-0.41, 0.98], [0.41, 0.98], [0.45, 1.58], [0.33, 1.72], [0.13, 1.76], [-0.13, 1.76], [-0.33, 1.72], [-0.45, 1.58]], (P) => { const { box } = P;
+    P.fill(C.navy); P.felt(0.65);
+    P.draw((gg) => { const X = (f) => box.x0 + box.w * f, Y = (f) => box.y0 + box.h * f;
+      gg.fillStyle = '#f6efdd'; gg.beginPath(); gg.moveTo(X(0.27), Y(1.0)); gg.lineTo(X(0.73), Y(1.0)); gg.lineTo(X(0.5), Y(0.76)); gg.closePath(); gg.fill();
+      gg.fillStyle = SCARF; gg.fillRect(X(0.455), Y(0.925), box.w * 0.09, box.h * 0.075);
+      gg.beginPath(); gg.moveTo(X(0.435), Y(0.94)); gg.lineTo(X(0.565), Y(0.94)); gg.lineTo(X(0.5), Y(0.58)); gg.closePath(); gg.fill();
+      gg.fillStyle = P2.rgba(C.cream, 0.5); gg.fillRect(X(0.60), Y(0.28), box.w * 0.13, box.h * 0.15);
+      gg.fillStyle = P2.rgba('#101b2c', 0.45); gg.fillRect(box.x0, Y(0.0), box.w, box.h * 0.05); });
+    P.innerShade('#101b2c', { alpha: 0.3, blurPx: 5 }); }, { seed: 5, dz: 0.07 });
+  // ---- 头（大头圆脸，五官分层印刷） ----
+  const headPts = girl
+    ? P2.shape.fromDrawing((g) => { g.beginPath(); g.arc(0, 0.86, 0.56, 0, 7); g.fill(); g.fillRect(-0.60, 0.02, 0.17, 0.92); g.fillRect(0.43, 0.02, 0.17, 0.92); }, { w: 1.5, h: 1.5, name: 'girl-head' }).map(([px, py]) => [px, py + 1.28])
+    : P2.shape.fromDrawing((g) => { g.beginPath(); g.arc(0, 0.88, 0.55, 0, 7); g.fill(); }, { w: 1.3, h: 1.5, name: 'boy-head' }).map(([px, py]) => [px, py + 1.26]);
+  addCard(headPts, (P) => { const { box } = P; const X = (f) => box.x0 + box.w * f, Y = (f) => box.y0 + box.h * f;
+    if (girl) { P.fill(HAIRC); P.felt(0.7); } else { P.fill(SKIN); P.felt(0.6); }
+    P.draw((gg) => {
+      if (girl) { gg.fillStyle = SKIN; gg.beginPath(); gg.ellipse(X(0.5), Y(0.56), box.w * 0.325, box.h * 0.345, 0, 0, 7); gg.fill();
+        gg.fillStyle = HAIRC; for (const fx of [0.30, 0.5, 0.70]) { gg.beginPath(); gg.ellipse(X(fx), Y(0.865), box.w * 0.115, box.h * 0.115, 0, 0, 7); gg.fill(); } }
+      else { gg.fillStyle = HAIRC; gg.fillRect(box.x0, Y(0.83), box.w, box.h * 0.17);
+        for (const fx of [0.25, 0.5, 0.75]) { gg.beginPath(); gg.ellipse(X(fx), Y(0.83), box.w * 0.095, box.h * 0.075, 0, 0, 7); gg.fill(); }
+        gg.fillRect(X(0.015), Y(0.60), box.w * 0.075, box.h * 0.24); gg.fillRect(X(0.91), Y(0.60), box.w * 0.075, box.h * 0.24); }
+      // 五官（克制：眼 + 高光 / 眉 / 小嘴 / 腮红）
+      for (const s of [-1, 1]) { const ex = 0.5 + s * 0.135;
+        gg.fillStyle = '#2b1c12'; gg.beginPath(); gg.ellipse(X(ex), Y(0.575), box.w * 0.030, box.h * 0.047, 0, 0, 7); gg.fill();
+        gg.fillStyle = 'rgba(255,255,255,0.9)'; gg.beginPath(); gg.arc(X(ex) - box.w * 0.009, Y(0.592), box.w * 0.010, 0, 7); gg.fill();
+        gg.strokeStyle = P2.rgba('#4a3220', 0.75); gg.lineWidth = box.w * 0.010;
+        gg.beginPath(); gg.arc(X(ex), Y(0.655), box.w * 0.042, Math.PI * 0.15, Math.PI * 0.85); gg.stroke();
+        gg.fillStyle = 'rgba(229,120,140,0.5)'; gg.beginPath(); gg.ellipse(X(0.5 + s * 0.235), Y(0.505), box.w * 0.058, box.h * 0.030, 0, 0, 7); gg.fill(); }
+      gg.fillStyle = P2.rgba('#8a5a3a', 0.5); gg.beginPath(); gg.arc(X(0.5), Y(0.52), box.w * 0.008, 0, 7); gg.fill();
+      gg.strokeStyle = '#a04a38'; gg.lineWidth = box.w * 0.013;
+      gg.beginPath(); gg.arc(X(0.5), Y(0.462), box.w * 0.036, Math.PI * 1.15, Math.PI * 1.85); gg.stroke();
+    });
+    P.innerShade('#7a4a30', { alpha: 0.16, blurPx: 5 }); }, { seed: 7, dz: 0.10, px: 96 });
+  // ---- 侧卡（十字撑体积：后置窄鳍——正面藏在正卡之后不切脸，转侧面撑住体积；绘侧面头像 + 背包） ----
+  const sidePts = P2.shape.fromDrawing((g) => {
+    g.fillRect(-0.38, 0.00, 0.56, 0.13);            // 底座
+    g.fillRect(-0.30, 0.00, 0.32, 0.15);            // 鞋（-x 为正面）
+    g.fillRect(-0.22, 0.00, 0.32, 1.92);            // 脊柱
+    g.beginPath(); g.arc(0.02, 2.02, 0.30, 0, 7); g.fill(); // 头枕
+  }, { w: 1.0, h: 2.5, name: girl ? 'girl-fin' : 'boy-fin' });
+  addCard(sidePts, (P) => { const { box } = P; const X = (f) => box.x0 + box.w * f, Y = (f) => box.y0 + box.h * f;
+    P.fill(C.navy); P.felt(0.65);
+    P.draw((gg) => {
+      gg.fillStyle = SKIN; gg.beginPath(); gg.ellipse(X(0.571), Y(0.871), box.w * 0.30, box.h * 0.115, 0, 0, 7); gg.fill();
+      gg.fillStyle = HAIRC; gg.fillRect(box.x0, Y(0.945), box.w, box.h * 0.055);
+      gg.beginPath(); gg.ellipse(X(0.571), Y(0.945), box.w * 0.33, box.h * 0.045, 0, 0, 7); gg.fill();
+      if (girl) gg.fillRect(X(0.80), Y(0.56), box.w * 0.17, box.h * 0.385);
+      gg.fillStyle = '#2b1c12'; gg.beginPath(); gg.ellipse(X(0.36), Y(0.875), box.w * 0.022, box.h * 0.012, 0, 0, 7); gg.fill();
+      gg.fillStyle = C.roof; gg.fillRect(X(0.78), Y(0.44), box.w * 0.20, box.h * 0.24);
+      gg.fillStyle = C.cream; gg.fillRect(X(0.815), Y(0.50), box.w * 0.13, box.h * 0.10);
+      gg.fillStyle = '#2e2620'; gg.beginPath(); gg.ellipse(X(0.20), Y(0.028), box.w * 0.16, box.h * 0.026, 0, 0, 7); gg.fill();
+    });
+    P.innerShade('#101b2c', { alpha: 0.28, blurPx: 5 }); }, { seed: 9, ry: Math.PI / 2, dz: -0.16, edge: '#d9c8a8', back: (P) => { const { box } = P; const X = (f) => box.x0 + box.w * f, Y = (f) => box.y0 + box.h * f;
+    P.fill(C.navy); P.felt(0.65);
+    P.draw((gg) => {
+      gg.fillStyle = HAIRC; gg.beginPath(); gg.ellipse(X(0.571), Y(0.885), box.w * 0.34, box.h * 0.115, 0, 0, 7); gg.fill();
+      if (girl) gg.fillRect(X(0.28), Y(0.55), box.w * 0.58, box.h * 0.34);
+      gg.fillStyle = C.roof; gg.fillRect(X(0.20), Y(0.40), box.w * 0.60, box.h * 0.30);
+      gg.fillStyle = P2.rgba(C.roofDeep, 0.8); gg.fillRect(X(0.20), Y(0.655), box.w * 0.60, box.h * 0.045);
+      gg.fillStyle = C.cream; gg.fillRect(X(0.34), Y(0.465), box.w * 0.32, box.h * 0.13);
+      gg.fillStyle = '#2e2620'; gg.beginPath(); gg.ellipse(X(0.30), Y(0.028), box.w * 0.16, box.h * 0.026, 0, 0, 7); gg.fill();
+    });
+    P.innerShade('#101b2c', { alpha: 0.28, blurPx: 5 }); } });
+  // ---- 手臂（独立卡，肩部枢轴） ----
+  const armPts = [[-0.095, 0.02], [0.095, 0.02], [0.105, -0.30], [0.085, -0.52], [0.045, -0.60], [-0.045, -0.60], [-0.085, -0.52], [-0.105, -0.30]];
+  const armPaint = (P) => { const { box } = P; P.fill(SKIN); P.felt(0.6);
+    P.draw((gg) => { gg.fillStyle = C.navy; gg.fillRect(box.x0, box.y0 + box.h * 0.34, box.w, box.h * 0.66);
+      gg.fillStyle = '#f6efdd'; gg.fillRect(box.x0, box.y0 + box.h * 0.28, box.w, box.h * 0.07); });
+    P.innerShade('#3a2a1a', { alpha: 0.25, blurPx: 2 }); };
+  const mkArm = (side, seed) => { const pivot = new T.Group(); pivot.position.set(0.46 * side, 1.58, 0.13); bob.add(pivot);
+    const m = makeCard(armPts, { paint: armPaint, paper: H.paper, seed, pxPerUnit: 48, thickness: 0.045 }); pivot.add(m);
+    pivot.rotation.z = 0.08 * side; return pivot; };
+  const armR = mkArm(1, seedB + 11), armL = mkArm(-1, seedB + 13);
+  return { root: rootG, bob, armL, armR };
+}
+const heroAnims = [];
+function placeHero(girl, kind, x, z, ry, seedB, ph) {
+  const h = buildHero(girl, seedB);
+  h.root.position.set(x, 0, z); h.root.rotation.y = ry; H.scene.add(h.root);
+  heroAnims.push({ ...h, kind, ph });
+}
+{ const [bx, bz] = SPOTS.boy; placeHero(false, 'walk', bx, bz, 0, 301, 0); }
+{ const [gx, gz] = SPOTS.girl; placeHero(true, 'wave', gx, gz, 0, 331, 0); }
+{ const [hx, hz] = SPOTS.heroes; placeHero(false, 'duoBoy', hx - 0.98, hz, 0.16, 361, 1.2); placeHero(true, 'duoGirl', hx + 0.98, hz, -0.16, 391, 2.5); }
+const ss01 = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+H.onStep((t0) => {
+  for (const h of heroAnims) {
+    const frozen = heroFreeze === 'walk' ? 0.35 : heroFreeze === 'wave' ? 2.0 : null;
+    const t = frozen !== null && (h.kind === 'walk' || h.kind === 'wave') ? frozen : t0;
+    h.armL.rotation.set(0, 0, -0.08); h.armR.rotation.set(0, 0, 0.08);
+    h.bob.rotation.set(0, 0, Math.sin(t * 0.85 + h.ph) * 0.018);
+    h.bob.position.y = Math.sin(t * 1.7 + h.ph) * 0.012;
+    if (h.kind === 'walk') { const p = t * 5.4;
+      h.bob.position.y = Math.abs(Math.sin(p)) * 0.075;
+      h.bob.rotation.z = Math.sin(p) * 0.05; h.bob.rotation.x = -0.035;
+      h.armR.rotation.x = Math.sin(p) * 0.42; h.armL.rotation.x = -Math.sin(p) * 0.42;
+    } else if (h.kind === 'wave' || h.kind === 'duoGirl') {
+      const per = h.kind === 'wave' ? 7 : 9, cyc = (t + h.ph) % per;
+      const env = ss01(0.4, 1.1, cyc) * (1 - ss01(per - 3.4, per - 2.4, cyc));
+      h.armR.rotation.z = 0.08 + env * (2.17 + Math.sin(t * 6.8) * 0.26);
+      h.armR.rotation.x = env * Math.sin(t * 6.8 + 1.2) * 0.12;
+    } else if (h.kind === 'duoBoy') {
+      h.armR.rotation.x = Math.sin(t * 1.6 + h.ph) * 0.07; h.armL.rotation.x = -Math.sin(t * 1.6 + h.ph) * 0.07;
+      h.bob.position.y = Math.abs(Math.sin(t * 1.6 + h.ph)) * 0.02;
+    }
+  }
+});
+
 // ================= 光演示簇（教学楼＋纸树＋地面片＋路灯＋日月：三态看光） =================
 let demoSun = null, demoMoon = null;
 {
@@ -796,13 +1092,39 @@ function applySky(e) {
 }
 applySky(1);
 
+// ================= 夜景演示格（本体光源同框：透光窗 + 路灯 + 萤火虫 + 月亮；可关本体光对照剪影） =================
+{
+  const [x, z] = SPOTS.nightscene;
+  buildGroundSlab(x, z, 19, 11, 211);
+  nsSchool = buildSchool(x - 4.8, z - 1.0, 213, () => selfMasterNS);
+  nsSchool.setLit(0.55);
+  buildTree(x + 6.6, z - 1.8);
+  buildLamp(x + 10.2, z + 1.6, 1.0, () => selfMasterNS);
+  nsLampPos = [x + 10.2 - 0.95, z + 1.6 + 0.3];
+  buildFireflies(x + 5.4, z + 1.6, { n: 22, w: 6.5, d: 3.0, master: () => selfMasterNS });
+  const mg = skyGroup(x + 10.6, z + 0.6, 7.3);
+  cardIn(mg, circlePts(1.9), moonHaloPaint, { dz: -0.3, seed: 401 });
+  cardIn(mg, P2.roughen(crescentPts(1.35), rnd), moonPaintF, { seed: 403 });
+  SELF.moons.push({ fns: stashGlow(mg), master: () => selfMasterNS });
+  [[x - 9.5, 7.6, 0.5], [x - 6.8, 8.6, 0.38], [x + 3.4, 8.2, 0.44]].forEach(([sx, sy, R], i) => {
+    const sg = skyGroup(sx, z + 1.0, sy);
+    const s = cardIn(sg, starPtsG(R), starPaintG, { seed: 407 + i * 2 });
+    SELF.stars.push({ fns: stashGlow(s), ph: 2.4 + i * 1.37, sp: 0.9 + i * 0.11, master: () => selfMasterNS });
+  });
+  popup(mound(2.4, 0.9, 6, 0.3), tuftPaint(C.lawn), { x: x + 3.4, z: z + 2.2, sway: 0.4 });
+  popup(mound(2.0, 0.8, 6, 0.3), tuftPaint(C.lawnDeep), { x: x - 10.6, z: z + 1.8, sway: 0.45 });
+}
+
 // ---- 相机：总览 / 逐件近景 ----
 const VIEWS = { overview: { t: [0, 1.5, 6], d: 168, p: 47, f: 1 } };
 for (const k in SPOTS) { const [x, z, d, hy] = SPOTS[k]; VIEWS[k] = { t: [x, hy, z], d, p: 47, f: 0.55 }; }
-VIEWS.ground.p = 52; VIEWS.puddle.p = 54; VIEWS.swing.p = 42; VIEWS.lightdemo.f = 0.85;
+VIEWS.ground.p = 52; VIEWS.puddle.p = 54; VIEWS.swing.p = 42; VIEWS.lightdemo.f = 0.85; VIEWS.nightscene.f = 0.85;
 VIEWS.school.t[0] = -6.9; VIEWS.school.d = 48; // 楼体视觉中心略右于锚点，补正取景；竖屏需 48 才装得下 11 宽楼体
+VIEWS.winlight = { ...VIEWS.school };   // 透光窗入口 = 教学楼机位 + 夜态（窗光只在夜里成立）
 let goal = VIEWS.overview, cur = { t: new T.Vector3(0, 1.5, 6), d: 168, p: 47, f: 1, az: 0 };
-window.__setView = (name) => { if (VIEWS[name]) goal = VIEWS[name]; if (name !== 'lightdemo' && moodTo !== 'day') window.__setMood('day'); };
+window.__setView = (name) => { if (VIEWS[name]) goal = VIEWS[name];
+  if (name === 'nightscene' || name === 'winlight' || name === 'fireflies' || name === 'lamp' || name === 'moon' || name === 'stars') { if (moodTo !== 'night') window.__setMood('night'); }
+  else if (name !== 'lightdemo' && moodTo !== 'day') window.__setMood('day'); };
 H.setCameraController((t, dt, ctx) => {
   const k = 1 - Math.exp(-2.6 * dt);
   cur.t.x += (goal.t[0] - cur.t.x) * k; cur.t.y += (goal.t[1] - cur.t.y) * k; cur.t.z += (goal.t[2] - cur.t.z) * k;
@@ -818,9 +1140,50 @@ H.onStep((t, dt) => {
   if (swingPivot) swingPivot.rotation.x = Math.sin(t * 1.35) * 0.26;
   if (sunSolo) sunSolo.position.y = 4.3 + Math.sin(t * 0.45) * 1.05;         // 纸太阳升降
   if (flagGroup) { flagGroup.rotation.y = Math.sin(t * 2.1) * 0.16 + Math.sin(t * 3.7) * 0.05; flagGroup.rotation.z = Math.sin(t * 2.6) * 0.03; }
-  if (wingL && wingR) { const f = Math.sin(t * 5.2) * 0.38; wingL.rotation.z = f; wingR.rotation.z = -f; }
+  if (bflyStep) bflyStep(t, dt);
   if (planeGroup) { planeGroup.position.y = 2.6 + Math.sin(t * 0.9) * 0.22; planeGroup.rotation.z = 0.10 + Math.sin(t * 0.7) * 0.05; }
   if (moodK < 1) { moodK = Math.min(1, moodK + dt / 1.4); const e = moodK * moodK * (3 - 2 * moodK); H.mixMood(moodFrom, moodTo, e); applySky(e); }
 });
+
+// ---- 本体光源驱动（注册在 mood 钩子之后：基准取已混合的 moodK 插值；全程缓动、无跳变） ----
+const easeK = (k) => k * k * (3 - 2 * k);
+const glowBase = () => { const a = GLOWV[moodFrom] ?? 0.35, b = GLOWV[moodTo] ?? 0.35; return a + (b - a) * easeK(moodK); };
+const lampBase = () => { const a = LAMPV[moodFrom] ?? 0, b = LAMPV[moodTo] ?? 0; return a + (b - a) * easeK(moodK); };
+H.onStep((t, dt) => {
+  selfMasterNS += (selfMasterNSGoal - selfMasterNS) * Math.min(1, dt * 3.0);
+  if (Math.abs(selfMasterNSGoal - selfMasterNS) < 0.002) selfMasterNS = selfMasterNSGoal;
+  const g = glowBase();
+  for (const s of SELF.schools) { const v = g * s.master();
+    s.paneFns.forEach((fn, i) => fn(s.lit[i] ? v : 0));
+    s.spillFns.forEach((fn, i) => fn(s.lit[i] ? v * 0.85 : 0));
+    for (const fn of s.clockFns) fn(v); }
+  for (const l of SELF.lamps) { const v = g * l.master();
+    for (const fn of l.headFns) fn(v);
+    for (const fn of l.haloFns) fn(v * 0.85); }
+  for (const m of SELF.moons) { const v = g * (m.master ? m.master() : 1); for (const fn of m.fns) fn(v); }
+  for (const st of SELF.stars) { const v = g * (st.master ? st.master() : 1) * (0.7 + 0.3 * Math.sin(t * 0.85 * st.sp + st.ph)); for (const fn of st.fns) fn(Math.max(0, v)); }
+  for (const fl of SELF.flies) { const mst = fl.master();
+    for (const it of fl.items) {
+      it.card.position.set(it.hx + Math.sin(t * 0.11 * it.sp + it.ph) * 0.55 + Math.sin(t * 0.043 + it.ph2) * 0.3,
+        it.hy + Math.sin(t * 0.17 * it.sp + it.ph2) * 0.22,
+        it.hz + Math.cos(t * 0.09 * it.sp + it.ph) * 0.4);
+      const b = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.15 * it.sp + it.ph * 3));
+      for (const fn of it.fns) fn(g * mst * b * 1.6); }
+    for (const sp2 of fl.spots) sp2.fn(g * mst * 0.38 * (0.7 + 0.3 * Math.sin(t * 0.5 + sp2.ph))); }
+  if (nsLampPos && H.lampLights) for (const P of H.lampLights) { const dx = P.position.x - nsLampPos[0], dz = P.position.z - nsLampPos[1]; if (dx * dx + dz * dz < 9) P.intensity = lampBase() * (P.userData.k || 1) * selfMasterNS; }
+  // 教学楼楼前点光（真实光池）：按亮窗比例逐帧覆写，位置与窗列同轴
+  if (H.lampLights) for (const s of SELF.schools) for (const P of H.lampLights) { const dx = P.position.x - s.lampPos[0], dz = P.position.z - s.lampPos[1]; if (dx * dx + dz * dz < 9) P.intensity = lampBase() * (0.25 + 0.75 * (s.ratio || 0)) * s.master(); }
+});
+window.__setSelfLight = (on) => { selfMasterNSGoal = on ? 1 : 0; };
+window.__setWinLit = (r) => { if (nsSchool) nsSchool.setLit(r); };
+// 截图钩子（自验用）：?cap&view=<件>&mood=<态>&self=off&winlit=0.55；无头出帧帧数有限，直接吸附终态保证确定性
+{ const Q = new URLSearchParams(location.search);
+  if (Q.has('cap')) { const v = Q.get('view'); if (v) window.__setView(v); const md = Q.get('mood'); if (md) window.__setMood(md);
+    if (Q.get('self') === 'off') { selfMasterNSGoal = 0; selfMasterNS = 0; }
+    if (Q.get('winlit') && nsSchool) nsSchool.setLit(parseFloat(Q.get('winlit')));
+    let snapped = false;
+    H.onStep(() => { if (snapped) return; snapped = true;
+      moodK = 1; H.mixMood(moodTo, moodTo, 1); applySky(1);
+      cur.t.set(goal.t[0], goal.t[1], goal.t[2]); cur.d = goal.d; cur.p = goal.p; cur.f = goal.f; cur.az = goal.az || 0; }); } }
 
 H.start();
