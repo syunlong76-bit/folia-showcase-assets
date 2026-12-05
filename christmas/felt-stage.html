@@ -17,10 +17,8 @@
   .act{position:absolute;inset:0;overflow:hidden;opacity:0;visibility:hidden;transform-origin:50% 100%;
        transition:transform 1.6s cubic-bezier(.23,1.15,.36,1),opacity 1.15s ease,visibility 0s linear 1.6s}
   .act img{width:100%;height:100%;object-fit:cover;display:block}
-  @media (orientation:portrait){
-    .act[data-act="3"] img{object-position:68% 50%}
-    .act[data-act="0"] img{object-position:58% 50%}
-  }
+  /* 竖屏用竖版构图（data-p），横屏用横版（data-l），由 JS 按方向切换；
+     竖版图本身就是 9:16 双人近景，不再靠 object-position 硬裁横图 */
   .act.kb1 img{animation:kbA 26s ease-in-out infinite alternate}
   .act.kb2 img{animation:kbB 30s ease-in-out infinite alternate}
   @keyframes kbA{from{transform:scale(1.03) translate(0,0)}to{transform:scale(1.12) translate(-1.6%,-1.2%)}}
@@ -89,10 +87,10 @@
 <body>
 <div id="errBox"></div>
 <div id="stage">
-  <div class="act kb1" data-act="0"><img src="felt-stage-assets/act1-campus.webp" alt="开场·晴天校园" decoding="async"></div>
-  <div class="act kb2" data-act="1"><img src="felt-stage-assets/act2-swing.webp" alt="秋千与教室" decoding="async"></div>
-  <div class="act kb1" data-act="2"><img src="felt-stage-assets/act3-rain.webp" alt="雨幕" decoding="async"></div>
-  <div class="act kb2" data-act="3"><img src="felt-stage-assets/act4-farewell.webp" alt="放晴·告别" decoding="async"></div>
+  <div class="act kb1" data-act="0"><img src="felt-stage-assets/act1-campus.webp" data-l="felt-stage-assets/act1-campus.webp" data-p="felt-stage-assets/act1-campus-p.webp" alt="开场·晴天校园" decoding="async"></div>
+  <div class="act kb2" data-act="1"><img src="felt-stage-assets/act2-swing.webp" data-l="felt-stage-assets/act2-swing.webp" data-p="felt-stage-assets/act2-swing-p.webp" alt="秋千与教室" decoding="async"></div>
+  <div class="act kb1" data-act="2"><img src="felt-stage-assets/act3-rain.webp" data-l="felt-stage-assets/act3-rain.webp" data-p="felt-stage-assets/act3-rain-p.webp" alt="雨幕" decoding="async"></div>
+  <div class="act kb2" data-act="3"><img src="felt-stage-assets/act4-farewell.webp" data-l="felt-stage-assets/act4-farewell.webp" data-p="felt-stage-assets/act4-farewell-p.webp" alt="放晴·告别" decoding="async"></div>
 </div>
 <div id="vignette"></div>
 <div id="actTag"></div>
@@ -153,6 +151,18 @@ var LINES=[
 
 /* ---------- 状态 ---------- */
 var actEls=[].slice.call(document.querySelectorAll('.act'));
+/* ---------- 横竖屏换图：竖屏用竖版双人近景，横屏用横版全景 ---------- */
+function applyOrientation(){
+  var portrait=window.matchMedia('(orientation: portrait)').matches;
+  actEls.forEach(function(el){
+    var im=el.querySelector('img');
+    var want=portrait?im.getAttribute('data-p'):im.getAttribute('data-l');
+    if(want&&im.getAttribute('src')!==want)im.setAttribute('src',want);
+  });
+}
+applyOrientation();
+window.addEventListener('resize',applyOrientation);
+window.addEventListener('orientationchange',applyOrientation);
 var lyricTag=document.getElementById('lyricTag'),lyricText=document.getElementById('lyricText');
 var actTag=document.getElementById('actTag');
 var playBtn=document.getElementById('playBtn'),trackFill=document.getElementById('trackFill');
