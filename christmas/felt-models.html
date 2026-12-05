@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>毛毡素材库 · 《晴天》评审</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #eceae6; color: #33302b; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header { padding: 16px 16px 4px; }
+  header h1 { font-size: 19px; margin: 0 0 2px; }
+  header .count { font-size: 12.5px; color: #8a857c; }
+  section { padding: 6px 12px 4px; }
+  section h2 { font-size: 13px; letter-spacing: .14em; color: #8a6d3b; margin: 14px 4px 9px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
+  .card { background: #fff; border: 1px solid #ddd8cf; border-radius: 10px; overflow: hidden; cursor: zoom-in; box-shadow: 0 2px 8px rgba(60,50,30,.07); }
+  .card .thumb { aspect-ratio: 4 / 3; background: #f4f2ee; display: flex; align-items: center; justify-content: center; }
+  .card img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .card .name { font-size: 13px; padding: 7px 10px 9px; color: #44403a; }
+  #viewer { position: fixed; inset: 0; z-index: 50; display: none; background: rgba(24,22,19,.94); flex-direction: column; }
+  #viewer.show { display: flex; }
+  #viewer .vname { color: #f2ede3; font-size: 15px; padding: 14px 16px 8px; text-align: center; }
+  #viewer .vimg { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 12px 18px; }
+  #viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+  /* 常驻错误面 */
+  #errBox { position: fixed; top: 0; left: 0; right: 0; z-index: 99; display: none; background: rgba(165,20,20,.94); color: #fff;
+    font-size: 12.5px; line-height: 1.5; padding: 9px 12px; white-space: pre-wrap; word-break: break-all; }
+  #errBox.show { display: block; }
+</style>
+</head>
+<body>
+<div id="errBox"></div>
+<header>
+  <h1>毛毡素材库 · 《晴天》</h1>
+  <div class="count">共 38 件 · 点任意一件看大图</div>
+</header>
+<main id="main"></main>
+<div id="viewer">
+  <div class="vname" id="vName"></div>
+  <div class="vimg"><img id="vImg" alt=""></div>
+</div>
+<script>
+/* ---------- 常驻错误面 ---------- */
+var errBox = document.getElementById('errBox'), errs = [];
+function showErr(msg){ errs.push(msg); errBox.textContent = '⚠ ' + errs.join('\n⚠ '); errBox.classList.add('show'); }
+window.addEventListener('error', function(e){ showErr((e.message || 'script error') + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : '')); }, true);
+
+/* ---------- 素材清单 ---------- */
+var BASE = 'felt-stage-assets/library/';
+var GROUPS = [
+  ['人物', [
+    ['felt-lib-hero-01-boy-stand.webp', '男孩 · 站姿'],
+    ['felt-lib-hero-02-boy-sit.webp', '男孩 · 坐姿'],
+    ['felt-lib-hero-03-boy-run.webp', '男孩 · 奔跑'],
+    ['felt-lib-hero-04-boy-lookback.webp', '男孩 · 回头望'],
+    ['felt-lib-hero-05-girl-stand.webp', '女孩 · 站姿'],
+    ['felt-lib-hero-06-girl-sit.webp', '女孩 · 坐姿'],
+    ['felt-lib-hero-07-girl-umbrella.webp', '女孩 · 撑伞'],
+    ['felt-lib-hero-08-duo-umbrella.webp', '双人 · 共伞'],
+    ['felt-lib-hero-09-duo-back.webp', '双人 · 背影并肩'],
+    ['felt-lib-hero-10-duo-swing.webp', '双人 · 秋千同坐']
+  ]],
+  ['场景', [
+    ['felt-lib-scene-01-schoolhouse.webp', '毡校舍'],
+    ['felt-lib-scene-02-classroom-window.webp', '教室的窗'],
+    ['felt-lib-scene-03-gate.webp', '校门'],
+    ['felt-lib-scene-04-pomtree.webp', '毛球树'],
+    ['felt-lib-scene-05-swing.webp', '秋千（空）'],
+    ['felt-lib-scene-06-bikeshed.webp', '车棚'],
+    ['felt-lib-scene-07-bicycle.webp', '自行车'],
+    ['felt-lib-scene-08-grasshill.webp', '草丘'],
+    ['felt-lib-scene-09-flowerbed.webp', '花丛'],
+    ['felt-lib-scene-10-mountains.webp', '远山'],
+    ['felt-lib-scene-11-ground.webp', '地面片'],
+    ['felt-lib-scene-12-sidebuilding.webp', '教学楼侧楼']
+  ]],
+  ['天气氛围', [
+    ['felt-lib-sky-01-sun.webp', '毡太阳'],
+    ['felt-lib-sky-02-cloud.webp', '毡云朵'],
+    ['felt-lib-sky-03-rain.webp', '毡线雨幕'],
+    ['felt-lib-sky-04-rainbow.webp', '彩虹'],
+    ['felt-lib-sky-05-leaves.webp', '飘落的树叶'],
+    ['felt-lib-sky-06-grasswind.webp', '风吹草浪']
+  ]],
+  ['本体光源', [
+    ['felt-lib-light-01-moon.webp', '毡月亮'],
+    ['felt-lib-light-02-stars.webp', '毡星星'],
+    ['felt-lib-light-03-streetlamp.webp', '路灯'],
+    ['felt-lib-light-04-litwindow.webp', '透光的窗'],
+    ['felt-lib-light-05-fireflies.webp', '萤火虫光点']
+  ]],
+  ['道具', [
+    ['felt-lib-prop-01-schoolbag.webp', '书包'],
+    ['felt-lib-prop-02-pinwheel.webp', '风车'],
+    ['felt-lib-prop-03-paperplane.webp', '纸飞机'],
+    ['felt-lib-prop-04-woodsign.webp', '空白木牌'],
+    ['felt-lib-prop-05-umbrella.webp', '雨伞']
+  ]]
+];
+
+var main = document.getElementById('main');
+GROUPS.forEach(function(g){
+  var sec = document.createElement('section');
+  var h = document.createElement('h2'); h.textContent = g[0]; sec.appendChild(h);
+  var grid = document.createElement('div'); grid.className = 'grid';
+  g[1].forEach(function(p){
+    var card = document.createElement('div'); card.className = 'card';
+    var thumb = document.createElement('div'); thumb.className = 'thumb';
+    var img = document.createElement('img');
+    img.src = BASE + p[0]; img.alt = p[1]; img.loading = 'lazy';
+    img.addEventListener('error', function(){ showErr('图片加载失败: ' + img.getAttribute('src')); });
+    thumb.appendChild(img);
+    var name = document.createElement('div'); name.className = 'name'; name.textContent = p[1];
+    card.appendChild(thumb); card.appendChild(name);
+    card.addEventListener('click', function(){ openViewer(BASE + p[0], p[1]); });
+    grid.appendChild(card);
+  });
+  sec.appendChild(grid);
+  main.appendChild(sec);
+});
+
+/* ---------- 大图查看 ---------- */
+var viewer = document.getElementById('viewer'), vImg = document.getElementById('vImg'), vName = document.getElementById('vName');
+vImg.addEventListener('error', function(){ showErr('大图加载失败: ' + vImg.getAttribute('src')); });
+function openViewer(src, name){ vImg.src = src; vName.textContent = name; viewer.classList.add('show'); }
+viewer.addEventListener('click', function(){ viewer.classList.remove('show'); vImg.src = ''; });
+window.addEventListener('keydown', function(e){ if (e.key === 'Escape') viewer.classList.remove('show'); });
+</script>
+</body>
+</html>
