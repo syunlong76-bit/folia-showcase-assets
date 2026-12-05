@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>纸艺模型样板 · 《晴天》评审</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #ddd4bf; color: #3a2c1c; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { display: block; }
+  .panel { position: fixed; z-index: 10; background: rgba(251,246,234,.96); border: 1px solid #ddd0b4; border-radius: 12px; box-shadow: 0 4px 18px rgba(90,58,32,.16); }
+  #specPanel { top: 10px; left: 10px; width: min(430px, calc(100vw - 20px)); max-height: calc(100vh - 190px); overflow-y: auto; padding: 13px 15px; }
+  #specPanel h1 { font-size: 17px; margin: 0 0 3px; }
+  #specPanel .sub { font-size: 12px; color: #7a6a52; margin-bottom: 9px; line-height: 1.6; }
+  #specPanel h2 { font-size: 12.5px; margin: 10px 0 7px; color: #6e4525; letter-spacing: .06em; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 5px; }
+  .sw { width: 46px; text-align: center; }
+  .sw i { display: block; height: 22px; border-radius: 5px; border: 1px solid rgba(58,44,28,.25); }
+  .sw span { font-size: 9px; color: #7a6a52; display: block; margin-top: 2px; line-height: 1.3; }
+  .spec { font-size: 12px; line-height: 1.8; color: #54432c; }
+  .spec b { color: #3a2c1c; }
+  #specToggle { position: fixed; z-index: 11; top: 10px; right: 10px; border: 1px solid #c9b890; background: rgba(251,246,234,.96); color: #54432c; border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer; box-shadow: 0 2px 8px rgba(90,58,32,.14); }
+  #bottomBar { position: fixed; z-index: 10; left: 10px; right: 10px; bottom: 10px; }
+  #note { font-size: 13px; line-height: 1.65; color: #54432c; background: rgba(251,246,234,.96); border: 1px solid #ddd0b4; border-radius: 10px; padding: 9px 13px; margin-bottom: 8px; box-shadow: 0 2px 10px rgba(90,58,32,.12); }
+  #note b { color: #6e4525; }
+  .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+  .chip { flex: 0 0 auto; border: 1px solid #c9b890; background: rgba(251,246,234,.96); color: #54432c; border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: #b45a38; border-color: #b45a38; color: #fff6e4; }
+  #err { display: none; position: fixed; left: 10px; right: 10px; top: 54px; z-index: 99; background: #a83c2e; color: #fff; font-size: 12.5px; line-height: 1.5; padding: 10px 12px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
+  body.capture .panel, body.capture #bottomBar, body.capture #specToggle { display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./papercraft-models/three.module.js", "papercraft/": "./papercraft-models/papercraft/" } }</script>
+</head>
+<body>
+<div class="panel" id="specPanel">
+  <h1>纸艺模型样板 · 《晴天》</h1>
+  <div class="sub">按 papercraft 教程的量化方法施工的单件样板：先审模型、后组舞台。点底部件名，镜头移到那件近处细看。</div>
+  <h2>风格规格卡（全件统一依据）</h2>
+  <div class="swatches" id="swatches"></div>
+  <div class="spec">
+    <b>纸材</b> 奶油卡纸 · 单一 quiet 纤维 · 卡厚 ≈ 主体高 2.2%<br>
+    <b>印刷</b> 每件 3–5 墨色、3+ 明度阶；分层拼贴：每层带受光侧唇边 + 背光侧短软影；纹样大而可数<br>
+    <b>切边</b> 深棕细线贴轮廓 + 仅受光侧 pale 高光；折边无切边；无贴纸白圈<br>
+    <b>光</b> 单侧暖键光（45–55° 高、偏轴 45–65°）+ 正面约 1/4 填光；阴影暖琥珀、接触紧、离地渐宽；纯漫反射无高光<br>
+    <b>镜头</b> 长焦俯视 47° 微缩移轴：一条锐带、上下渐虚；推近克制<br>
+    <b>地面</b> 中性浅暖灰印纸（比件低饱和），色彩由件自己承担
+  </div>
+</div>
+<button id="specToggle">规格卡 开/关</button>
+<div id="bottomBar">
+  <div id="note"></div>
+  <div class="chips" id="chips"></div>
+</div>
+<div id="err"></div>
+<script>
+  if (new URLSearchParams(location.search).has('capture')) document.body.classList.add('capture');
+  const errBox = document.getElementById('err');
+  const showErr = (m) => { errBox.style.display = 'block'; errBox.textContent = '⚠ 页面错误：' + m; };
+  window.addEventListener('error', (e) => showErr(e.message + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')));
+  window.addEventListener('unhandledrejection', (e) => showErr('模块加载失败：' + (e.reason && e.reason.message || e.reason)));
+  const PALETTE = [['#ddd4bf','中性地面'],['#93b264','草坪'],['#5d8140','深绿'],['#7fa653','叶'],['#f2b53a','小黄花'],['#c08552','砖'],['#b45a38','瓦'],['#8a5a34','木'],['#aebfca','雨云'],['#7fb3c8','雨丝·天青'],['#74987f','远山'],['#f6ead2','奶油'],['#3a2c1c','墨']];
+  document.getElementById('swatches').innerHTML = PALETTE.map(([h, n]) => `<div class="sw"><i style="background:${h}"></i><span>${n}<br>${h}</span></div>`).join('');
+  const specPanel = document.getElementById('specPanel');
+  document.getElementById('specToggle').addEventListener('click', () => { specPanel.style.display = specPanel.style.display === 'none' ? '' : 'none'; });
+  if (innerWidth < 560) specPanel.style.display = 'none';
+  const PIECES = [
+    ['overview', '总览', '12 件样板全景：主元素 5（小黄花·秋千·教室的窗·雨幕·放晴虹）+ 环境件 7（教学楼·纸树·校门·车棚·远山层·草丛花丛·地面片）。每件独立立在中性地面上，点件名逐件近看。'],
+    ['building', '教学楼', '折叠体 boxFold：砖墙印刷（砖纹 + 基座带）+ 瓦屋顶（scallop 瓦行）+ 发光窗格（暖黄）+ 板门。墙体是折起来的体，不是单张立牌。'],
+    ['tree', '纸树', '十字插接 full cross：两张印刷面 90° 咬合、主面偏相机约 24°，没有刃口对镜头；冠面印刷 = 枝干层 → 21 片大叶（约冠宽 1/7）→ 小黄花点缀。'],
+    ['gate', '校门', '组合型：棱柱折立柱 ×2（石砖印刷 + 瓦帽）+ 木横梁 + 门牌卡（奶油底、瓦红边框、花饰；按规格不印文字）。'],
+    ['swing', '秋千', '摆锤件 mover：A 形架（三角卡 + 三角镂空）×2 + 横梁 + 链节印刷 + 座板，座板绕横梁轴真实摆动。'],
+    ['window', '教室的窗', '分层 layered：砖墙卡 + 窗框层 + 发光窗格 + 两片粉窗帘（scallop 浪边）+ 窗台花盒，层与层之间留纸的厚度。'],
+    ['flower', '小黄花', '正对卡 facing card：单卡正对相机（±14° 内）；花头分层印刷——6 瓣逐瓣带唇边与短影 + 花心点阵；茎叶同卡。'],
+    ['shed', '车棚', '建成结构 built：4 根立柱卡 + 斜顶卡（波纹 stripe 印刷）+ 自行车卡（线描即卡面印刷）。'],
+    ['mountains', '远山层', '分层帆 stack of sails：4 层山形卡同铰前后排布，逐层变浅约 12%、层距 0.85，近层带雪冠。高度来自层叠，不来自地形块。'],
+    ['bush', '草丛花丛', '分层卡 layeredCard：深色灌木体 + 浅色内层（花点印刷）双卡同铰；旁配草簇卡（叶片 tick 印）。'],
+    ['rain', '雨幕件', '分层云卡（双层）+ 纸雨丝（130 丝，雨青三色，细长纸条形不是粒子点）+ 样品杆。'],
+    ['sunbow', '放晴太阳/虹', '组合轮廓卡：虹弧带与日轮一体剪形，弧面印 5 色带（红橙黄绿青）；两端脚云为奶油分层卡。'],
+    ['ground', '地面片', '印刷地面样品：扁台盖面整幅印刷——草坪底 + 陶土跑道环（双圈奶油线）+ 沙色小路 + 花汀点；侧面是纸层断面色。'],
+  ];
+  const chipsEl = document.getElementById('chips'), noteEl = document.getElementById('note');
+  function select(name) {
+    document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.k === name));
+    const p = PIECES.find((q) => q[0] === name);
+    noteEl.innerHTML = '<b>' + p[1] + '</b>　' + p[2];
+    if (window.__setView) window.__setView(name);
+  }
+  chipsEl.innerHTML = PIECES.map(([k, n]) => `<button class="chip" data-k="${k}">${n}</button>`).join('');
+  chipsEl.addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) select(b.dataset.k); });
+  select('overview');
+</script>
+<script type="module" src="./papercraft-models/scene.js"></script>
+</body>
+</html>
