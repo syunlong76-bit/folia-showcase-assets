@@ -787,21 +787,30 @@
         var mat = new THREE.ShaderMaterial({
           uniforms: uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
           vertexShader: [
-            'attribute vec4 aDat; uniform float uTime; varying float vPh;',
+            'attribute vec4 aDat; uniform float uTime; varying float vPh; varying float vFade;',
             'void main(){',
             '  float ang = aDat.x + uTime * aDat.z;',
             '  vec3 p = vec3(cos(ang) * aDat.y, position.y + sin(uTime * 0.55 + aDat.w * 39.0) * 0.13, sin(ang) * aDat.y);',
             '  vPh = aDat.w;',
             '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
-            '  gl_PointSize = (1.1 + aDat.w * 1.1) * (120.0 / -mv.z);',
+            // (playback-perf fix 3) near-field fill control: the raw
+            // 120/dist size reaches 60-130 device px inside 2 m,
+            // where a handful of additive sprites costs more fill
+            // than the rest of the tree. Cap the point size and
+            // fade motes out as the camera closes under ~3.4 m;
+            // at tour distances (>= 4 m to the cone surface) the
+            // size curve and density read exactly as before.
+            '  float dist = max(0.1, -mv.z);',
+            '  gl_PointSize = min((1.1 + aDat.w * 1.1) * (120.0 / dist), 44.0);',
+            '  vFade = smoothstep(1.2, 3.4, dist);',
             '  gl_Position = projectionMatrix * mv;',
             '}'
           ].join('\n'),
           fragmentShader: [
-            'varying float vPh;',
+            'varying float vPh; varying float vFade;',
             'void main(){',
             '  float d = length(gl_PointCoord - 0.5);',
-            '  float a = smoothstep(0.5, 0.05, d) * (0.35 + vPh * 0.4);',
+            '  float a = smoothstep(0.5, 0.05, d) * (0.35 + vPh * 0.4) * vFade;',
             '  vec3 col = mix(vec3(1.0, 0.78, 0.45), vec3(1.0, 0.92, 0.75), vPh);',
             '  gl_FragColor = vec4(col, a);',
             '}'
@@ -8986,6 +8995,27 @@
       // borrowed from the particle tree itself. Borrowed slots
       // visibly thin out on the tree; returning refills them.
       var curAnchor = null, curGlyphW = 9, curGlyphH = 1.3;
+      // (playback-perf fix 4, 2026-12-05) staged pool-attribute
+      // uploads. assignLine used to flag all four lyric attributes
+      // for GPU upload in the same frame — a per-line burst the
+      // playback diagnosis measured in the playing window. The
+      // position/on-off pair still uploads immediately (the morph
+      // needs it), but aDelay and aChar ride one and two frames
+      // later: at a line's birth the morph factor is ~0 for the
+      // whole 3 s gather, so the shader cannot tell the delay
+      // attributes landed a frame or two after the positions.
+      // Nothing here touches line selection, the timeline, or
+      // uCharLit — the current-character judgement is computed
+      // from song time in updateLyrics/tickBeat, never from
+      // these buffers.
+      var stagedAttrUploads = [];
+      function stageAttrUpload(attr, frames) { stagedAttrUploads.push({ attr: attr, left: frames }); }
+      function tickStagedAttrUploads() {
+        for (var sui = stagedAttrUploads.length - 1; sui >= 0; sui--) {
+          var sp = stagedAttrUploads[sui];
+          if (--sp.left <= 0) { sp.attr.needsUpdate = true; stagedAttrUploads.splice(sui, 1); }
+        }
+      }
       function assignLine(text) {
         var anchor = pendingAnchor || resolveAnchor(anchorForLine(lineIdx));
         pendingAnchor = null;
@@ -9066,8 +9096,8 @@
           var ga = sys.geometry.attributes;
           ga.aLyr.needsUpdate = true;
           ga.aLyrOn.needsUpdate = true;
-          ga.aDelay.needsUpdate = true;
-          ga.aChar.needsUpdate = true;
+          stageAttrUpload(ga.aDelay, 1);   // (playback-perf fix 4) burst spread over 3 frames
+          stageAttrUpload(ga.aChar, 2);
         });
         return text.length;
       }
@@ -9861,6 +9891,17 @@
         // walker/runner roots keep dirty true in a live town, so
         // steady-state refresh sits at the 1-in-4 ceiling — still
         // half the rate of the old fixed 1-in-2 cadence.
+        // (playback-perf fix 2, 2026-12-05) while the song plays,
+        // the ceiling rises back to 1-in-2 — the cadence the old
+        // fixed build was accepted at. The 1-in-4 step made moving
+        // shadows advance in doubled strides during the lyric
+        // tour, which reads as stutter even at a steady frame
+        // rate (town playback diagnosis 2026-12-05, item 2.2).
+        // Idle keeps the 1-in-4 ceiling and its savings untouched.
+        // Cost accepted by Miller: about +0.35M tris/frame mean
+        // while playing. Playback state uses bgmPlaying()'s own
+        // predicate (element unpaused, currentTime > 0), read off
+        // a cached element handle so the gate stays self-contained.
         (function () {
           var W = window.__ixShadowWatch;
           if (!W) {
@@ -9892,7 +9933,10 @@
                   Math.abs(W.tq.x - s2a[3]) > 0.001 || Math.abs(W.tq.y - s2a[4]) > 0.001 || Math.abs(W.tq.z - s2a[5]) > 0.001 || Math.abs(W.tq.w - s2a[6]) > 0.001) { dirty = true; break; }
             }
           }
-          if (dirty && frameCount - W.last >= 4) {
+          var minGap = 4;
+          if (!W.bgmEl) W.bgmEl = document.getElementById('bgm');
+          if (W.bgmEl && !W.bgmEl.paused && W.bgmEl.currentTime > 0) minGap = 2;   // (playback-perf fix 2) song playing: 1-in-2 ceiling
+          if (dirty && frameCount - W.last >= minGap) {
             renderer.shadowMap.needsUpdate = true;
             W.last = frameCount;
             if (typeof moonLight !== 'undefined' && moonLight) W.lightPos = moonLight.position.clone();
@@ -9901,9 +9945,35 @@
             W.snap = ns;
           }
         })();
+        // (playback-perf fix 1, 2026-12-05) staged shader preheat.
+        // The town playback diagnosis found the new programs the
+        // quality promotion added (orbit-dust ShaderMaterial, pine
+        // proxy basic material, and their tour-first-visit variant
+        // combinations) compiling lazily mid-tour, in the middle
+        // of the song: the playing P95 tail carried a
+        // getProgramInfoLog signature 4-11x any other state's.
+        // Once the town is in and the first frames are stable —
+        // before the user can press play — compile every program
+        // in the scene graph up front, spread over three frames
+        // so load-in never hitches on it: two full compile()
+        // passes (the second catches async arrivals from the
+        // first seconds) around one forced shadow pass, which
+        // warms the depth-material variants the same way. After
+        // this, a first visit anywhere on the tour finds its
+        // programs already linked.
+        (function () {
+          if (!townReady || !window.__ready) return;
+          var P = window.__ixPreheat;
+          if (!P) P = window.__ixPreheat = { step: 0 };
+          if (P.step >= 3) return;
+          P.step++;
+          if (P.step === 2) { renderer.shadowMap.needsUpdate = true; return; }
+          try { renderer.compile(scene, camera); } catch (e) { /* best-effort: a failed preheat must never break the frame */ }
+        })();
         applyCamera(dt);
         updateLyrics(perfNow);
         tickBeat(perfNow, dt);
+        tickStagedAttrUploads();   // (playback-perf fix 4) land any staged attribute uploads due this frame
         renderer.info.reset();
         composer.render();
         frameCount++;
