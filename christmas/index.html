@@ -759,6 +759,61 @@
         scene.add(skirt);
       })();
 
+      /* ---- (lookdev R16 promote) orbit dust: the light motes circle
+         the tree on helical bands ON the cone's surface (round 10,
+         item 2, ported verbatim from lookdev __ldOrbitDust): a thin
+         shell hugging the foliage silhouette (branch tips reach about
+         folR + 0.3) in place of the main pool's wide halo band
+         (hprof + 0.9..3.3 m out), whose rings projected across the
+         crown disc from any high camera and read as sparkles inside
+         the tree (Miller 2026-12-04). The main pool's own halo loop
+         is left exactly as lookdev left it — this is an additional
+         460-point system, created once when the town is in. ---- */
+      window.__ixOrbitDust = function () {
+        if (window.__ixDustDone) return; window.__ixDustDone = true;
+        var N = 460, pos = new Float32Array(N * 3), aDat = new Float32Array(N * 4);
+        var rnd = mulberry32(909);
+        for (var i = 0; i < N; i++) {
+          var y = 0.5 + Math.pow(rnd(), 0.8) * 8.1;
+          var folR = TREE_R * Math.pow(Math.max(0.03, 1 - y / TREE_H), 0.82);
+          var r = folR + 0.14 + rnd() * 0.20, ang = rnd() * Math.PI * 2;
+          pos[i * 3] = Math.cos(ang) * r; pos[i * 3 + 1] = y; pos[i * 3 + 2] = Math.sin(ang) * r;
+          aDat[i * 4] = ang; aDat[i * 4 + 1] = r; aDat[i * 4 + 2] = 0.05 + rnd() * 0.075; aDat[i * 4 + 3] = rnd();
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('aDat', new THREE.BufferAttribute(aDat, 4));
+        var uni = { uTime: { value: 0 } };
+        var mat = new THREE.ShaderMaterial({
+          uniforms: uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          vertexShader: [
+            'attribute vec4 aDat; uniform float uTime; varying float vPh;',
+            'void main(){',
+            '  float ang = aDat.x + uTime * aDat.z;',
+            '  vec3 p = vec3(cos(ang) * aDat.y, position.y + sin(uTime * 0.55 + aDat.w * 39.0) * 0.13, sin(ang) * aDat.y);',
+            '  vPh = aDat.w;',
+            '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+            '  gl_PointSize = (1.1 + aDat.w * 1.1) * (120.0 / -mv.z);',
+            '  gl_Position = projectionMatrix * mv;',
+            '}'
+          ].join('\n'),
+          fragmentShader: [
+            'varying float vPh;',
+            'void main(){',
+            '  float d = length(gl_PointCoord - 0.5);',
+            '  float a = smoothstep(0.5, 0.05, d) * (0.35 + vPh * 0.4);',
+            '  vec3 col = mix(vec3(1.0, 0.78, 0.45), vec3(1.0, 0.92, 0.75), vPh);',
+            '  gl_FragColor = vec4(col, a);',
+            '}'
+          ].join('\n')
+        });
+        var pts = new THREE.Points(geo, mat);
+        pts.frustumCulled = false; pts.renderOrder = 6;
+        scene.add(pts);
+        var t0 = performance.now();
+        (function spin() { uni.uTime.value = (performance.now() - t0) / 1000; requestAnimationFrame(spin); })();
+      };
+
       var POOL = [orbit];
       function shuffledIndices(n) {
         var a = [];
@@ -2482,9 +2537,40 @@
       };
 
       /* ---------------- pines ---------------- */
+      /* ---- (lookdev R17 promote) pine shadow proxy (round-10
+         diagnosis cut 1): the GLB pine is 1,695 tris and 13 of
+         them sit in the moon shadow pass. The body stops casting;
+         a shared ~200-tri lathe shell cut to the GLB crown's own
+         measured profile (PINE_TIERS below: max radius 0.24 at
+         y 0.50, tapering to 0.075 at y 0.90) takes over the
+         casting, parented to the pine group so the tap-shiver
+         rotation carries it. At 1024 texels over ~54 m
+         (5.3 cm/texel) the cast shadow keeps its ground outline
+         and loses only sub-texel cluster detail. The proxy writes
+         no colour and no depth, so the main pass shows nothing of
+         it; the pine itself — geometry, branch snow, density —
+         is untouched. ---- */
+      window.__ixPineProxy = function (pineGroup, h) {
+        if (!window.__ixPineProxyGeo) {
+          var prof = [[0.02, 0.00], [0.05, 0.20], [0.16, 0.40], [0.235, 0.50], [0.235, 0.58], [0.19, 0.66], [0.168, 0.74], [0.12, 0.82], [0.075, 0.90], [0.02, 0.99]];
+          var pts = [];
+          for (var pi = 0; pi < prof.length; pi++) pts.push(new THREE.Vector2(prof[pi][0], prof[pi][1]));
+          window.__ixPineProxyGeo = new THREE.LatheGeometry(pts, 9);
+          window.__ixPineProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+        }
+        var px = new THREE.Mesh(window.__ixPineProxyGeo, window.__ixPineProxyMat);
+        px.castShadow = true;
+        px.scale.setScalar(h / pineGroup.scale.x);   // profile is unit-height, radii as fractions of h; the group itself carries the normalizeHeight scale
+        pineGroup.add(px);
+        return px;
+      };
       function placePine(src, x, z, h, rot) {
         var p = normalizeHeight(src.clone(true), h);
         setShadows(p);
+        // (lookdev R17 promote) casting moves to the proxy below;
+        // the body still receives.
+        p.traverse(function (o) { if (o.isMesh) o.castShadow = false; });
+        window.__ixPineProxy(p, h);
         p.position.set(x, 0, z); p.rotation.y = rot;
         scene.add(p);
         contactShadow(x, z, 1.8, 1.8, 0.5);
@@ -9754,12 +9840,67 @@
         snowFallMat.uniforms.uOpacity.value += ((0.96 * fwDim) - snowFallMat.uniforms.uOpacity.value) * (1 - Math.pow(0.01, dt));
         snow.material.uniforms.uOpacity.value += ((0.92 * (fwDim < 1 ? 0.45 : 1.0)) - snow.material.uniforms.uOpacity.value) * (1 - Math.pow(0.01, dt));
         tickFwFx(perfNow);   // (fwbig) shockwave rings + ground glow ride the same clock
-        // (build 1224 follow-perf) shadow refresh cadence: every
-        // 2nd frame (frameCount is this frame's index — it is
-        // incremented after the render below). Static casters'
-        // shadow content is identical between refreshes; see the
-        // note at the renderer setup.
-        if ((frameCount & 1) === 0) renderer.shadowMap.needsUpdate = true;
+        // (lookdev R16 promote) orbit dust rides the tree cone —
+        // created once the town is in, same hook shape as lookdev.
+        if (townReady && !window.__ixOrbitDone) { window.__ixOrbitDone = true; if (window.__ixOrbitDust) window.__ixOrbitDust(); }
+        // (lookdev R17 promote) on-demand shadow refresh (round-10
+        // diagnosis cut 2, ported verbatim from lookdev d9b438d;
+        // supersedes the build-1224 fixed 1-in-2 cadence): the moon
+        // shadow map is light-space content — it changes only when a
+        // caster actually moves or the light moves; the view camera
+        // is not an input to it. Watch the dynamic caster roots
+        // (people, sleigh, Santa, every interactive root incl. the
+        // pines' shiver). While anything moves, refresh at 1-in-4,
+        // so no shadow lags or steps worse than the lookdev baseline
+        // Miller already sees; when the whole town is still, the
+        // ~0.7M-tri caster pass is not re-rendered at all. Safety
+        // nets: forced refresh through the load-in window plus a
+        // slow heartbeat catch anything the watch list missed (a
+        // late GLB, a bone-only gesture). Known limit, carried over
+        // as-is from the round-11 diagnosis: the 4 lifelong
+        // walker/runner roots keep dirty true in a live town, so
+        // steady-state refresh sits at the 1-in-4 ceiling — still
+        // half the rate of the old fixed 1-in-2 cadence.
+        (function () {
+          var W = window.__ixShadowWatch;
+          if (!W) {
+            W = window.__ixShadowWatch = { list: [], snap: null, last: -999, lightPos: null, tv: new THREE.Vector3(), tq: new THREE.Quaternion() };
+            // a person's moved root is its controller's .g (both the
+            // procedural slots and the vinish recast drive P.p.g);
+            // every candidate is type-checked so a non-Object3D can
+            // never enter the list and throw inside animate()
+            var okObj = function (o) { return !!o && typeof o.getWorldPosition === 'function'; };
+            W.okObj = okObj;
+            if (typeof people !== 'undefined' && people) people.forEach(function (pe) { if (pe && pe.p && okObj(pe.p.g)) W.list.push(pe.p.g); });
+            if (typeof sleigh !== 'undefined' && okObj(sleigh)) W.list.push(sleigh);
+            if (typeof interactives !== 'undefined' && interactives) interactives.forEach(function (e) { if (e && okObj(e.root)) W.list.push(e.root); });
+          }
+          if (typeof S2 !== 'undefined' && S2 && S2.santa && W.okObj(S2.santa.root) && W.list.indexOf(S2.santa.root) < 0) W.list.push(S2.santa.root);
+          if (frameCount % 300 === 0 && typeof interactives !== 'undefined' && interactives) interactives.forEach(function (e) { if (e && W.okObj(e.root) && W.list.indexOf(e.root) < 0) W.list.push(e.root); });   // late registrations (async GLB loads) join the watch list; the length change itself marks the map dirty below
+          var dirty = false;
+          if (frameCount < 240 || frameCount - W.last >= 300) dirty = true;   // load-in window + heartbeat
+          if (typeof moonLight !== 'undefined' && moonLight) {
+            if (!W.lightPos || W.lightPos.distanceToSquared(moonLight.position) > 1e-8) dirty = true;
+          }
+          var snap = W.snap;
+          if (!snap || snap.length !== W.list.length) dirty = true;
+          if (!dirty) {
+            for (var wi2 = 0; wi2 < W.list.length; wi2++) {
+              var o2 = W.list[wi2], s2a = snap[wi2];
+              o2.getWorldPosition(W.tv); o2.getWorldQuaternion(W.tq);
+              if (Math.abs(W.tv.x - s2a[0]) > 0.002 || Math.abs(W.tv.y - s2a[1]) > 0.002 || Math.abs(W.tv.z - s2a[2]) > 0.002 ||
+                  Math.abs(W.tq.x - s2a[3]) > 0.001 || Math.abs(W.tq.y - s2a[4]) > 0.001 || Math.abs(W.tq.z - s2a[5]) > 0.001 || Math.abs(W.tq.w - s2a[6]) > 0.001) { dirty = true; break; }
+            }
+          }
+          if (dirty && frameCount - W.last >= 4) {
+            renderer.shadowMap.needsUpdate = true;
+            W.last = frameCount;
+            if (typeof moonLight !== 'undefined' && moonLight) W.lightPos = moonLight.position.clone();
+            var ns = [];
+            for (var wj = 0; wj < W.list.length; wj++) { var oo = W.list[wj]; oo.getWorldPosition(W.tv); oo.getWorldQuaternion(W.tq); ns.push([W.tv.x, W.tv.y, W.tv.z, W.tq.x, W.tq.y, W.tq.z, W.tq.w]); }
+            W.snap = ns;
+          }
+        })();
         applyCamera(dt);
         updateLyrics(perfNow);
         tickBeat(perfNow, dt);
