@@ -10308,6 +10308,18 @@
             anchorBag[anchorBag.length - 1] = anchorBag[0];
             anchorBag[0] = t;
           }
+          if (!LD_STAGGER_OFF && anchorBag.length > 2) {
+            // (perf-ld3) never deal the two tree-close anchors
+            // (star, crown) back to back, nor open a fresh bag
+            // with one right after the previous bag closed on one
+            var tpA = function (i) { var nm = (ANCHORS[i] || {}).name; return nm === 'star' || nm === 'crown'; };
+            var swapInA = function (pos) {
+              for (var bi = 0; bi < pos; bi++) if (!tpA(anchorBag[bi])) { var bt = anchorBag[bi]; anchorBag[bi] = anchorBag[pos]; anchorBag[pos] = bt; return; }
+            };
+            var nbA = anchorBag.length;
+            if (tpA(anchorBag[nbA - 1]) && tpA(anchorBag[nbA - 2])) swapInA(nbA - 2);
+            if (lastAnchor >= 0 && tpA(lastAnchor) && tpA(anchorBag[nbA - 1])) swapInA(nbA - 1);
+          }
         }
         lastAnchor = anchorBag.pop();
         return ANCHORS[lastAnchor];
@@ -10369,6 +10381,33 @@
         { name: 'bench', p: [-5.0, 2.2, 4.4], radius: 8.0, phi: 1.22, scale: 0.62, cue: null, stop: true, wind: [0.9, 0.15, 0.35], windAmt: 0.95, ribbonAmp: 0.05, tint: [1.03, 0.97, 0.88] },
         { name: 'hotel', p: [-2.3, 2.2, 20.3], theta: 2.68, radius: 8.0, phi: 1.25, scale: 0.58, cue: null, stop: true, wind: [0.65, 0.15, 0.45], windAmt: 0.85, ribbonAmp: 0.05, tint: [1.08, 0.95, 0.77] }
       ];
+      /* ---- (perf-ld3) tour peak staggering ----
+         Diagnosis (lookdev-playback-perf-diagnosis-2026-12-05 §1.1):
+         the playback cost is a PRODUCT — near framing × fine-layer
+         fill — so two near peaks in a row (a pine-crown stop, then
+         the treetop-star close-up with the whole pool forming) stack
+         the two most expensive views back to back. Timing/order
+         only, nothing visual moves: the stop SET, positions, radii
+         and the follow rules are untouched; what changes is the
+         ORDER stops are visited in, which line may follow a chorus,
+         and how long a peak-to-peak flight lasts.
+         ?stagger=0 restores the authored order for A/B measurement. */
+      var LD_STAGGER_OFF = (Q.get('stagger') === '0');
+      // near-peak framings: the star/crown tree close-ups and the
+      // tight tour stops (raw radius <= 8.5, pine crowns fill frame)
+      var PEAK_ANCHOR_NAMES = { star: 1, crown: 1, shop: 1, bench: 1, hotel: 1, statue: 1 };
+      function isPeakAnchor(a) { return !!a && !!PEAK_ANCHOR_NAMES[a.name]; }
+      // visitation order over TOUR_STOPS: pairs are (near, far), so
+      // line 2 — the line right before the chorus comes home to the
+      // star — always sits at a far stop, and every near stop is
+      // followed by a far one. Sequence: shop, church, bench,
+      // street, hotel, statue.
+      var TOUR_VISIT = [2, 1, 4, 0, 5, 3];
+      function tourStopAt(k) {
+        var n = TOUR_STOPS.length;
+        return LD_STAGGER_OFF ? TOUR_STOPS[((k % n) + n) % n] : TOUR_STOPS[TOUR_VISIT[((k % n) + n) % n]];
+      }
+
       var tourCycle = 0, pendingAnchor = null;
       var tourHoldUntil = -10;   // set by the hand: tour flights pause while held
       function treeAnchor(name) {
@@ -10386,8 +10425,8 @@
         if (idx === LINES.length - 1) return treeAnchor('plaza');
         if (idx === LINES.length - 2) return treeAnchor('sky');
         if (idx === 3) return treeAnchor('star');
-        if (idx === 1) return TOUR_STOPS[(tourCycle * 2) % TOUR_STOPS.length];
-        if (idx === 2) return TOUR_STOPS[(tourCycle * 2 + 1) % TOUR_STOPS.length];
+        if (idx === 1) return tourStopAt(tourCycle * 2);
+        if (idx === 2) return tourStopAt(tourCycle * 2 + 1);
         return treeAnchor('plaza');
       }
 
@@ -10425,7 +10464,18 @@
       }
       function songAnchorRaw(line) {
         if (line.section === 'chorus') return treeAnchor('star');
-        if (line.section === 'verse') { var s = TOUR_STOPS[songVerseStop % TOUR_STOPS.length]; songVerseStop++; return s; }
+        if (line.section === 'verse') {
+          var s = tourStopAt(songVerseStop); songVerseStop++;
+          // (perf-ld3) the verse line right after a chorus must not
+          // land on a near stop — the star peak has just ended, so
+          // this line takes the next (far) stop in the order and
+          // the near one waits for the following verse line
+          if (!LD_STAGGER_OFF && isPeakAnchor(s)) {
+            var li = tlLines.indexOf(line);
+            if (li > 0 && tlLines[li - 1].section === 'chorus') { s = tourStopAt(songVerseStop); songVerseStop++; }
+          }
+          return s;
+        }
         return treeAnchor('plaza');
       }
       function songResolve(line) {
@@ -10521,7 +10571,62 @@
       // borrowed from the particle tree itself. Borrowed slots
       // visibly thin out on the tree; returning refills them.
       var curAnchor = null, curGlyphW = 9, curGlyphH = 1.3;
+
+      /* ---- (perf-ld2) lyric attribute uploads, spread over 3 frames ----
+         A line change used to re-upload all four pool attributes
+         (aLyr/aLyrOn/aDelay/aChar — ~163 KB for the 6800-point pool)
+         inside the switch frame (diagnosis §1.3). The CPU-side data
+         is still written in full by assignLine, on the same frame
+         as always; only the GPU upload is amortised — chunk 0 rides
+         the switch frame, chunks 1 and 2 land on the next two
+         frames via pumpLyrUploads() in animate(). A particle whose
+         chunk has not landed yet keeps its previous GPU state for a
+         frame or two; departure timing is governed by aDelay
+         (0..0.55 of the fly phase in the vertex shader), which
+         dwarfs a <=2-frame upload offset, so the moment the line
+         forms is unchanged. The session's first assign uploads in
+         full (buffer creation is whole-buffer anyway). If a new
+         line arrives while chunks are still queued, they flush in
+         full first — their arrays have just been overwritten, so
+         no stale target can ever render. ?lyrspread=0 restores the
+         old single-frame upload for A/B measurement. */
+      var LYR_ATTRS = ['aLyr', 'aLyrOn', 'aDelay', 'aChar'];
+      var LYR_SPREAD_OFF = (Q.get('lyrspread') === '0');
+      var lyrUpPrimed = false, lyrUpPending = [];
+      function lyrUpFull() {
+        POOL.forEach(function (sys) {
+          var ga = sys.geometry.attributes;
+          LYR_ATTRS.forEach(function (name) { ga[name].needsUpdate = true; });
+        });
+      }
+      function lyrUpSpan(span) {
+        POOL.forEach(function (sys) {
+          var ga = sys.geometry.attributes;
+          var total = sys.userData.count;
+          var s0 = Math.floor(total * span / 3), s1 = Math.floor(total * (span + 1) / 3);
+          LYR_ATTRS.forEach(function (name) {
+            var at = ga[name];
+            at.addUpdateRange(s0 * at.itemSize, (s1 - s0) * at.itemSize);
+            at.needsUpdate = true;
+          });
+        });
+      }
+      function queueLyrUploads() {
+        if (!lyrUpPrimed || LYR_SPREAD_OFF || !orbit.geometry.attributes.aLyr.addUpdateRange) {
+          lyrUpPrimed = true; lyrUpPending = [];
+          lyrUpFull();
+          return;
+        }
+        if (lyrUpPending.length) { lyrUpPending.forEach(lyrUpSpan); lyrUpPending = []; }
+        lyrUpSpan(0);
+        lyrUpPending = [1, 2];
+      }
+      function pumpLyrUploads() {
+        if (lyrUpPending.length) lyrUpSpan(lyrUpPending.shift());
+      }
+
       function assignLine(text) {
+        var prevAnchor = curAnchor;   // (perf-ld3) the framing this line replaces
         var anchor = pendingAnchor || resolveAnchor(anchorForLine(lineIdx));
         pendingAnchor = null;
         curAnchor = anchor;
@@ -10550,7 +10655,12 @@
           view.radius = anchor.radius; view.target.copy(follow.focus);
           camTrans = null; camMode = 'follow';
         } else if (performance.now() / 1000 > tourHoldUntil) {
-          flyTo({ theta: anchor.theta, phi: anchor.phi, radius: anchor.radius, target: follow.focus }, 2.4, 'follow');
+          // (perf-ld3) a peak-to-peak hop (near stop -> star, star
+          // -> near stop) gets a longer runway, so the camera has
+          // left the expensive framing before this line's gather
+          // peaks; ordinary hops keep the authored 2.4 s
+          var flyDur = (!LD_STAGGER_OFF && isPeakAnchor(prevAnchor) && isPeakAnchor(anchor)) ? 3.4 : 2.4;
+          flyTo({ theta: anchor.theta, phi: anchor.phi, radius: anchor.radius, target: follow.focus }, flyDur, 'follow');
         } else {
           camMode = 'user';   // (opt2-x) the hand is holding the camera — the tour waits, glyphs still form at their stop
         }
@@ -10597,13 +10707,7 @@
           rga.aChar.array[ridx] = -1;
         }
         lyrBorrowFrac = (n + ribN) / Math.max(1, orbit.userData.count);   // (plazashadow) crown share away on this line
-        POOL.forEach(function (sys) {
-          var ga = sys.geometry.attributes;
-          ga.aLyr.needsUpdate = true;
-          ga.aLyrOn.needsUpdate = true;
-          ga.aDelay.needsUpdate = true;
-          ga.aChar.needsUpdate = true;
-        });
+        queueLyrUploads();   // (perf-ld2) was: all four attributes flagged for same-frame re-upload
         return text.length;
       }
 
@@ -11237,6 +11341,61 @@
         } catch (e) { /* stats are diagnostic only */ }
       }
 
+      /* ---- (perf-ld1) shader preheat ----
+         Diagnosis §1.2: program compilation is a first-visit tax —
+         a material x framing combination compiles the first time
+         the tour brings it on screen, and on a cold session that
+         tax lands inside the first playback's chorus close-ups
+         (the p95 tail). Pay it up front instead: once the town is
+         built, sweep the camera through the tour's own framings
+         (default view, every follow anchor, every tour stop) and
+         render one composer frame from each, then restore the
+         view exactly as it was. A second, smaller sweep (compile +
+         star/sky/current framings) runs when song mode first
+         engages or by frame 60, catching late GLB arrivals.
+         Nothing visual changes — same materials, same programs,
+         just compiled earlier. ?preheat=0 disables for A/B. */
+      var LD_PREHEAT_OFF = (Q.get('preheat') === '0');
+      var ldPreheatStage = 0;
+      function ldPoseFor(a) {
+        var ra = resolveAnchor(a);
+        var t = ra.pos.clone();
+        t.y = ra.focusY != null ? ra.focusY : Math.min(ra.pos.y, 8.6);
+        return { theta: ra.theta, phi: ra.phi, radius: ra.radius, target: t };
+      }
+      function ldRenderPose(p) {
+        var ph = Math.max(0.5, Math.min(1.58, p.phi));
+        var sp = Math.sin(ph);
+        camera.position.set(
+          p.target.x + p.radius * sp * Math.sin(p.theta),
+          p.target.y + p.radius * Math.cos(ph),
+          p.target.z + p.radius * sp * Math.cos(p.theta));
+        camera.lookAt(p.target.x, p.target.y, p.target.z);
+        camera.updateMatrixWorld();
+        renderer.compile(scene, camera);
+        renderer.shadowMap.needsUpdate = true;
+        composer.render();
+      }
+      function ldPreheatSweep(full) {
+        var savedView = snapView(view);
+        var savedMode = camMode, savedTrans = camTrans;
+        var poses = [];
+        if (full) {
+          var dv = defaultView();
+          poses.push({ theta: dv.theta, phi: dv.phi, radius: dv.radius, target: camTarget });
+          ANCHORS.forEach(function (a) { poses.push(ldPoseFor(a)); });
+          TOUR_STOPS.forEach(function (a) { poses.push(ldPoseFor(a)); });
+        } else {
+          poses.push(ldPoseFor(treeAnchor('star')));
+          poses.push(ldPoseFor(treeAnchor('sky')));
+          poses.push({ theta: view.theta, phi: view.phi, radius: view.radius, target: view.target });
+        }
+        for (var pi = 0; pi < poses.length; pi++) ldRenderPose(poses[pi]);
+        view.theta = savedView.theta; view.phi = savedView.phi; view.radius = savedView.radius;
+        view.target.copy(savedView.target);
+        camMode = savedMode; camTrans = savedTrans;
+      }
+
       /* ---------------- main loop ---------------- */
       var clock = new THREE.Clock();
       var perfNow = 0;
@@ -11437,6 +11596,7 @@
         applyCamera(dt);
         updateLyrics(perfNow);
         tickBeat(perfNow, dt);
+        pumpLyrUploads();   // (perf-ld2) one queued attribute chunk per frame
         renderer.info.reset();
         composer.render();
         frameCount++;
@@ -11446,6 +11606,14 @@
           window.__ready = true;
         }
         if (townReady && frameCount === 300) computeStats();   // refresh once the fps EMA has settled
+        // (perf-ld1) preheat sweeps: full sweep as soon as the town
+        // stands, top-up sweep when song mode first engages (or by
+        // frame 60) for late-arriving models
+        if (!LD_PREHEAT_OFF && townReady && ldPreheatStage === 0 && frameCount >= 3) {
+          ldPreheatStage = 1; ldPreheatSweep(true);
+        } else if (!LD_PREHEAT_OFF && townReady && ldPreheatStage === 1 && (songWasActive || frameCount >= 60)) {
+          ldPreheatStage = 2; ldPreheatSweep(false);
+        }
       }
       // (debug bisect handles — the roof-streak hunt; harmless in production)
       window.__bisect = { stream: s2Stream, trail: s2TrailPts, fw: fwPts, pool: treePts, glyphGlow: glyphGlow, snow: snow, snowCam: snowCam, fall: fallPts, sky: sky, halos: haloRegistry, moonHalo: moonHalo, moonHaloFar: moonHaloFar };
