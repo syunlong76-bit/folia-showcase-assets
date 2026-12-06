@@ -2512,6 +2512,456 @@
         }
         window.__ldTreeStats = { branches: tiers.length, tufts: tuftXforms.length, snowSpots: treeSnowSpots.length };
       };
+      /* ==== TEX TREES (Miller 2026-12-06 23:53-23:57, sample behind
+         ?textree=1; default path untouched): texture-route trees.
+         Crown = smooth layered shell, NO needle geometry. Detail lives
+         in procedural canvas textures: main tree = dense small flowers
+         with warm light-through (ref 3, the flower tree); pines = soft
+         brushwork pulled toward the town dusk (snow white + cool
+         green-blue, ref 2's softness and snow cover, not pink-purple).
+         UVs are world-scale (fixed metre tile) so EVERY face — front,
+         back, between layers, undersides — carries the same density:
+         no blank faces, no stretch, no seam show-through on the 360
+         tour. Snow = up-facing object-normal blend inside the shared
+         material (tops white, sides fade). One geometry + one texture
+         set per tree kind, shared by every instance. ==== */
+      var LD_TEX = /[?&]textree=1(?:&|$)/.test(location.search);
+      window.__ldTexMode = LD_TEX;
+
+      function ldWrapDraw(S, cx, cy, r, fn) {
+        fn(0, 0);
+        if (cx < r) fn(S, 0); if (cx > S - r) fn(-S, 0);
+        if (cy < r) fn(0, S); if (cy > S - r) fn(0, -S);
+        if (cx < r && cy < r) fn(S, S); if (cx < r && cy > S - r) fn(S, -S);
+        if (cx > S - r && cy < r) fn(-S, S); if (cx > S - r && cy > S - r) fn(-S, -S);
+      }
+
+      function ldFloralCanvas(S) {
+        var c = document.createElement('canvas'); c.width = c.height = S;
+        var x = c.getContext('2d');
+        var rnd = ldRand(20261206);
+        var g = x.createLinearGradient(0, 0, 0, S);
+        g.addColorStop(0, '#26371f'); g.addColorStop(0.5, '#1f2f1c'); g.addColorStop(1, '#18251a');
+        x.fillStyle = g; x.fillRect(0, 0, S, S);
+        var greens = ['#2c4423', '#38512a', '#22331b', '#415c2c', '#4d6b35'];
+        for (var i = 0; i < 340; i++) {
+          (function (bx, by, br) {
+            ldWrapDraw(S, bx, by, br, function (ox, oy) {
+              var rg = x.createRadialGradient(bx + ox, by + oy, 0, bx + ox, by + oy, br);
+              rg.addColorStop(0, greens[(rnd() * greens.length) | 0]);
+              rg.addColorStop(1, 'rgba(0,0,0,0)');
+              x.globalAlpha = 0.16 + rnd() * 0.14; x.fillStyle = rg;
+              x.beginPath(); x.arc(bx + ox, by + oy, br, 0, 6.2832); x.fill();
+            });
+          })(rnd() * S, rnd() * S, 20 + rnd() * 70);
+        }
+        x.globalAlpha = 1;
+        for (var i2 = 0; i2 < 30; i2++) {   // warm glow underlay: light shining through the crown
+          (function (bx, by, br) {
+            ldWrapDraw(S, bx, by, br, function (ox, oy) {
+              var rg = x.createRadialGradient(bx + ox, by + oy, 0, bx + ox, by + oy, br);
+              rg.addColorStop(0, 'rgba(255,166,66,0.10)');
+              rg.addColorStop(1, 'rgba(255,120,60,0)');
+              x.globalAlpha = 0.5 + rnd() * 0.5; x.fillStyle = rg;
+              x.beginPath(); x.arc(bx + ox, by + oy, br, 0, 6.2832); x.fill();
+            });
+          })(rnd() * S, rnd() * S, 40 + rnd() * 90);
+        }
+        x.globalAlpha = 1;
+        var leafCols = ['#3f6030', '#4c7040', '#5d8148', '#6f9152', '#87a860', '#2f4d26'];
+        for (var i3 = 0; i3 < 2600; i3++) {
+          (function (lx, ly, la, ll, lw) {
+            ldWrapDraw(S, lx, ly, ll, function (ox, oy) {
+              x.save(); x.translate(lx + ox, ly + oy); x.rotate(la);
+              x.globalAlpha = 0.5 + rnd() * 0.4;
+              x.fillStyle = leafCols[(rnd() * leafCols.length) | 0];
+              x.beginPath(); x.ellipse(0, 0, ll * 0.5, lw * 0.5, 0, 0, 6.2832); x.fill();
+              x.restore();
+            });
+          })(rnd() * S, rnd() * S, rnd() * 6.2832, 9 + rnd() * 13, 3.5 + rnd() * 4);
+        }
+        x.globalAlpha = 1;
+        var petCols = ['#f6e7c8', '#f3d9a4', '#f2b8c6', '#efa3a0', '#e8836f', '#f0c94e', '#eec3dd', '#c9d4f2'];
+        for (var i4 = 0; i4 < 1500; i4++) {
+          (function (fx, fy, fr, pc, pa) {
+            ldWrapDraw(S, fx, fy, fr * 1.5, function (ox, oy) {
+              x.save(); x.translate(fx + ox, fy + oy); x.rotate(pa);
+              x.globalAlpha = 0.88 + rnd() * 0.12; x.fillStyle = pc;
+              for (var p = 0; p < 5; p++) {
+                var an = p / 5 * 6.2832;
+                x.beginPath();
+                x.ellipse(Math.cos(an) * fr * 0.55, Math.sin(an) * fr * 0.55, fr * 0.52, fr * 0.34, an, 0, 6.2832);
+                x.fill();
+              }
+              x.globalAlpha = 1;
+              x.fillStyle = rnd() < 0.5 ? '#ffd968' : '#f7b733';
+              x.beginPath(); x.arc(0, 0, fr * 0.20 + 1, 0, 6.2832); x.fill();
+              x.restore();
+            });
+          })(rnd() * S, rnd() * S, 6 + rnd() * 7, petCols[(rnd() * petCols.length) | 0], rnd() * 6.2832);
+        }
+        var budCols = ['#f6e7c8', '#efa3a0', '#f0c94e', '#eec3dd'];
+        for (var i5 = 0; i5 < 900; i5++) {
+          (function (bx, by, br) {
+            ldWrapDraw(S, bx, by, br + 1, function (ox, oy) {
+              x.globalAlpha = 0.7 + rnd() * 0.25;
+              x.fillStyle = budCols[(rnd() * budCols.length) | 0];
+              x.beginPath(); x.arc(bx + ox, by + oy, br, 0, 6.2832); x.fill();
+            });
+          })(rnd() * S, rnd() * S, 2 + rnd() * 2.2);
+        }
+        x.globalAlpha = 1;
+        return c;
+      }
+
+      function ldPineCanvas(S) {
+        var c = document.createElement('canvas'); c.width = c.height = S;
+        var x = c.getContext('2d');
+        var rnd = ldRand(20261207);
+        var g = x.createLinearGradient(0, 0, 0, S);
+        g.addColorStop(0, '#2e5568'); g.addColorStop(0.5, '#22435a'); g.addColorStop(1, '#1a3049');
+        x.fillStyle = g; x.fillRect(0, 0, S, S);
+        var cols = ['#274b5c', '#24404a', '#2c4a44', '#1d3038', '#37584c', '#203c4c'];
+        for (var i = 0; i < 260; i++) {
+          (function (bx, by, br) {
+            ldWrapDraw(S, bx, by, br, function (ox, oy) {
+              var rg = x.createRadialGradient(bx + ox, by + oy, 0, bx + ox, by + oy, br);
+              rg.addColorStop(0, cols[(rnd() * cols.length) | 0]);
+              rg.addColorStop(1, 'rgba(0,0,0,0)');
+              x.globalAlpha = 0.15 + rnd() * 0.15; x.fillStyle = rg;
+              x.beginPath(); x.arc(bx + ox, by + oy, br, 0, 6.2832); x.fill();
+            });
+          })(rnd() * S, rnd() * S, 16 + rnd() * 52);
+        }
+        x.globalAlpha = 1;
+        for (var i6 = 0; i6 < 20; i6++) {   // warm gold glow shining through the crown (ref: Ryan tree)
+          (function (bx, by, br) {
+            ldWrapDraw(S, bx, by, br, function (ox, oy) {
+              var rg = x.createRadialGradient(bx + ox, by + oy, 0, bx + ox, by + oy, br);
+              rg.addColorStop(0, 'rgba(255,176,84,0.11)');
+              rg.addColorStop(1, 'rgba(255,140,60,0)');
+              x.globalAlpha = 0.5 + rnd() * 0.5; x.fillStyle = rg;
+              x.beginPath(); x.arc(bx + ox, by + oy, br, 0, 6.2832); x.fill();
+            });
+          })(rnd() * S, rnd() * S, 26 + rnd() * 46);
+        }
+        x.globalAlpha = 1;
+        var dabCols = ['#5f7f6e', '#7fa08a', '#a8bfae', '#cfe0d8', '#8fae9d', '#4a6a5e', '#6d8fae', '#d7e6ee', '#b9cfdd'];
+        for (var i3 = 0; i3 < 1750; i3++) {   // soft brush dabs, pale cool tips
+          (function (lx, ly, la, ll, lw) {
+            ldWrapDraw(S, lx, ly, ll, function (ox, oy) {
+              x.save(); x.translate(lx + ox, ly + oy); x.rotate(la);
+              x.globalAlpha = 0.38 + rnd() * 0.38;
+              x.fillStyle = dabCols[(rnd() * dabCols.length) | 0];
+              x.beginPath(); x.ellipse(0, 0, ll * 0.5, lw * 0.5, 0, 0, 6.2832); x.fill();
+              x.restore();
+            });
+          })(rnd() * S, rnd() * S, rnd() * 6.2832, 10 + rnd() * 15, 3.5 + rnd() * 4);
+        }
+        x.globalAlpha = 1;
+        var snowCols = ['#e8f0f6', '#ffedbe', '#f4f8fb', '#ffe9c4'];
+        for (var i7 = 0; i7 < 175; i7++) {   // big soft snow masses: cool white in shade, warm cream where the gold light lands
+          (function (bx, by, br) {
+            ldWrapDraw(S, bx, by, br, function (ox, oy) {
+              var rg = x.createRadialGradient(bx + ox, by + oy, 0, bx + ox, by + oy, br);
+              var col = snowCols[(rnd() * snowCols.length) | 0];
+              rg.addColorStop(0, col);
+              rg.addColorStop(1, 'rgba(0,0,0,0)');
+              x.globalAlpha = 0.20 + rnd() * 0.16; x.fillStyle = rg;
+              x.beginPath(); x.arc(bx + ox, by + oy, br, 0, 6.2832); x.fill();
+            });
+          })(rnd() * S, rnd() * S, 14 + rnd() * 32);
+        }
+        x.globalAlpha = 1;
+        for (var i4 = 0; i4 < 520; i4++) {   // snow dust speckle
+          (function (bx, by, br) {
+            ldWrapDraw(S, bx, by, br + 1, function (ox, oy) {
+              x.globalAlpha = 0.25 + rnd() * 0.3; x.fillStyle = '#eef4f2';
+              x.beginPath(); x.arc(bx + ox, by + oy, br, 0, 6.2832); x.fill();
+            });
+          })(rnd() * S, rnd() * S, 1.2 + rnd() * 2.2);
+        }
+        for (var i5 = 0; i5 < 70; i5++) {   // warm gold sparks in the foliage
+          (function (bx, by, br) {
+            ldWrapDraw(S, bx, by, br + 1, function (ox, oy) {
+              x.globalAlpha = 0.30; x.fillStyle = '#ffb45c';
+              x.beginPath(); x.arc(bx + ox, by + oy, br, 0, 6.2832); x.fill();
+            });
+          })(rnd() * S, rnd() * S, 1.5 + rnd() * 2.2);
+        }
+        x.globalAlpha = 1;
+        return c;
+      }
+
+      function ldHeightCanvas(src, S) {
+        var small = document.createElement('canvas'); small.width = small.height = Math.max(32, S >> 2);
+        var sx = small.getContext('2d'); sx.drawImage(src, 0, 0, small.width, small.height);
+        var c = document.createElement('canvas'); c.width = c.height = S;
+        var x = c.getContext('2d', { willReadFrequently: true });
+        x.imageSmoothingEnabled = true; x.drawImage(small, 0, 0, S, S);
+        return c;
+      }
+
+      function ldNormalCanvas(heightC, S, strength) {
+        var x = heightC.getContext('2d', { willReadFrequently: true });
+        var img = x.getImageData(0, 0, S, S), d = img.data;
+        function lum(px, py) {
+          px = ((px % S) + S) % S; py = ((py % S) + S) % S;
+          var i = (py * S + px) * 4;
+          return (d[i] * 0.35 + d[i + 1] * 0.45 + d[i + 2] * 0.2) / 255;
+        }
+        var out = document.createElement('canvas'); out.width = out.height = S;
+        var ox = out.getContext('2d');
+        var oimg = ox.createImageData(S, S), od = oimg.data;
+        for (var yy = 0; yy < S; yy++) for (var xx = 0; xx < S; xx++) {
+          var dx = (lum(xx - 1, yy) - lum(xx + 1, yy)) * strength;
+          var dy = (lum(xx, yy - 1) - lum(xx, yy + 1)) * strength;
+          var inv = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+          var oi = (yy * S + xx) * 4;
+          od[oi] = (-dx * inv * 0.5 + 0.5) * 255;
+          od[oi + 1] = (-dy * inv * 0.5 + 0.5) * 255;
+          od[oi + 2] = (inv * 0.5 + 0.5) * 255;
+          od[oi + 3] = 255;
+        }
+        ox.putImageData(oimg, 0, 0);
+        return out;
+      }
+
+      function ldTexSet(canvas, nrmSize, strength) {
+        var map = new THREE.CanvasTexture(canvas);
+        map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
+        if (typeof THREE.SRGBColorSpace !== 'undefined') map.colorSpace = THREE.SRGBColorSpace;
+        var hgtC = ldHeightCanvas(canvas, nrmSize);
+        var nrm = new THREE.CanvasTexture(ldNormalCanvas(hgtC, nrmSize, strength));
+        nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping;
+        var hgt = new THREE.CanvasTexture(hgtC);
+        hgt.wrapS = hgt.wrapT = THREE.RepeatWrapping;
+        return { map: map, nrm: nrm, hgt: hgt };
+      }
+
+      function ldTexMaterial(set, opt) {
+        var m = new THREE.MeshStandardMaterial({
+          map: set.map, normalMap: set.nrm,
+          normalScale: new THREE.Vector2(opt.ns, opt.ns),
+          roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide
+        });
+        if (opt.emissive) {
+          m.emissiveMap = set.map;
+          m.emissive = new THREE.Color(opt.emissive);
+          m.emissiveIntensity = opt.ei;
+        }
+        m.onBeforeCompile = function (sh) {
+          sh.uniforms.uHgt = { value: set.hgt };
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vObjN; varying vec2 vUvT;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObjN = objectNormal; vUvT = uv;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vObjN; varying vec2 vUvT; uniform sampler2D uHgt;')
+            .replace('#include <map_fragment>', '#include <map_fragment>\n{ float hg = texture2D(uHgt, vUvT).r; float sf = smoothstep(' + opt.sLo.toFixed(2) + ', ' + opt.sHi.toFixed(2) + ', normalize(vObjN).y) * clamp(0.40 + 0.85 * hg, 0.0, 1.0) * ' + opt.sBoost.toFixed(2) + '; sf = clamp(sf, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), sf * 0.96); }');
+        };
+        m.customProgramCacheKey = function () { return 'ldTex' + opt.key; };
+        return m;
+      }
+
+      /* Layered shell crown. Profile runs top-centre -> rim -> under ->
+         inner, so shelves carry real undersides; tiers overlap in
+         radius so no see-through slit opens between layers. UV: u by
+         circumference, v by world height + profile arc, both over the
+         same metre tile -> uniform texture density on every face. */
+      function ldShellCrown(o) {
+        var pos = [], uv = [], idx = [];
+        var rnd = ldRand(o.seed);
+        var prof = o.prof, P = prof.length;
+        var rimK = 0;
+        for (var rk = 1; rk < P; rk++) if (prof[rk][0] > prof[rimK][0]) rimK = rk;
+        var tiersOut = [];
+        o.tiers.forEach(function (t, ti) {
+          var sy = (typeof o.profScale === 'function') ? o.profScale(t.R) : o.profScale;
+          var uRep = Math.max(1, Math.round((2 * Math.PI * t.R) / o.tile));
+          var rot = ti * 0.37;
+          var arc = [0];
+          for (var k = 1; k < P; k++) {
+            var dxp = (prof[k][0] - prof[k - 1][0]) * t.R;
+            var dyp = (prof[k][1] - prof[k - 1][1]) * sy;
+            arc.push(arc[k - 1] + Math.sqrt(dxp * dxp + dyp * dyp));
+          }
+          var base = pos.length / 3;
+          for (var k2 = 0; k2 < P; k2++) {
+            var rf = prof[k2][0], dy = prof[k2][1] * sy;
+            var v = (t.y + prof[0][1] * sy + arc[k2]) / o.tile;   // arc already includes the profile's vertical travel; adding dy again would double-count and compress v on steep rim bands
+            var nR = [], nY = [];
+            for (var ni = 0; ni < o.az; ni++) { nR.push((rnd() - 0.5) * 2); nY.push((rnd() - 0.5) * 2); }
+            for (var i = 0; i <= o.az; i++) {
+              var a = (i / o.az) * Math.PI * 2 + rot;
+              var rEdge = t.R * rf * (1 + nR[i % o.az] * (o.noise || 0.055) * rf * rf);
+              pos.push(Math.cos(a) * rEdge, t.y + dy + nY[i % o.az] * 0.03 * rf, Math.sin(a) * rEdge);
+              uv.push((i / o.az) * uRep, v);
+            }
+          }
+          for (var k3 = 0; k3 < P - 1; k3++) for (var i2 = 0; i2 < o.az; i2++) {
+            var a0 = base + k3 * (o.az + 1) + i2, b0 = a0 + o.az + 1;
+            idx.push(a0, a0 + 1, b0, b0, a0 + 1, b0 + 1);
+          }
+          tiersOut.push({ rimY: t.y + prof[rimK][1] * sy, rimR: t.R * prof[rimK][0] });
+        });
+        var g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+        g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return { geometry: g, tiers: tiersOut, tris: idx.length / 3 };
+      }
+
+      window.__ldTreeTex = function () {
+        if (window.__ldTexDone) return; window.__ldTexDone = true;
+        var set = ldTexSet(ldFloralCanvas(1024), 512, 2.2);
+        var mat = ldTexMaterial(set, { key: 'F1', ns: 0.5, sLo: 0.50, sHi: 0.78, sBoost: 1.0, emissive: 0xff9a3c, ei: 0.16 });
+        var grp = new THREE.Group();
+        var trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.30, 1.7, 7),
+          new THREE.MeshStandardMaterial({ color: 0x4a3421, roughness: 1 }));
+        trunk.position.y = 0.8; trunk.castShadow = true;
+        grp.add(trunk);
+        var core = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.20, 1.30, 7.1, 10, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0x0a0f0c, side: THREE.BackSide }));
+        core.position.y = 4.6;
+        grp.add(core);
+        var tiers = [];
+        var jrnd = ldRand(99);
+        for (var ti = 0; ti < 13; ti++) {
+          var ty = 1.25 + ti * 0.60;
+          var tfr = Math.min(1, ty / 8.6);
+          var tR = 2.95 + (0.55 - 2.95) * Math.pow(tfr, 1.15);
+          tiers.push({ y: ty + (jrnd() - 0.5) * 0.05, R: tR * (1 + (jrnd() - 0.5) * 0.07) });
+        }
+        tiers.push({ y: 8.62, R: 0.30 });
+        var built = ldShellCrown({
+          tiers: tiers,
+          prof: [[0.05, 0.26], [0.36, 0.22], [0.66, 0.14], [0.88, 0.05], [1.0, -0.06], [1.005, -0.20], [0.94, -0.33], [0.66, -0.40], [0.34, -0.36], [0.07, -0.27]],
+          profScale: function (R) { return (0.6 + 0.4 * (R / 2.9)) * 1.15; },
+          az: 56, tile: 2.0, seed: 4242
+        });
+        var crown = new THREE.Mesh(built.geometry, mat);
+        crown.castShadow = true; crown.receiveShadow = true;
+        grp.add(crown);
+        scene.add(grp);
+        window.__ldTexTiers = built.tiers;
+        window.__ldTexStats = { tris: built.tris, tiers: built.tiers.length };
+      };
+
+      /* Orbit dust re-sampled onto the NEW shell silhouette: points sit
+         on tier rims (weighted by rim radius), same count, same shader,
+         same warm colour as the accepted lookdev dust. */
+      window.__ldOrbitDustTex = function () {
+        if (window.__ldDustDone) return; window.__ldDustDone = true;
+        var tiers = window.__ldTexTiers || [];
+        if (!tiers.length) return;
+        var N = 460, pos = new Float32Array(N * 3), aDat = new Float32Array(N * 4);
+        var rnd = ldRand(909);
+        var tot = 0;
+        tiers.forEach(function (t) { tot += t.rimR; });
+        for (var i = 0; i < N; i++) {
+          var pick = rnd() * tot, t = tiers[tiers.length - 1];
+          for (var ti = 0; ti < tiers.length; ti++) { pick -= tiers[ti].rimR; if (pick <= 0) { t = tiers[ti]; break; } }
+          var y = t.rimY + (rnd() - 0.5) * 0.26;
+          var r = t.rimR + 0.10 + rnd() * 0.24, ang = rnd() * Math.PI * 2;
+          pos[i * 3] = Math.cos(ang) * r; pos[i * 3 + 1] = y; pos[i * 3 + 2] = Math.sin(ang) * r;
+          aDat[i * 4] = ang; aDat[i * 4 + 1] = r; aDat[i * 4 + 2] = 0.05 + rnd() * 0.075; aDat[i * 4 + 3] = rnd();
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('aDat', new THREE.BufferAttribute(aDat, 4));
+        var uni = { uTime: { value: 0 } };
+        var mat = new THREE.ShaderMaterial({
+          uniforms: uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          vertexShader: [
+            'attribute vec4 aDat; uniform float uTime; varying float vPh;',
+            'void main(){',
+            '  float ang = aDat.x + uTime * aDat.z;',
+            '  vec3 p = vec3(cos(ang) * aDat.y, position.y + sin(uTime * 0.55 + aDat.w * 39.0) * 0.13, sin(ang) * aDat.y);',
+            '  vPh = aDat.w;',
+            '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+            '  gl_PointSize = (1.1 + aDat.w * 1.1) * (120.0 / -mv.z);',
+            '  gl_Position = projectionMatrix * mv;',
+            '}'
+          ].join('\n'),
+          fragmentShader: [
+            'varying float vPh;',
+            'void main(){',
+            '  float d = length(gl_PointCoord - 0.5);',
+            '  float a = smoothstep(0.5, 0.05, d) * (0.35 + vPh * 0.4);',
+            '  vec3 col = mix(vec3(1.0, 0.78, 0.45), vec3(1.0, 0.92, 0.75), vPh);',
+            '  gl_FragColor = vec4(col, a);',
+            '}'
+          ].join('\n')
+        });
+        var pts = new THREE.Points(geo, mat);
+        pts.frustumCulled = false; pts.renderOrder = 6;
+        scene.add(pts);
+        var t0 = performance.now();
+        (function spin() { uni.uTime.value = (performance.now() - t0) / 1000; requestAnimationFrame(spin); })();
+      };
+
+      /* Pines: ONE shared shell geometry + ONE shared texture set for
+         the whole batch (unit-height space, scaled per pine like the
+         current system). ~760 tris per pine vs ~45.5k today. */
+      var __ldPineTexCache = null;
+      function ldPineTexAssets() {
+        if (__ldPineTexCache) return __ldPineTexCache;
+        var set = ldTexSet(ldPineCanvas(512), 256, 1.6);
+        var mat = ldTexMaterial(set, { key: 'P1', ns: 0.35, sLo: 0.30, sHi: 0.62, sBoost: 1.3, emissive: 0xffbe78, ei: 0.085 });
+        var built = ldShellCrown({
+          tiers: [
+            { y: 0.16, R: 0.325 }, { y: 0.285, R: 0.35 }, { y: 0.41, R: 0.335 },
+            { y: 0.53, R: 0.295 }, { y: 0.65, R: 0.24 }, { y: 0.78, R: 0.15 }
+          ],
+          prof: [[0.06, 0.42], [0.72, 0.16], [1.0, 0.0], [0.88, -0.55], [0.16, -0.40]],
+          profScale: 0.17, az: 20, tile: 0.55, seed: 777, noise: 0.03
+        });
+        var trunkG = new THREE.CylinderGeometry(0.03, 0.05, 0.24, 6);
+        trunkG.translate(0, 0.12, 0);
+        var coreG = new THREE.ConeGeometry(0.30, 0.95, 10);
+        coreG.translate(0, 0.475, 0);
+        __ldPineTexCache = {
+          geo: built.geometry, mat: mat, trunkG: trunkG, coreG: coreG,
+          trunkMat: new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 1 }),
+          coreMat: new THREE.MeshBasicMaterial({ color: 0x16222b }),
+          tris: built.tris
+        };
+        window.__ldPineTexTris = built.tris;
+        return __ldPineTexCache;
+      }
+      window.__ldPineTexAssets = ldPineTexAssets;
+
+      if (LD_TEX) {
+        placePine = function (src, x, z, h, rot) {
+          var A = ldPineTexAssets();
+          var p = new THREE.Group();
+          var inner = new THREE.Group();
+          inner.scale.setScalar(h);
+          inner.rotation.y = (Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * 6.28;
+          p.add(inner);
+          var crown = new THREE.Mesh(A.geo, A.mat);
+          crown.castShadow = false; crown.receiveShadow = true;
+          inner.add(crown);
+          inner.add(new THREE.Mesh(A.coreG, A.coreMat));
+          inner.add(new THREE.Mesh(A.trunkG, A.trunkMat));
+          window.__ldPineProxy(inner, 0.7);
+          p.position.set(x, 0, z); p.rotation.y = rot;
+          scene.add(p);
+          contactShadow(x, z, 1.8, 1.8, 0.5);
+          (window.__LD_PINES = window.__LD_PINES || []).push(p);
+          var pineGlowMat = new THREE.MeshStandardMaterial({ color: 0xffca7a, emissive: 0xffb45c, emissiveIntensity: 0.15, roughness: 0.5 });
+          [[0.4, 0.42, 0.2], [-0.35, 0.55, 0.3], [0.15, 0.68, -0.25], [-0.2, 0.8, 0.1], [0.05, 0.35, -0.4]].forEach(function (bp) {
+            var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), pineGlowMat);
+            bulb.position.set(x + bp[0] * h * 0.22, h * bp[1], z + bp[2] * h * 0.22);
+            scene.add(bulb);
+          });
+          registerInteractive(p, 'pine', { x: x, z: z, h: h, fired: true, pineMat: pineGlowMat });
+        };
+      }
+
       /* ---- snowman hat, third take (item 1): snow that hugs the
          hat. Crown = a lathe cap domed on top and skirted a
          breath down the crown's side; brim = a ring ending AT
@@ -5251,6 +5701,17 @@
 
         /* far silhouettes */
         [[-12, -15.5, 9], [8.5, -16.5, 10.5], [14, -10.5, 8], [-15.5, -8, 7.5]].forEach(function (cfg) {
+          if (window.__ldTexMode) {   // (tex sample) far silhouettes ride the same shared shell geometry
+            var SA = window.__ldPineTexAssets();
+            var silMat = new THREE.MeshBasicMaterial({ color: 0x0a141c });
+            var sp = new THREE.Mesh(SA.geo, silMat);
+            sp.scale.setScalar(cfg[2]); sp.position.set(cfg[0], -0.1, cfg[1]);
+            scene.add(sp);
+            var sc = new THREE.Mesh(SA.coreG, silMat);
+            sc.scale.setScalar(cfg[2]); sc.position.set(cfg[0], -0.1, cfg[1]);
+            scene.add(sc);
+            return;
+          }
           var p = normalizeHeight(pineG.clone(true), cfg[2]);
           darkenToSilhouette(p);
           p.position.set(cfg[0], -0.1, cfg[1]);
@@ -11514,7 +11975,7 @@
         if (townReady && !snowFinalized) { snowFinalized = true; finalizeSnow(); gateTinyShadowCasters(); }
         if (townReady && !window.__ldPineSnowDone) { window.__ldPineSnowDone = true; if (window.__ldInstallPineSnow) window.__ldInstallPineSnow(); }
         if (townReady && !window.__LD2) { window.__LD2 = { scene: scene, camera: camera, renderer: renderer, moon: moonLight }; }
-        if (townReady && !window.__ldR4Done) { window.__ldR4Done = true; if (window.__ldTreeSolid) window.__ldTreeSolid(); if (window.__ldOrbitDust) window.__ldOrbitDust(); if (window.__ldFlats) window.__ldFlats(); if (window.__ldWireSockets) window.__ldWireSockets(); }
+        if (townReady && !window.__ldR4Done) { window.__ldR4Done = true; if (window.__ldTexMode) { if (window.__ldTreeTex) window.__ldTreeTex(); if (window.__ldOrbitDustTex) window.__ldOrbitDustTex(); } else { if (window.__ldTreeSolid) window.__ldTreeSolid(); if (window.__ldOrbitDust) window.__ldOrbitDust(); } if (window.__ldFlats) window.__ldFlats(); if (window.__ldWireSockets) window.__ldWireSockets(); }
         if (townReady && Q.get('cam') && !window.__ldCamDone) { window.__ldCamDone = true; var cp = Q.get('cam').split(',').map(Number); flyTo({ theta: cp[0], phi: cp[1], radius: cp[2], target: new THREE.Vector3(cp[3], cp[4], cp[5]) }, 0.5, 'user'); }   // (lookdev R4) screenshot-harness camera via ?cam=theta,phi,radius,tx,ty,tz
         if (townReady && Q.get('rot') === '1' && !window.__ldRotDone) { window.__ldRotDone = true; scene.traverse(function (o) { if (o.isGroup && o.position && Math.abs(o.position.x + 8.2) < 0.2 && Math.abs(o.position.z + 6.4) < 0.2) o.rotation.y += Math.PI; }); }   // (lookdev R4) harness: cabin turned to show its back
         if (townReady && Q.get('matcap') === '1' && !window.__ldMatcapDone) { window.__ldMatcapDone = true; scene.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0x737373 }); renderer.setClearColor(0x000000, 1); if (scene.fog) scene.fog.density = 0; scene.traverse(function (o) { if (o.isPoints || o.isSprite || o.isLine) { o.visible = false; return; } if (o.isMesh && o.material && o.material.transparent) { o.visible = false; return; } if (o.isMesh) { var bb2 = new THREE.Box3().setFromObject(o); var sz2 = new THREE.Vector3(); bb2.getSize(sz2); if (Math.max(sz2.x, sz2.y, sz2.z) > 55) o.visible = false; } }); }
