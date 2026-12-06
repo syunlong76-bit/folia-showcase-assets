@@ -2034,13 +2034,24 @@
   // ================= STATE: tilt + open/close springs =================
   var tan19 = Math.tan(THREE.MathUtils.degToRad(19));
   var distClosed = 0, distOpen = 0;
+  // V12.1 FRAMING ANCHOR (Miller's recording, 2026-12-06): the
+  // fit distances are derived from the aspect captured at load,
+  // refreshed only when the WIDTH changes (rotation, split
+  // view). A pure height change is browser / webview chrome
+  // showing or hiding, and the old live-(W/H) fit recomposed the
+  // card from it: H 844 -> 663 moved distClosed 27.10 -> 21.41,
+  // so after one open/close the shut card sat ~1.27x larger,
+  // cropped on all four sides, and never returned. onResize
+  // still resizes the renderer and updates camera.aspect on any
+  // size change; only the fit distances anchor.
+  var fitAspect = W / H;
   function fitDists(){
     // SAMPLE: tighter fits -- the live +1.5 margin on a 16.6 fit
     // width left the open spread at ~37% of a portrait phone's
     // height, floating in void. 15.85 fit / +0.55 margin puts the
     // open spread at ~94% of screen width on 390x844.
-    distClosed = Math.max(13.6/(2*tan19), 8.45/(2*tan19*(W/H))) + 0.55;
-    distOpen = Math.max(13.6/(2*tan19), 15.85/(2*tan19*(W/H))) + 0.55;
+    distClosed = Math.max(13.6/(2*tan19), 8.45/(2*tan19*fitAspect)) + 0.55;
+    distOpen = Math.max(13.6/(2*tan19), 15.85/(2*tan19*fitAspect)) + 0.55;
   }
   fitDists();
   function spring(v, t){ return { v: v, t: t, vel: 0 }; }
@@ -2289,6 +2300,9 @@
   function onResize(){
     var nw = holder.clientWidth, nh = holder.clientHeight;
     if (!nw || !nh || (nw === W && nh === H)) return;
+    // V12.1: only a width change re-anchors the fit (see
+    // fitAspect above); a height-only change is chrome.
+    if (nw !== W) fitAspect = nw / nh;
     W = nw; H = nh;
     renderer.setSize(W, H);
     camera.aspect = W / H;
