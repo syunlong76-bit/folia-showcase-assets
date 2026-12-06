@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<link rel="icon" href="data:,">
+<!-- PERF (2026-12-05): the pinned cover (cv1) starts fetching its
+     art with the HTML, in parallel with the scripts, instead of
+     waiting for the engine to boot. -->
+<link rel="preload" as="image" href="cover-assets/skybg.webp">
+<link rel="preload" as="image" href="cover-assets/l1-rgba.webp">
+<link rel="preload" as="image" href="cover-assets/l2b-rgba.webp">
+<link rel="preload" as="image" href="cover-assets/l3-rgba.webp">
+<link rel="preload" as="image" href="cover-assets/l4-rgba.webp">
+<title>一封圣诞信 · Virelai</title>
+<meta property="og:title" content="有一封给你的圣诞信" />
+<meta property="og:description" content="拆开火漆，看看里面写了什么。" />
+<meta property="og:image" content="https://syunlong76-bit.github.io/folia-showcase-assets/christmas/assets/share-cover.jpg" />
+<style>
+  :root{
+    --night:#0b1626; --night2:#12233d; --gold:#d9a441; --gold-soft:#e8c37a; --cream:#f7f1e3;
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; }
+  body{
+    font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+    /* SAMPLE: warm room tones (matches the in-scene backdrop/floor),
+       replacing the live page's cold blue-purple void. */
+    background:radial-gradient(120% 90% at 50% 32%, #3a2a1a 0%, #1c130c 55%, #0b0806 100%);
+    overflow:hidden; -webkit-user-select:none; user-select:none; touch-action:none;
+  }
+  @font-face{ font-family:'MaShanZheng'; src:url('cover-assets/mashanzheng.ttf') format('truetype'); font-display:swap; }
+
+  /* SAMPLE: the stage is the whole screen -- the live page first
+     squeezed the canvas into min(94vw, 48vh) and the camera fit
+     then shrank the card again inside it. */
+  #stageWrap{ position:fixed; inset:0; opacity:0; transition:opacity .9s ease; }
+  #stageWrap.risen{ opacity:1; }
+  #stage{ position:absolute; inset:0; }
+  #gl{ position:absolute; inset:0; cursor:grab; }
+  #gl:active{ cursor:grabbing; }
+  #gl canvas{ display:block; }
+  /* SAMPLE FIX (round 10): no mix-blend-mode over the WebGL canvas.
+     A full-screen blended overlay forces the compositor to blend
+     the canvas layer every frame; on iOS that layer path is a
+     known black-flash source during animation. The grain now rides
+     as plain low-alpha noise (same SVG, same opacity). */
+  #grain{ position:fixed; inset:0; z-index:2; pointer-events:none; opacity:.5;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.5 0 0 0 0 0.42 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  #to{ position:fixed; left:0; right:0; bottom:8.6vh; z-index:5; text-align:center;
+    color:#e8dfc9; font-size:15px; letter-spacing:.55em; text-indent:.55em;
+  #to .to-word{ letter-spacing:.06em; }
+    opacity:0; text-shadow:0 1px 8px rgba(0,0,0,.5); white-space:nowrap; transition:opacity .8s ease; }
+  #to.show{ opacity:.92; }
+  #hint{ position:fixed; left:0; right:0; bottom:5.2vh; z-index:5; text-align:center;
+    color:rgba(232,223,201,.38); font-size:11px; letter-spacing:.3em; text-indent:.3em;
+    font-family:-apple-system,"PingFang SC",sans-serif; opacity:0; transition:opacity .8s ease; }
+  #hint.show{ opacity:1; }
+
+  /* music */
+  #musicBtn{ position:fixed; top:14px; right:14px; width:46px; height:46px; border-radius:50%;
+    border:1px solid rgba(217,164,65,.5); background:rgba(6,13,24,.55); cursor:pointer; z-index:40;
+    display:flex; align-items:center; justify-content:center; }
+  #musicBtn .disc{ width:24px; height:24px; border-radius:50%;
+    background:radial-gradient(circle, #d9a441 0 22%, #1c2739 23% 60%, #0d1522 61% 100%); opacity:.45; }
+  #musicBtn.on .disc{ opacity:1; animation:spin 3.2s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg) } }
+</style>
+</head>
+<body>
+  <div id="stageWrap">
+    <div id="stage">
+      <div id="gl"></div>
+    </div>
+  </div>
+  <div id="to"></div>
+  <div id="hint">点按卡片 · 开合翻页 · 拖动倾斜</div>
+  <div id="grain"></div>
+
+  <button id="musicBtn" aria-label="音乐开关"><span class="disc"></span></button>
+  <audio id="bgm" src="assets/last-christmas.mp3" loop preload="metadata"></audio>
+
+<script>
+  (function(){
+    var DEFAULTS = { to:'小雪',
+      msg:'圣诞快乐。\n愿你这一冬，炉火常暖，窗外常有雪；愿所有的好运，都像今晚的星光，不声不响，落在你肩上。\n\n新的一年，愿你平安、明亮，想做的事，都有回音。',
+      from:'云龙', d:'x', cv:1 };
+    var data = DEFAULTS;
+    var g = new URLSearchParams(location.search).get('g');
+    if (g){
+      try {
+        var s = g.replace(/-/g, '+').replace(/_/g, '/');
+        while (s.length % 4) s += '=';
+        var o = JSON.parse(decodeURIComponent(escape(atob(s))));
+        var cvn = parseInt(o.cv, 10);
+        data = { to: String(o.to || DEFAULTS.to), msg: String(o.msg || DEFAULTS.msg),
+                 from: String(o.from || DEFAULTS.from), d: o.d === 't' ? 't' : 'x',
+                 cv: (cvn >= 1 && cvn <= 5) ? cvn : 1 };
+      } catch (e) { data = DEFAULTS; }
+    }
+    window.__receivedData = data;
+    // SAMPLE: cv is pinned to 1 (village night) -- this round only
+    // validates the presentation layer on one cover.
+    window.CARD_CONFIG = { pose: (new URLSearchParams(location.search).get('pose') || ''), cv: 1, data: {
+      to: data.to, msg: data.msg, from: data.from, cv: 1,
+      dateOpt: data.d === 't' ? 'today' : 'xmas' } };
+    var toEl0 = document.getElementById('to');
+    toEl0.innerHTML = '<span class="to-word">To</span> ';
+    toEl0.appendChild(document.createTextNode(data.to));
+  })();
+</script>
+<script src="card-hud.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="cover-assets/glows.js"></script>
+<script src="card-v14-engine.js"></script>
+<script>
+(function(){
+  "use strict";
+  // SAMPLE: no envelope in this round -- the sample starts at the
+  // closed card so the review is purely about the card itself.
+  var stageWrap = document.getElementById('stageWrap'),
+      toEl = document.getElementById('to'), hintEl = document.getElementById('hint');
+
+  /* music: on by default; browsers need a gesture, so it starts
+     on the first touch anywhere (the live page starts it at the
+     unsealing tap, which this sample skips). */
+  var bgm = document.getElementById('bgm'), musicBtn = document.getElementById('musicBtn');
+  var musicOn = true;
+  musicBtn.classList.add('on');
+  function setMusic(on){
+    musicOn = on;
+    musicBtn.classList.toggle('on', on);
+    if (on) bgm.play().catch(function(){}); else bgm.pause();
+  }
+  musicBtn.addEventListener('click', function(e){ e.stopPropagation(); setMusic(!musicOn); });
+  window.addEventListener('pointerdown', function(){
+    if (musicOn && bgm.paused) bgm.play().catch(function(){});
+  });
+
+  var iv = setInterval(function(){
+    if (window.__ready){
+      clearInterval(iv);
+      stageWrap.classList.add('risen');
+      toEl.classList.add('show');
+      hintEl.classList.add('show');
+      window.__unsealed = true;
+    }
+  }, 150);
+  setTimeout(function(){
+    clearInterval(iv);
+    stageWrap.classList.add('risen');
+    toEl.classList.add('show');
+    hintEl.classList.add('show');
+  }, 9000);
+})();
+</script>
+</body>
+</html>
