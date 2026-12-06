@@ -26,6 +26,7 @@
 // BANNED     AI 生图、几何凑形、镜面/高光、灰黑阴影、贴纸白边、文字印刷、无源发光、书本/桌面入画
 // ============================================================================
 import { createHarness } from './harness.js';
+import { GLTFLoader } from './loaders/GLTFLoader.js';
 import { boxFold, prismFold, layeredCard, makeCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 
@@ -95,6 +96,7 @@ const SPOTS = {
   fireflies: [26, 54, 15, 1.6],
   boy: [-32, 58, 13, 1.55], girl: [-8, 58, 13, 1.55], heroes: [-20, 58, 17, 1.6],
   paperboy: [6, 58, 13, 1.6], papergirl: [17, 58, 13, 1.6],
+  n06tex: [18, 66, 13, 1.55], n06geo: [30, 66, 13, 1.55],
   lightdemo: [0, 66, 68, 3.2], nightscene: [-24, 66, 62, 3.4],
 };
 for (const k in SPOTS) H.spots[k] = [SPOTS[k][0], SPOTS[k][1]];
@@ -1163,6 +1165,27 @@ applySky(1);
   popup(mound(2.0, 0.8, 6, 0.3), tuftPaint(C.lawnDeep), { x: x - 10.6, z: z + 1.8, sway: 0.45 });
 }
 
+// ================= n06 3D 对照（GLB 真模型，Miller 2026-12-06 拍板挂评审页自判 A/B） =================
+// 两件均为 1.0u 高、脚底 y=0 的绑骨 GLB；统一放大到 ≈3.1u（与主角人偶同高）落在各自 SPOTS 地垫上，静帧绑骨姿势。
+const GLB_PIECES = [['n06tex', './papercraft-models/n06-face25d-v42.glb'], ['n06geo', './papercraft-models/n06-jacket-geo-proof.glb']];
+{
+  const loader = new GLTFLoader();
+  for (const [key, url] of GLB_PIECES) {
+    const [x, z] = SPOTS[key];
+    loader.load(url, (gltf) => {
+      const obj = gltf.scene;
+      const bb = new T.Box3().setFromObject(obj);
+      const h = (bb.max.y - bb.min.y) || 1, s = 3.1 / h;
+      obj.scale.setScalar(s);
+      obj.position.set(x - (bb.min.x + bb.max.x) / 2 * s, -bb.min.y * s, z - (bb.min.z + bb.max.z) / 2 * s);
+      obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      H.scene.add(obj);
+      (window.__glbLoaded = window.__glbLoaded || []).push(key);
+      (window.__glbObjects = window.__glbObjects || {})[key] = obj;
+    }, undefined, (err) => { window.__glbErrors = window.__glbErrors || []; window.__glbErrors.push(key + ': ' + ((err && err.message) || err)); });
+  }
+}
+
 // ---- 相机：总览 / 逐件近景 ----
 const VIEWS = { overview: { t: [0, 1.5, 6], d: 168, p: 47, f: 1 } };
 for (const k in SPOTS) { const [x, z, d, hy] = SPOTS[k]; VIEWS[k] = { t: [x, hy, z], d, p: 47, f: 0.55 }; }
@@ -1173,6 +1196,20 @@ let goal = VIEWS.overview, cur = { t: new T.Vector3(0, 1.5, 6), d: 168, p: 47, f
 window.__setView = (name) => { if (VIEWS[name]) goal = VIEWS[name];
   if (name === 'nightscene' || name === 'winlight' || name === 'fireflies' || name === 'lamp' || name === 'moon' || name === 'stars') { if (moodTo !== 'night') window.__setMood('night'); }
   else if (name !== 'lightdemo' && moodTo !== 'day') window.__setMood('day'); };
+// n06 对照视图专属拖动旋转（本页相机控制器托管时 harness 自带拖动不生效，故为这两件补）：
+// 横拖改方位角、竖拖改俯角，只在当前件为 n06 两件时响应，其余视图行为一律不变；平滑由相机控制器原有缓动负责。
+let curPiece = 'overview';
+const _setViewOrig = window.__setView;
+window.__setView = (name) => { curPiece = name; _setViewOrig(name); };
+const GLB_VIEW_KEYS = new Set(['n06tex', 'n06geo']);
+let glbDrag = null;
+addEventListener('pointerdown', (e) => { if (!GLB_VIEW_KEYS.has(curPiece)) return; if (e.target && e.target.closest && e.target.closest('.panel, #bottomBar, button')) return; glbDrag = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointermove', (e) => { if (!glbDrag) return; const dx = e.clientX - glbDrag.x, dy = e.clientY - glbDrag.y; glbDrag = { x: e.clientX, y: e.clientY };
+  goal.az = (goal.az || 0) - dx * 0.008; goal.p = Math.min(65, Math.max(28, goal.p - dy * 0.05)); });
+addEventListener('pointerup', () => { glbDrag = null; });
+addEventListener('pointercancel', () => { glbDrag = null; });
+window.__glbView = () => ({ piece: curPiece, az: goal.az || 0, p: goal.p, errors: window.__glbErrors || [] });
+window.__glbProbe = (key) => { const o = (window.__glbObjects || {})[key]; if (!o) return null; o.updateWorldMatrix(true, true); const bb = new T.Box3().setFromObject(o); return { pos: o.position.toArray().map((v) => +v.toFixed(3)), scale: o.scale.toArray().map((v) => +v.toFixed(3)), bbMin: bb.min.toArray().map((v) => +v.toFixed(2)), bbMax: bb.max.toArray().map((v) => +v.toFixed(2)) }; };
 H.setCameraController((t, dt, ctx) => {
   const k = 1 - Math.exp(-2.6 * dt);
   cur.t.x += (goal.t[0] - cur.t.x) * k; cur.t.y += (goal.t[1] - cur.t.y) * k; cur.t.z += (goal.t[2] - cur.t.z) * k;
