@@ -26,7 +26,6 @@
 // BANNED     AI 生图、几何凑形、镜面/高光、灰黑阴影、贴纸白边、文字印刷、无源发光、书本/桌面入画
 // ============================================================================
 import { createHarness } from './harness.js';
-import { GLTFLoader } from './loaders/GLTFLoader.js';
 import { boxFold, prismFold, layeredCard, makeCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 
@@ -96,13 +95,16 @@ const SPOTS = {
   fireflies: [26, 54, 15, 1.6],
   boy: [-32, 58, 13, 1.55], girl: [-8, 58, 13, 1.55], heroes: [-20, 58, 17, 1.6],
   paperboy: [6, 58, 13, 1.6], papergirl: [17, 58, 13, 1.6],
-  n06tex: [18, 66, 13, 1.55], n06geo: [30, 66, 13, 1.55],
+  stand01: [-24.75, 80, 13, 1.6], stand02: [-19.25, 80, 13, 1.6], stand03: [-13.75, 80, 13, 1.6], stand04: [-8.25, 80, 13, 1.6], stand05: [-2.75, 80, 13, 1.6],
+  stand06: [2.75, 80, 13, 1.6], stand07: [8.25, 80, 13, 1.6], stand08: [13.75, 80, 13, 1.6], stand09: [19.25, 80, 13, 1.6], stand10: [24.75, 80, 13, 1.6],
+  stand11: [-24.75, 92, 13, 1.6], stand12: [-19.25, 92, 13, 1.6], stand13: [-13.75, 92, 13, 1.6], stand14: [-8.25, 92, 13, 1.6], stand15: [-2.75, 92, 13, 1.6],
+  stand16: [2.75, 92, 13, 1.6], stand17: [8.25, 92, 13, 1.6], stand18: [13.75, 92, 13, 1.6], stand19: [19.25, 92, 13, 1.6], stand20: [24.75, 92, 13, 1.6],
   lightdemo: [0, 66, 68, 3.2], nightscene: [-24, 66, 62, 3.4],
 };
 for (const k in SPOTS) H.spots[k] = [SPOTS[k][0], SPOTS[k][1]];
 H.printGround(({ washes, torn }) => {
   washes(['#e4dfd0', '#e0dac9', '#e6e0cf', '#ddd6c2']);
-  for (const k in SPOTS) { const [x, z] = SPOTS[k]; const hw = k === 'lightdemo' || k === 'nightscene' ? 11.5 : k === 'mountains' || k === 'school' ? 7.2 : 5.4; const hh = k === 'lightdemo' || k === 'nightscene' ? 6.4 : 3.6; torn([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([u, v]) => [x + u, z + v]), C.mat); }
+  for (const k in SPOTS) { const [x, z] = SPOTS[k]; const hw = k === 'lightdemo' || k === 'nightscene' ? 11.5 : k === 'mountains' || k === 'school' ? 7.2 : k.startsWith('stand') ? 2.75 : 5.4; const hh = k === 'lightdemo' || k === 'nightscene' ? 6.4 : k.startsWith('stand') ? 2.3 : 3.6; torn([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([u, v]) => [x + u, z + v]), C.mat); }
 });
 
 // ---- 通用印刷件 ----
@@ -1165,25 +1167,15 @@ applySky(1);
   popup(mound(2.0, 0.8, 6, 0.3), tuftPaint(C.lawnDeep), { x: x - 10.6, z: z + 1.8, sway: 0.45 });
 }
 
-// ================= n06 3D 对照（GLB 真模型，Miller 2026-12-06 拍板挂评审页自判 A/B） =================
-// 两件均为 1.0u 高、脚底 y=0 的绑骨 GLB；统一放大到 ≈3.1u（与主角人偶同高）落在各自 SPOTS 地垫上，静帧绑骨姿势。
-const GLB_PIECES = [['n06tex', './papercraft-models/n06-face25d-v42.glb'], ['n06geo', './papercraft-models/n06-jacket-geo-proof.glb']];
-{
-  const loader = new GLTFLoader();
-  for (const [key, url] of GLB_PIECES) {
-    const [x, z] = SPOTS[key];
-    loader.load(url, (gltf) => {
-      const obj = gltf.scene;
-      const bb = new T.Box3().setFromObject(obj);
-      const h = (bb.max.y - bb.min.y) || 1, s = 3.1 / h;
-      obj.scale.setScalar(s);
-      obj.position.set(x - (bb.min.x + bb.max.x) / 2 * s, -bb.min.y * s, z - (bb.min.z + bb.max.z) / 2 * s);
-      obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-      H.scene.add(obj);
-      (window.__glbLoaded = window.__glbLoaded || []).push(key);
-      (window.__glbObjects = window.__glbObjects || {})[key] = obj;
-    }, undefined, (err) => { window.__glbErrors = window.__glbErrors || []; window.__glbErrors.push(key + ': ' + ((err && err.message) || err)); });
-  }
+// ================= 20 人纸片立片（Miller 2026-12-07 拍板：3D/2.5D 人物线取消，全员改 2D 纸片） =================
+// 素材 = 定版锚图正面全身像素级抠图 + 白色模切纸边（papercraft-cast20/standees），与纸片人男女立片同机制（imageCard）。
+for (let i = 1; i <= 20; i++) {
+  const key = 'stand' + String(i).padStart(2, '0');
+  const [px, pz] = SPOTS[key];
+  const img = new Image();
+  img.onload = () => { const card = imageCard(img, { height: 3.2, paper: H.paper, thickness: 0.08, rim: 0 }); card.position.set(px, 0, pz); H.scene.add(card); (window.__standLoaded = window.__standLoaded || []).push(key); };
+  img.onerror = () => { throw new Error('立片贴图加载失败：' + key); };
+  img.src = './papercraft-models/standees/standee-n' + String(i).padStart(2, '0') + '.png';
 }
 
 // ---- 相机：总览 / 逐件近景 ----
@@ -1196,20 +1188,7 @@ let goal = VIEWS.overview, cur = { t: new T.Vector3(0, 1.5, 6), d: 168, p: 47, f
 window.__setView = (name) => { if (VIEWS[name]) goal = VIEWS[name];
   if (name === 'nightscene' || name === 'winlight' || name === 'fireflies' || name === 'lamp' || name === 'moon' || name === 'stars') { if (moodTo !== 'night') window.__setMood('night'); }
   else if (name !== 'lightdemo' && moodTo !== 'day') window.__setMood('day'); };
-// n06 对照视图专属拖动旋转（本页相机控制器托管时 harness 自带拖动不生效，故为这两件补）：
-// 横拖改方位角、竖拖改俯角，只在当前件为 n06 两件时响应，其余视图行为一律不变；平滑由相机控制器原有缓动负责。
-let curPiece = 'overview';
-const _setViewOrig = window.__setView;
-window.__setView = (name) => { curPiece = name; _setViewOrig(name); };
-const GLB_VIEW_KEYS = new Set(['n06tex', 'n06geo']);
-let glbDrag = null;
-addEventListener('pointerdown', (e) => { if (!GLB_VIEW_KEYS.has(curPiece)) return; if (e.target && e.target.closest && e.target.closest('.panel, #bottomBar, button')) return; glbDrag = { x: e.clientX, y: e.clientY }; });
-addEventListener('pointermove', (e) => { if (!glbDrag) return; const dx = e.clientX - glbDrag.x, dy = e.clientY - glbDrag.y; glbDrag = { x: e.clientX, y: e.clientY };
-  goal.az = (goal.az || 0) - dx * 0.008; goal.p = Math.min(65, Math.max(28, goal.p - dy * 0.05)); });
-addEventListener('pointerup', () => { glbDrag = null; });
-addEventListener('pointercancel', () => { glbDrag = null; });
-window.__glbView = () => ({ piece: curPiece, az: goal.az || 0, p: goal.p, errors: window.__glbErrors || [] });
-window.__glbProbe = (key) => { const o = (window.__glbObjects || {})[key]; if (!o) return null; o.updateWorldMatrix(true, true); const bb = new T.Box3().setFromObject(o); return { pos: o.position.toArray().map((v) => +v.toFixed(3)), scale: o.scale.toArray().map((v) => +v.toFixed(3)), bbMin: bb.min.toArray().map((v) => +v.toFixed(2)), bbMax: bb.max.toArray().map((v) => +v.toFixed(2)) }; };
+// （n06 3D 对照专属拖动旋转已随 3D 线取消一并撤下，2026-12-07）
 H.setCameraController((t, dt, ctx) => {
   const k = 1 - Math.exp(-2.6 * dt);
   cur.t.x += (goal.t[0] - cur.t.x) * k; cur.t.y += (goal.t[1] - cur.t.y) * k; cur.t.z += (goal.t[2] - cur.t.z) * k;
