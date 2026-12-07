@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>《晴天》秋千段 MVP · 有限关节纸偶＋2.5D 表情头卡</title>
+<style>
+  html, body { margin:0; padding:0; height:100%; background:#e9dfc6; overflow:hidden; }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; }
+  #probe-out { position:fixed; left:0; top:0; max-width:100%; max-height:40%; overflow:auto;
+    font:10px/1.4 monospace; color:#123; background:rgba(255,255,255,.85); white-space:pre-wrap; display:none; z-index:9; }
+</style>
+<script type="importmap">{ "imports": { "three": "./papercraft-models/three.module.js" } }</script>
+</head>
+<body>
+<div id="app"></div>
+<pre id="probe-out"></pre>
+<script type="module" src="./papercraft-qingtian-puppet.js"></script>
+</body>
+</html>
