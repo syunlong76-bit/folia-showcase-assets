@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>晴天 · 纸艺歌词舞台（首版样板）</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f3e7cd; color: #3a2c1c; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { display: block; }
+  .chip { position: fixed; z-index: 10; left: 12px; top: calc(10px + env(safe-area-inset-top)); background: rgba(255,251,240,.88); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(150,110,50,.22); border-radius: 14px; padding: 8px 12px; color: #5a4326; pointer-events: none; max-width: 76vw; }
+  .chip h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .06em; }
+  .chip p { font-size: 11px; margin: 3px 0 0; color: #97804f; }
+  #bar { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); width: min(720px, 94vw); background: rgba(255,251,240,.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(150,110,50,.22); border-radius: 20px; padding: 10px 14px 8px; }
+  #barRow { display: flex; align-items: center; gap: 12px; }
+  #playBtn { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(150,110,50,.3); background: #f7b733; color: #4a3208; font-size: 16px; line-height: 1; cursor: pointer; }
+  #seek { flex: 1 1 auto; accent-color: #e09112; height: 28px; }
+  #meta { flex: 0 0 auto; text-align: right; min-width: 92px; }
+  #secName { font-size: 12px; color: #5a4326; font-weight: 600; white-space: nowrap; }
+  #clock { font-size: 11px; color: #97804f; font-variant-numeric: tabular-nums; }
+  #segs { display: flex; gap: 6px; overflow-x: auto; padding-top: 8px; -webkit-overflow-scrolling: touch; }
+  .seg { flex: 0 0 auto; border: 1px solid #c9b890; background: rgba(255,251,240,.96); color: #54432c; border-radius: 999px; padding: 6px 11px; font-size: 12px; cursor: pointer; }
+  .seg.on { background: #b45a38; border-color: #b45a38; color: #fff6e4; }
+  #probe { position: fixed; z-index: 10; right: 10px; top: calc(10px + env(safe-area-inset-top)); background: rgba(30,26,20,.80); color: #ffe9b8; font: 11px/1.55 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 10px; white-space: pre; display: none; pointer-events: none; }
+  #err { display: none; position: fixed; left: 10px; right: 10px; top: calc(56px + env(safe-area-inset-top)); z-index: 99; background: #a83c2e; color: #fff; font-size: 12.5px; line-height: 1.5; padding: 10px 36px 10px 12px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
+  #errClose { position: absolute; right: 6px; top: 4px; background: none; border: 0; color: #fff; font-size: 16px; cursor: pointer; padding: 4px 8px; }
+  body.capture .chip, body.capture #bar { display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./papercraft-models/three.module.js", "papercraft/": "./papercraft-models/papercraft/" } }</script>
+</head>
+<body>
+<div class="chip"><h1>晴天 · 纸艺歌词舞台</h1><p id="chipSub">立体书首版样板 · 静音近似时间轴（approximate）· 装订中…</p></div>
+<div id="probe"></div>
+<div id="err"><button id="errClose" aria-label="关闭">×</button><span id="errText"></span></div>
+<div id="bar">
+  <div id="barRow">
+    <button id="playBtn" aria-label="播放/暂停">▶</button>
+    <input id="seek" type="range" min="0" max="269" step="0.1" value="0">
+    <div id="meta"><div id="secName">前奏 · 回忆框</div><div id="clock">0:00 / 4:29</div></div>
+  </div>
+  <div id="segs"></div>
+</div>
+<script>
+  // 错误面口径：去重合并、最多 3 条、可关闭、不刷屏
+  const Q0 = new URLSearchParams(location.search);
+  if (Q0.has('cap')) document.body.classList.add('capture');
+  const errBox = document.getElementById('err'), errText = document.getElementById('errText');
+  const errSeen = new Set();
+  const showErr = (m) => { const k = String(m).slice(0, 140); if (errSeen.has(k)) return; errSeen.add(k);
+    if (errSeen.size > 3) return;
+    errBox.style.display = 'block'; errText.textContent = [...errSeen].map((s) => '⚠ ' + s).join('\n'); };
+  document.getElementById('errClose').addEventListener('click', () => { errBox.style.display = 'none'; });
+  window.addEventListener('error', (e) => showErr(e.message + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')));
+  window.addEventListener('unhandledrejection', (e) => showErr('模块加载失败：' + (e.reason && e.reason.message || e.reason)));
+</script>
+<script type="module" src="./papercraft-qingtian-stage.js"></script>
+</body>
+</html>
