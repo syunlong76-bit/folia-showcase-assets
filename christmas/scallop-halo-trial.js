@@ -5,14 +5,21 @@
    index.html is untouched; this file is loaded only by lookdev.html.
 
    B (?pineab=1, default OFF): every registered pine is swapped for
-      a cconsta1-style scallop-tier variant — buildPine's frill
-      formula (wave only at the tier's bottom edge + tip droop),
-      per-tier baked vertex-colour gradient, a THIN wavy snow line
-      (Miller's pine-snow spec: a thin layer, not the study's 0.72
-      snowTips blanket). The variant material is our own
+      a scallop-tier variant — buildPine's frill formula (wave only
+      at the tier's bottom edge + tip droop) grafted onto OUR pine's
+      colour language (v2, 2026-12-08, Miller: "combine the scallop
+      with ours"): 7 tighter tiers, vertex colours lifted verbatim
+      from the incumbent drawn pine (deep teal -> blue-green -> pale
+      grey-green), baked AO in the tier seams / undersides / crown
+      interior for real layered depth, and soft snow as a wide
+      gradient on each tier's up-facing rim surface instead of v1's
+      hard white wavy line. The variant material is our own
       MeshStandardMaterial (PCFSoft shadows intact) with ONLY the
       rim + hemisphere terms from cozyShade injected via
-      onBeforeCompile — cozyMaterial itself is NOT ported.
+      onBeforeCompile, weakened in v2 (rim 0.34 -> 0.12, band start
+      0.55 -> 0.72, hemi 0.85 -> 0.50) so the rim reads only as a
+      faint backlit edge, never an outline — cozyMaterial itself is
+      NOT ported.
       Shadow contract kept: castShadow=false + __ldPineProxy,
       receiveShadow=true, and the original's contactShadow blob
       (a separate scene object) stays in place.
@@ -76,20 +83,67 @@
     return g;
   }
 
-  function paintTier(g, height, darkC, lightC, snowC, phase) {
-    var pos = g.attributes.position;
+  function mix3(a, b, t) {
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  }
+
+  // (v2) the incumbent drawn pine's palette, verbatim (ldPineDrawnAssets
+  // in lookdev.html): C_BASE deep teal at the bough root -> C_MID
+  // blue-green -> C_TIP pale grey-green at the drooping tip; snow
+  // S_LOW -> S_TOP. Raw linear floats, written into the color
+  // attribute exactly as the incumbent writes them.
+  var PINE_C_BASE = [0.030, 0.090, 0.115];
+  var PINE_C_MID = [0.085, 0.255, 0.265];
+  var PINE_C_TIP = [0.40, 0.60, 0.53];
+  var PINE_S_TOP = [0.96, 0.98, 1.0];
+  var PINE_S_LOW = [0.78, 0.85, 0.93];
+
+  function paintTier(g, tier, tierF) {
+    var pos = g.attributes.position, nor = g.attributes.normal;
     var col = new Float32Array(pos.count * 3);
-    var c = new THREE.Color();
     for (var i = 0; i < pos.count; i++) {
-      var ly = pos.getY(i);
-      var t = (ly + height / 2) / height;   // 0 bottom -> 1 top of this tier
-      c.copy(darkC).lerp(lightC, Math.pow(Math.max(0, Math.min(1, t)), 0.8));
-      // thin snow: a wavy line near the tier's top edge only, partial mix —
-      // a dusting on the tier rim, NOT the study's snowTips blanket
-      var a = Math.atan2(pos.getZ(i), pos.getX(i));
-      var line = 0.84 + 0.05 * Math.sin(a * 5.0 + phase);
-      c.lerp(snowC, smoothstep(line, line + 0.09, t) * 0.8);
-      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      var x = pos.getX(i), ly = pos.getY(i), z = pos.getZ(i);
+      var t = (ly + tier.height / 2) / tier.height;   // 0 tier bottom rim -> 1 apex
+      var tc = Math.max(0, Math.min(1, t));
+      var u = 1 - tc;                                // along-bough: 0 attach -> 1 drooping tip
+      var rgb = u < 0.5 ? mix3(PINE_C_BASE, PINE_C_MID, u * 2)
+                       : mix3(PINE_C_MID, PINE_C_TIP, (u - 0.5) * 2);
+      // baked AO (v2): layered depth instead of v1's flat toon fill.
+      // Strongest in the seam tucked under the tier above, on the
+      // down-facing drooped undersides and deep inside the crown; the
+      // whole crown also darkens toward its base (tierF 0 -> 1).
+      var ny = nor ? nor.getY(i) : 1;
+      var ringR = tier.radius * Math.max(0.02, 1 - tc);
+      var rr = Math.min(1, Math.hypot(x, z) / ringR);   // 0 axis -> 1 cone surface
+      var ao = 1.0;
+      ao *= 1 - 0.38 * smoothstep(0.55, 1.0, tc);       // seam under the tier above
+      ao *= 1 - 0.30 * smoothstep(0.0, 0.6, -ny);       // drooped undersides
+      ao *= 1 - 0.25 * (1 - rr);                        // crown interior
+      ao *= 0.82 + 0.18 * tierF;                        // bottom tiers darkest
+      rgb = [rgb[0] * ao, rgb[1] * ao, rgb[2] * ao];
+      // soft snow (v2): a gradient resting on the tier's up-facing
+      // surface near the rim, thicker on scallop crests — the drawn
+      // pine's "thin snow riding the bough" read, replacing v1's hard
+      // white wavy line. Strength kept deliberately low (max mix
+      // 0.50, band t<0.34): the tier above hides everything above
+      // t~0.44, so a wider/stronger band whites the whole visible
+      // skirt out — the first v2 capture read as a snow cone, not a
+      // pine with snow on it. Second narrowing (same capture round):
+      // even t<0.34 still covered most of the visible skirt, so the
+      // band is now t<0.20 at max mix 0.45 — snow hugs the rim line
+      // the way the incumbent's snow strips hug the petal tops, and
+      // the green gradient owns the rest of the surface.
+      var a = Math.atan2(z, x);
+      var crest = 0.65 + 0.35 * Math.sin(a * tier.scallops + tier.phase);
+      var snowAmt = smoothstep(0.20, 0.04, tc) * smoothstep(0.05, 0.45, ny) *
+        smoothstep(0.45, 0.85, rr) * crest * 0.45;
+      if (snowAmt > 0.001) {
+        var sc = mix3(PINE_S_LOW, PINE_S_TOP, 1 - Math.min(1, tc / 0.20));
+        rgb = [rgb[0] + (sc[0] - rgb[0]) * snowAmt,
+               rgb[1] + (sc[1] - rgb[1]) * snowAmt,
+               rgb[2] + (sc[2] - rgb[2]) * snowAmt];
+      }
+      col[i * 3] = rgb[0]; col[i * 3 + 1] = rgb[1]; col[i * 3 + 2] = rgb[2];
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
@@ -97,18 +151,19 @@
 
   function buildScallopPineGeo() {
     // unit height 1.0 (the pine root's inner group scales by h, exactly
-    // like the incumbent pine). cconsta1's 5-tier proportions rescaled:
-    // crown 0.10..0.99, radius/height ratio kept at his ~0.45.
+    // like the incumbent pine). (v2) 7 tighter tiers instead of
+    // cconsta1's 5: shorter tier heights pull the silhouette from
+    // "skirt" toward the incumbent pine's stacked-bough crown; crown
+    // still spans 0.10..0.99 and the radius/height ratio stays ~0.45.
     var TIERS = [
-      { y: 0.10, radius: 0.440, height: 0.34, scallops: 10, phase: 0.0 },
-      { y: 0.28, radius: 0.375, height: 0.32, scallops: 9, phase: 1.1 },
-      { y: 0.45, radius: 0.300, height: 0.29, scallops: 8, phase: 2.3 },
-      { y: 0.60, radius: 0.225, height: 0.25, scallops: 7, phase: 0.7 },
-      { y: 0.74, radius: 0.145, height: 0.26, scallops: 6, phase: 1.9 }
+      { y: 0.100, radius: 0.440, height: 0.260, scallops: 12, phase: 0.0 },
+      { y: 0.215, radius: 0.398, height: 0.250, scallops: 11, phase: 1.1 },
+      { y: 0.330, radius: 0.352, height: 0.245, scallops: 10, phase: 2.3 },
+      { y: 0.440, radius: 0.303, height: 0.235, scallops: 9, phase: 0.7 },
+      { y: 0.545, radius: 0.252, height: 0.225, scallops: 8, phase: 1.9 },
+      { y: 0.645, radius: 0.198, height: 0.215, scallops: 7, phase: 3.1 },
+      { y: 0.740, radius: 0.135, height: 0.250, scallops: 6, phase: 4.2 }
     ];
-    var darkC = new THREE.Color(0x174f45);   // buildPine's own pair (utils.js)
-    var lightC = new THREE.Color(0x63c48f);
-    var snowC = new THREE.Color(0xf2f5ff);
     var posAll = [], colAll = [], idxAll = [], off = 0;
     function pushPart(g) {
       var p = g.attributes.position, c = g.attributes.color, ix = g.index;
@@ -119,8 +174,8 @@
       for (var j = 0; j < ix.count; j++) idxAll.push(ix.getX(j) + off);
       off += p.count;
     }
-    TIERS.forEach(function (tier) {
-      var g = new THREE.ConeGeometry(tier.radius, tier.height, 64, 6);
+    TIERS.forEach(function (tier, tierIdx) {
+      var g = new THREE.ConeGeometry(tier.radius, tier.height, 52, 6);
       var p = g.attributes.position;
       for (var i = 0; i < p.count; i++) {
         var x = p.getX(i), ly = p.getY(i), z = p.getZ(i);
@@ -134,7 +189,7 @@
         p.setXYZ(i, x * k, ly - 0.05 * tier.height * (1 + wave) * edge * (r / tier.radius), z * k);
       }
       g = weld(g);
-      paintTier(g, tier.height, darkC, lightC, snowC, tier.phase);
+      paintTier(g, tier, TIERS.length > 1 ? tierIdx / (TIERS.length - 1) : 1);
       g.translate(0, tier.y + tier.height / 2, 0);
       pushPart(g);
     });
@@ -155,7 +210,9 @@
   }
 
   function scallopPineMaterial() {
-    var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, emissive: 0x0a140a });
+    // base params matched to the incumbent drawn pine's foliage
+    // material (roughness 0.95, emissive 0x0a1a12 at 0.7).
+    var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, emissive: 0x0a1a12, emissiveIntensity: 0.7 });
     // ONLY rim + hemisphere from cozyShade (materials.js:66-82), injected
     // into our StandardMaterial — the lighting model and PCFSoft shadow
     // pipeline stay ours. `normal` and `vViewPosition` are both live at
@@ -167,11 +224,15 @@
           '#include <emissivemap_fragment>',
           '{',
           '  vec3 shViewDir = normalize( vViewPosition );',
-          '  float shRim = smoothstep( 0.55, 1.0, 1.0 - saturate( dot( normal, shViewDir ) ) );',
+          // (v2) weakened: rim coefficient 0.34 -> 0.12 and the band
+          // narrowed (0.55 -> 0.72) so it only whispers at grazing
+          // backlit angles; hemi lift 0.85 -> 0.50 now that the
+          // baked vertex AO carries the depth.
+          '  float shRim = smoothstep( 0.72, 1.0, 1.0 - saturate( dot( normal, shViewDir ) ) );',
           '  float shHemi = normal.y * 0.5 + 0.5;',
           '  vec3 shHemiCol = mix( vec3( 0.10, 0.08, 0.17 ), vec3( 0.19, 0.20, 0.38 ), shHemi );',
-          '  totalEmissiveRadiance += diffuseColor.rgb * shHemiCol * 0.85;',
-          '  totalEmissiveRadiance += vec3( 0.40, 0.42, 0.60 ) * ( shRim * shRim ) * 0.34;',
+          '  totalEmissiveRadiance += diffuseColor.rgb * shHemiCol * 0.50;',
+          '  totalEmissiveRadiance += vec3( 0.40, 0.42, 0.60 ) * ( shRim * shRim ) * 0.12;',
           '}'
         ].join('\n')
       );
