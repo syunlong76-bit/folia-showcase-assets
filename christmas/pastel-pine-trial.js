@@ -134,6 +134,38 @@
   var FIX_UNLIT_MIX = 0.28;   // fragment mix toward unlit vertex colour
   var FIX_UNLIT_TINT = [0.80, 0.87, 1.02]; // cool self-light tint (linear)
 
+  // ---- v3audit per-pine caps (2026-12-08 full-town neighbour audit) ----
+  // The v2fix dual constraint only compared the pastel tree against
+  // the pine it replaces. The incumbent is a narrow open cone; this
+  // tree is a wide solid bell, so equal box dims still touched the
+  // neighbours (Miller's street-level frames: crowns on walls, tops
+  // at second-floor eaves). The audit measured every pine against
+  // its actual neighbours (16-direction surface raycasts per height
+  // band + eave scans of the nearest true building; method and the
+  // full per-pine table live in pastel-pine-v3audit/REPORT.md).
+  // Per pine, the applied scale is min(dual, cap) where cap is the
+  // smallest of:
+  //   clearance: largest s with s * Ru(y/s) <= wallDist(y) - 0.5 at
+  //     every measured building/cluster surface sample (Ru = the
+  //     unit crown-radius profile; band heights scale with the
+  //     tree, hence the fixed-point form);
+  //   height: 0.85 x eave height of the nearest true building
+  //     (wall within 4.0), pines with no adjacent building exempt.
+  // null = no audit cap (dual constraint governs).
+  //   #0  1.103 clearance (market-cluster face 1.09 away) — small, flagged
+  //   #1  2.735 clearance (house wall/protrusion, beats height 3.74)
+  //   #3  1.272 clearance (church wall 0.89 / house corner) — small, flagged
+  //   #4  1.328 clearance (market-cluster face 1.21) — small, flagged
+  //   #7  0.872 SPECIAL: the house wall passes 0.42 from the axis,
+  //       inside the 0.5 margin itself, so the clearance rule has
+  //       no solution at any scale; 0.872 is the largest scale that
+  //       merely avoids interpenetration (zero margin). Flagged for
+  //       a relocation decision — scaling alone cannot fix #7.
+  //   #8  3.030 clearance (market-cluster face 2.12 at skirt band)
+  //   #11 2.890 height (eave 3.4 x 0.85; clearance allowed 4.04)
+  //   #12 1.067 clearance (house wall 1.06) — small, flagged
+  var AUDIT_CAP = [1.103, 2.735, null, 1.272, 1.328, null, null, 0.872, 3.030, null, null, 2.890, 1.067];
+
   var tries = 0;
   (function wait() {
     var ok = window.__scene && window.__LD_PINES && window.__LD_PINES.length &&
@@ -368,15 +400,19 @@
     // swap every registered pine, scallop-style — but (v2fix) the
     // inner scale is no longer the pine's registered h: it is the
     // dual constraint against the incumbent's own measured body,
-    // times the global mass-correction factor.
+    // times the global mass-correction factor — and (v3audit) it is
+    // additionally capped per pine by the neighbour audit above.
     var swapped = 0;
     var fixTable = [];
     (window.__LD_PINES || []).forEach(function (p, idx) {
       if (!p || !p.children || !p.children.length) return;
       var m = pineBodyMetrics(p);
-      var sFix;
+      var sFix, sDual = null, cap = null, binding = 'fallback';
       if (m && unitFoliageW > 0) {
-        sFix = FIX_GLOBAL * Math.min(m.top, m.w / unitFoliageW);
+        sDual = FIX_GLOBAL * Math.min(m.top, m.w / unitFoliageW);
+        cap = (idx < AUDIT_CAP.length) ? AUDIT_CAP[idx] : null;
+        if (cap !== null && cap !== undefined && cap < sDual) { sFix = cap; binding = 'audit'; }
+        else { sFix = sDual; binding = 'dual'; }
       } else {
         sFix = p.children[0].scale.x || 1;   // fallback: old behaviour
       }
@@ -397,6 +433,9 @@
         origTop: m ? +m.top.toFixed(3) : null,
         origW: m ? +m.w.toFixed(3) : null,
         s: +sFix.toFixed(3),
+        sDual: sDual !== null ? +sDual.toFixed(3) : null,
+        auditCap: (cap === null || cap === undefined) ? null : cap,
+        binding: binding,
         newH: +sFix.toFixed(3),                    // unit height is 1.0
         newFoliageW: +(unitFoliageW * sFix).toFixed(3)
       });
@@ -412,6 +451,7 @@
     window.__PASTEL_PINE.fixGlobal = FIX_GLOBAL;
     window.__PASTEL_PINE.unitFoliageW = +unitFoliageW.toFixed(4);
     window.__PASTEL_PINE.fixTable = fixTable;
+    window.__PASTEL_PINE.auditCaps = AUDIT_CAP;
     window.__PASTEL_PINE.colorFix = { sat: FIX_SAT, deepHi: FIX_DEEP_HI, deepLo: FIX_DEEP_LO, unlitMix: FIX_UNLIT_MIX, unlitTint: FIX_UNLIT_TINT };
     window.__PASTEL_PINE.color1Promoted = color1Promoted;
   }
