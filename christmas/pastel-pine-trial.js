@@ -46,6 +46,50 @@
    Switch independence: this module reads only ?pastelpine and
    touches only __LD_PINES visibility + its own additions; it does
    not interact with ?pineab / ?giftbounce / ?halosync / ?textree.
+
+   (v2fix, Miller 2026-12-08, after his phone pass: "the proportions
+   are wrong / do the compensation and the proportions together /
+   some are huge and block other things"):
+   PROPORTIONS — the old build scaled the unit tree by the pine's
+   registered h alone. Measured (runtime Box3, see the v2fix
+   report): the incumbent pine's body spans 1.305 in unit space
+   (top 1.081 above ground, ~0.224 of drooping tuft buried) with a
+   1.24-1.48 axis-aligned crown width — but it is an AIRY branch
+   skeleton, most of that box is empty air. The pastel tree is a
+   SOLID bell (foliage unit width ~0.99, height 1.0), so at equal
+   box size its filled mass reads far bigger and occludes
+   neighbours. The swap now uses a dual constraint per pine,
+   measured live from the incumbent's own merged body mesh:
+     s = FIX_GLOBAL * min(incumbentTop, incumbentWidth / unitFoliageW)
+   so the pastel top never passes the pine top it replaces and its
+   solid crown never exceeds the incumbent's crown box, with
+   FIX_GLOBAL as the mass-correction factor tuned by frames.
+   COLOUR — the real root cause of the "washed to cream" read was
+   found in v2fix round 3, and it was NOT the town light: this
+   GLB carries TWO colour layers. COLOR_0 (VEC4 ubyte) is solid
+   white on every foliage vertex; the authored pastels live in
+   COLOR_1 (VEC3 float — median L 0.55, median saturation 0.54,
+   hues clustered at 240/270/300/330 degrees). three's GLTFLoader
+   binds only COLOR_0 to the shader's colour attribute, so the
+   trees rendered with white albedo and the "washout" was blamed
+   on warm light + ACES, which were only minor accomplices. The
+   fix promotes COLOR_1 to the colour attribute for foliage
+   geometries at install time (promoteColor1). On top of the true
+   colours, two mild compensations remain, foliage only (the
+   capped glow materials are untouched): (a) an HSL remap at
+   merge time (saturation x1.05, no lightness change — the
+   earlier deepening doses were treating the wrong-layer symptom
+   and are retired); (b) the foliage fragment shader mixes a
+   slice (0.28) of the UNLIT vertex colour (cool self-light
+   tint) into outgoingLight, so the hue keeps some of the
+   Blender still's cool-ambient read under the town's warm key
+   light. NOTE: with
+   COLOR_0 in play the foliage program was built with
+   USE_COLOR_ALPHA and vColor was a vec4 — the patch must use
+   vColor.rgb (a vec4 x vec3 mix fails shader compilation and
+   the foliage silently stops drawing; that bug cost round 0).
+   All doses are constants below, tuned by frame rounds; see the
+   v2fix REPORT.
    ================================================================ */
 (function () {
   'use strict';
@@ -68,6 +112,27 @@
     { test: function (n) { return n.indexOf('StarGold.') === 0; }, cap: 1.6 } // orig 5 (spark stars)
     // 'StarGold' itself (the top star) keeps its loaded intensity (1).
   ];
+
+  // ---- v2fix tuning constants (frame-tuned; see v2fix REPORT) ----
+  // Round 1 (G 0.92, linear sat x1.35 on COLOR_0, mix 0.35): size
+  // barely moved (the height constraint binds at ~0.995 x h) and
+  // the trees stayed white — the saturation was being applied to
+  // an all-white layer. Round 2 (G 0.80, HSL deepen on COLOR_0):
+  // smaller, still white, same reason. Round 3 promoted COLOR_1
+  // but under the wrong attribute name ('color_1' is what this
+  // loader produces) and stayed white. Round 4 (promotion fixed,
+  // sat x1.2, mix 0.35): the bands finally read — pink / lavender
+  // / ice-blue, marbled like the still — but at mid distance they
+  // run a touch hot and glowy next to the still's softer pastel.
+  // Round 5 pulls the two doses back toward the authored colours
+  // (sat x1.05, mix 0.28); G stays 0.80 (statue and benches are
+  // clear of the crowns at that size).
+  var FIX_GLOBAL = 0.80;      // mass-correction factor on the dual constraint
+  var FIX_SAT = 1.05;         // foliage HSL saturation multiplier
+  var FIX_DEEP_HI = 1.0;      // lightness multiplier for L > 0.5 (1.0 = off)
+  var FIX_DEEP_LO = 1.0;      // lightness multiplier for L <= 0.5 (1.0 = off)
+  var FIX_UNLIT_MIX = 0.28;   // fragment mix toward unlit vertex colour
+  var FIX_UNLIT_TINT = [0.80, 0.87, 1.02]; // cool self-light tint (linear)
 
   var tries = 0;
   (function wait() {
@@ -115,6 +180,112 @@
     return out;
   }
 
+  // (v2fix) the authored pastels live in the GLB's second colour
+  // layer (COLOR_1, VEC3 float); COLOR_0 is solid white and is
+  // the only layer GLTFLoader binds to the shader. Promote
+  // COLOR_1 into the colour attribute so the hues actually reach
+  // the material. Returns true when a COLOR_1 layer was found.
+  function promoteColor1(g) {
+    // this three build's GLTFLoader lowercases unmapped attribute
+    // names, so COLOR_1 arrives as 'color_1' (checked in the
+    // bundled loader's attribute map, which has no COLOR_1 entry)
+    var c1 = g.attributes.color_1 || g.attributes.color1 || g.attributes.COLOR_1;
+    if (!c1) return false;
+    var arr = new Float32Array(c1.count * 3);
+    for (var j = 0; j < c1.count; j++) {
+      arr[j * 3] = c1.getX(j);
+      arr[j * 3 + 1] = c1.getY(j);
+      arr[j * 3 + 2] = c1.getZ(j);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return true;
+  }
+
+  // (v2fix) remap the merged foliage vertex colours in HSL:
+  // saturation is multiplied up and lightness is pulled DOWN —
+  // the authored pastels sit at L 0.8-0.95, where the town's warm
+  // key light + ACES clips them to white before any hue can read.
+  // Deepening them at the source moves the tonemapper's landing
+  // zone back into the pastel bands (pink / lavender / ice-blue),
+  // the way they sit in the Blender still. Only the PastelFoliage
+  // geometry is passed here.
+  function remapFoliageColors(geo) {
+    var c = geo.attributes.color;
+    if (!c) return;
+    for (var j = 0; j < c.count; j++) {
+      var r = c.getX(j), g = c.getY(j), b = c.getZ(j);
+      var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      var l = (mx + mn) / 2, h = 0, s = 0;
+      if (mx !== mn) {
+        var d = mx - mn;
+        s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+        if (mx === r) h = (g - b) / d + (g < b ? 6 : 0);
+        else if (mx === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h /= 6;
+      }
+      s = Math.min(1, s * FIX_SAT);
+      l = l > 0.5 ? l * FIX_DEEP_HI : l * FIX_DEEP_LO;
+      // hsl -> rgb
+      if (s === 0) { r = g = b = l; }
+      else {
+        var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        var p2 = 2 * l - q;
+        r = hue2rgb(p2, q, h + 1 / 3);
+        g = hue2rgb(p2, q, h);
+        b = hue2rgb(p2, q, h - 1 / 3);
+      }
+      c.setXYZ(j,
+        r < 0 ? 0 : (r > 1 ? 1 : r),
+        g < 0 ? 0 : (g > 1 ? 1 : g),
+        b < 0 ? 0 : (b > 1 ? 1 : b));
+    }
+    c.needsUpdate = true;
+  }
+  function hue2rgb(p, q, t) {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  }
+
+  // (v2fix) foliage fragment patch: mix a slice of the UNLIT vertex
+  // colour (cool-tinted) into outgoingLight just before the opaque
+  // pass, so the authored pastel hue survives the town's warm key
+  // light. Glow materials are never patched.
+  function patchFoliageMaterial(mat) {
+    mat.onBeforeCompile = function (shader) {
+      shader.uniforms.uPastelMix = { value: FIX_UNLIT_MIX };
+      shader.uniforms.uPastelTint = { value: new THREE.Vector3(FIX_UNLIT_TINT[0], FIX_UNLIT_TINT[1], FIX_UNLIT_TINT[2]) };
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', 'uniform float uPastelMix;\nuniform vec3 uPastelTint;\nvoid main() {')
+        .replace('#include <opaque_fragment>',
+          'outgoingLight = mix(outgoingLight, vColor.rgb * uPastelTint, uPastelMix);\n#include <opaque_fragment>');
+    };
+    mat.customProgramCacheKey = function () { return 'pastel-foliage-v2fix'; };
+  }
+
+  // (v2fix) the incumbent pine's real occupied size: Box3 of its
+  // merged body mesh only (proxy lathe + hidden snow anchors are
+  // not body mass). Returns { top, w } in world units.
+  function pineBodyMetrics(p) {
+    var inner = p.children[0];
+    var best = null, bestN = -1;
+    for (var k = 0; k < inner.children.length; k++) {
+      var c = inner.children[k];
+      if (c.isMesh && c.geometry && c.geometry.attributes.position) {
+        var n = c.geometry.attributes.position.count;
+        if (n > bestN) { bestN = n; best = c; }
+      }
+    }
+    if (!best) return null;
+    var b = new THREE.Box3().setFromObject(best);
+    var s = b.getSize(new THREE.Vector3());
+    return { top: b.max.y, w: Math.max(s.x, s.z) };
+  }
+
   function load() {
     new THREE.GLTFLoader().loadAsync(GLB_URL).then(function (gltf) {
       try { install(gltf); }
@@ -131,6 +302,7 @@
     // group the tree's meshes by material (scene dressing skipped)
     var groups = {};   // key -> { mat, geos: [] }
     var skipped = 0;
+    var color1Promoted = 0;
     gltf.scene.traverse(function (o) {
       if (!o.isMesh) return;
       var mat = o.material, name = mat && mat.name ? mat.name : '';
@@ -139,6 +311,7 @@
       var g = o.geometry.clone();
       g.applyMatrix4(o.matrixWorld);
       if (g.index) g = g.toNonIndexed();
+      if (key === 'PastelFoliage' && promoteColor1(g)) color1Promoted++;
       if (!groups[key]) groups[key] = { mat: mat, geos: [] };
       groups[key].geos.push(g);
     });
@@ -147,10 +320,16 @@
     var treeGroup = new THREE.Group();
     var emissiveOriginals = {};
     var unitTris = 0;
+    var foliageGeo = null;
     Object.keys(groups).forEach(function (key) {
       var grp = groups[key];
       var merged = mergeGeos(grp.geos);
       unitTris += merged.attributes.position.count / 3;
+      if (key === 'PastelFoliage') {
+        foliageGeo = merged;
+        remapFoliageColors(merged);       // (v2fix) saturation boost
+        patchFoliageMaterial(grp.mat);    // (v2fix) unlit-hue fragment mix
+      }
       var mesh = new THREE.Mesh(merged, grp.mat);
       mesh.castShadow = false;          // casting rides the proxy, as on the incumbent
       mesh.receiveShadow = true;
@@ -175,14 +354,35 @@
     treeGroup.position.y = -box.min.y * s;
     norm.add(treeGroup);
 
-    // swap every registered pine, scallop-style
+    // (v2fix) the solid body's unit width from the foliage geometry
+    // (GLB-baked coords x the normalisation scale). Floating glow
+    // points (sparkles / spark stars) are excluded on purpose: they
+    // emit light but occlude nothing.
+    var unitFoliageW = 0;
+    if (foliageGeo) {
+      foliageGeo.computeBoundingBox();
+      var fb = foliageGeo.boundingBox;
+      unitFoliageW = Math.max(fb.max.x - fb.min.x, fb.max.z - fb.min.z) * s;
+    }
+
+    // swap every registered pine, scallop-style — but (v2fix) the
+    // inner scale is no longer the pine's registered h: it is the
+    // dual constraint against the incumbent's own measured body,
+    // times the global mass-correction factor.
     var swapped = 0;
-    (window.__LD_PINES || []).forEach(function (p) {
+    var fixTable = [];
+    (window.__LD_PINES || []).forEach(function (p, idx) {
       if (!p || !p.children || !p.children.length) return;
-      var h = p.children[0].scale.x || 1;
+      var m = pineBodyMetrics(p);
+      var sFix;
+      if (m && unitFoliageW > 0) {
+        sFix = FIX_GLOBAL * Math.min(m.top, m.w / unitFoliageW);
+      } else {
+        sFix = p.children[0].scale.x || 1;   // fallback: old behaviour
+      }
       var v = new THREE.Group();
       var inner = new THREE.Group();
-      inner.scale.setScalar(h);
+      inner.scale.setScalar(sFix);
       inner.rotation.y = p.children[0].rotation.y || 0;
       inner.add(norm.clone(true));       // clones share geometry + materials
       if (window.__ldPineProxy) window.__ldPineProxy(inner, PROXY_R);
@@ -192,6 +392,14 @@
       scene.add(v);
       p.visible = false;
       swapped++;
+      fixTable.push({
+        i: idx,
+        origTop: m ? +m.top.toFixed(3) : null,
+        origW: m ? +m.w.toFixed(3) : null,
+        s: +sFix.toFixed(3),
+        newH: +sFix.toFixed(3),                    // unit height is 1.0
+        newFoliageW: +(unitFoliageW * sFix).toFixed(3)
+      });
     });
 
     window.__PASTEL_PINE.ready = true;
@@ -201,5 +409,10 @@
     window.__PASTEL_PINE.skippedSceneMeshes = skipped;
     window.__PASTEL_PINE.emissiveOriginals = emissiveOriginals;
     window.__PASTEL_PINE.glbHeight = +hgt.toFixed(3);
+    window.__PASTEL_PINE.fixGlobal = FIX_GLOBAL;
+    window.__PASTEL_PINE.unitFoliageW = +unitFoliageW.toFixed(4);
+    window.__PASTEL_PINE.fixTable = fixTable;
+    window.__PASTEL_PINE.colorFix = { sat: FIX_SAT, deepHi: FIX_DEEP_HI, deepLo: FIX_DEEP_LO, unlitMix: FIX_UNLIT_MIX, unlitTint: FIX_UNLIT_TINT };
+    window.__PASTEL_PINE.color1Promoted = color1Promoted;
   }
 })();
