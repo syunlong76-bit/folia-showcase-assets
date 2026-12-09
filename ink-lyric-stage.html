@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>水墨歌词舞台 · 手卷</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#e9dfc9;}
+  #wrap{position:fixed;inset:0;}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  #stage{z-index:1;}
+  #text{z-index:3;}
+  #band{position:absolute;left:0;right:0;bottom:0;height:23%;z-index:2;pointer-events:none;
+    background:linear-gradient(to bottom, rgba(243,234,216,0) 0%, rgba(243,234,216,.55) 45%, rgba(243,234,216,.88) 100%);}
+  #ctl{position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px;}
+  #ctl button{width:40px;height:40px;border-radius:50%;border:1px solid rgba(60,55,45,.35);
+    background:rgba(250,246,236,.82);color:#3a362c;font-size:16px;line-height:1;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;backdrop-filter:blur(3px);}
+  #prog{position:absolute;top:0;left:0;height:3px;z-index:5;background:rgba(178,44,36,.75);width:0%;}
+  #edgeL,#edgeR{position:absolute;top:0;bottom:0;width:26px;z-index:2;pointer-events:none;}
+  #edgeL{left:0;background:linear-gradient(to right, rgba(120,100,70,.20), rgba(120,100,70,0));}
+  #edgeR{right:0;background:linear-gradient(to left, rgba(120,100,70,.20), rgba(120,100,70,0));}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="stage"></canvas>
+  <div id="band"></div>
+  <div id="edgeL"></div><div id="edgeR"></div>
+  <canvas id="text"></canvas>
+  <div id="prog"></div>
+  <div id="ctl">
+    <button id="btnPlay" aria-label="播放/暂停">❚❚</button>
+    <button id="btnRe" aria-label="重播">↺</button>
+  </div>
+</div>
+<script src="ink-lyric-stage.js"></script>
+</body>
+</html>
