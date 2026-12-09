@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>晴天 · 试点段</title>
+<style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html, body { width:100%; height:100%; overflow:hidden; background:#e7d9ba; }
+    body { font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",serif; }
+
+    /* ============ 舞台视口 ============ */
+    #stage-viewport {
+        position:fixed; inset:0; overflow:hidden;
+        background:
+            radial-gradient(120% 90% at 50% 30%, #efe0bd 0%, #e7d9ba 55%, #dccda6 100%);
+    }
+    /* 纸色画框感 */
+    #stage-viewport::after {
+        content:''; position:absolute; inset:0; pointer-events:none;
+        box-shadow: inset 0 0 60px rgba(120,95,50,.18);
+    }
+    #stage-inner {
+        position:absolute; left:50%; top:50%;
+        width:1280px; height:760px;
+        transform-origin:center center;
+    }
+    .layer { position:absolute; left:0; top:0; width:3200px; height:760px; will-change:transform; }
+
+    /* ============ layer-far 远景 ============ */
+    #layer-far { background: linear-gradient(180deg, #f7ecca 0%, #f3e3ba 46%, #ecdcae 62%, #e7d9ba 100%); }
+    .far-sun {
+        position:absolute; left:980px; top:86px; width:120px; height:120px; border-radius:50%;
+        background: radial-gradient(circle, #fdf3cf 0%, #f7df9e 58%, rgba(247,223,158,0) 72%);
+    }
+    .far-ridge { position:absolute; left:0; width:3200px; }
+
+    /* ============ layer-hills 丘陵 ============ */
+    .hill-band { position:absolute; left:0; width:3200px; }
+    .paper-tree { position:absolute; }
+    .paper-tree .crown { border-radius:50% 50% 46% 54%; box-shadow: inset -6px -8px 0 rgba(0,0,0,.07); }
+    .paper-tree .trunk { margin: -4px auto 0; width:10px; height:26px; background:#8a6b4a; border-radius:2px; }
+
+    /* ============ layer-mid 地面与风车 ============ */
+    #layer-mid .ground {
+        position:absolute; left:0; top:468px; width:3200px; height:292px;
+        background: linear-gradient(180deg, #9db36a 0%, #93a75e 34%, #a9a05f 62%, #c2a96e 100%);
+        border-top: 3px solid rgba(110,125,70,.35);
+    }
+    #layer-mid .path {
+        position:absolute; left:0; top:600px; width:3200px; height:160px;
+        background: linear-gradient(180deg, rgba(222,196,138,.0) 0%, #dec48a 22%, #d3b878 100%);
+        clip-path: polygon(0 38%, 22% 22%, 46% 34%, 68% 18%, 86% 30%, 100% 20%, 100% 100%, 0 100%);
+    }
+    .windmill { position:absolute; width:200px; height:330px; }
+    .windmill .tower {
+        position:absolute; left:54px; bottom:0; width:92px; height:252px;
+        background: linear-gradient(90deg, #e9dab4, #dfcda1 60%, #d3bf92);
+        clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%);
+        filter: drop-shadow(3px 4px 3px rgba(96,74,40,.25));
+    }
+    .windmill .roof {
+        position:absolute; left:38px; bottom:238px; width:124px; height:52px;
+        background:#b26a48; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+        filter: drop-shadow(2px 3px 2px rgba(96,74,40,.25));
+    }
+    .windmill .door {
+        position:absolute; left:82px; bottom:0; width:36px; height:58px;
+        background:#7d5c39; border-radius:16px 16px 0 0;
+        box-shadow: inset 0 0 0 3px rgba(60,42,20,.35);
+    }
+    .windmill .blades { position:absolute; width:140px; height:140px; }
+    .mid-bush { position:absolute; border-radius:50% 50% 40% 46%; box-shadow: inset -8px -10px 0 rgba(0,0,0,.08); }
+    .fence { position:absolute; height:26px;
+        background: repeating-linear-gradient(90deg, #a4805a 0 7px, transparent 7px 64px);
+        border-top:5px solid #a4805a; opacity:.85; }
+
+    /* ============ layer-props 花瓣 ============ */
+    .falling-petal {
+        position:absolute; width:15px; height:15px;
+        background: radial-gradient(circle at 35% 35%, #ffdf5e, #f4bd06 75%);
+        border-radius: 92% 6px 92% 6px;
+        box-shadow: 1px 1px 2px rgba(120,90,20,.35), inset 0 0 3px rgba(160,110,0,.45);
+        will-change: transform, left, top;
+    }
+
+    /* ============ 人物装配 ============ */
+    #layer-puppet { pointer-events:none; }
+    #n03-puppet {
+        position:absolute; left:0; bottom:48px;
+        width:184px; height:289px;
+        transform: translateX(320px);
+        will-change:transform;
+    }
+    .puppet-body {
+        position:absolute; left:0; top:0; width:642px; height:1011px;
+        transform: scale(0.286); transform-origin: 0 0;
+    }
+    .puppet-body img.part {
+        position:absolute; left:0; top:0; width:642px; height:1011px;
+        filter: drop-shadow(2px 3px 2px rgba(92,72,38,.22));
+        will-change:transform;
+    }
+    #n03-backing { z-index:1; }
+    #n03-legL { z-index:2; transform-origin: 48.3% 56.9%; }
+    #n03-legR { z-index:2; transform-origin: 65.6% 56.9%; }
+    #n03-torso { z-index:3; transform-origin: 53.0% 67.8%; }
+    .puppet-body img#n03-armL, .puppet-body img#n03-armR {
+        left:98px; top:58px; width:474px; height:889px; z-index:4;
+    }
+    #n03-armL { transform-origin: 40.7% 54.2%; }
+    #n03-armR { transform-origin: 65.4% 54.2%; }
+    #n03-head { z-index:6; transform-origin: 52.6% 48.3%; }
+    #n03-guitar {
+        position:absolute; z-index:5; left:212px; top:452px; width:264px; height:212px;
+        transform-origin: 50% 42%;
+    }
+    #n03-guitar svg { transform: rotate(-16deg); filter: drop-shadow(2px 3px 2px rgba(92,72,38,.25)); }
+
+    /* ============ layer-foreground 前景草丛 ============ */
+    #layer-foreground { pointer-events:none; }
+    .fg-grass { position:absolute; left:0; bottom:0; width:3200px; height:118px; }
+
+    /* ============ 歌词纸条 ============ */
+    #lyrics-container {
+        position:absolute; left:50%; top:30px; z-index:20;
+        transform: translateX(-50%) translateY(-10px);
+        opacity:0; transition: opacity .45s ease, transform .45s ease;
+        pointer-events:none;
+    }
+    #lyrics-container.active { opacity:1; transform: translateX(-50%) translateY(0); }
+    #lyrics-container::before, #lyrics-container::after {
+        content:''; position:absolute; top:-26px; width:2px; height:26px;
+        background: repeating-linear-gradient(180deg, #9a7c50 0 4px, #b08e5c 4px 8px);
+    }
+    #lyrics-container::before { left:34px; }
+    #lyrics-container::after { right:34px; }
+    #lyric-text {
+        background: linear-gradient(180deg, #faf1dc, #f4e8cd);
+        border:1.5px solid #b39b6d; border-radius:6px;
+        box-shadow: 0 4px 10px rgba(105,82,40,.22), inset 0 0 18px rgba(190,160,100,.18);
+        color:#5d4a26; font-size:19px; letter-spacing:.14em;
+        padding:10px 26px; white-space:nowrap;
+    }
+
+    /* ============ 底部控制条 ============ */
+    #control-bar {
+        position:absolute; left:50%; bottom:22px; z-index:20;
+        transform: translateX(-50%);
+        width:min(92vw, 540px);
+        display:flex; align-items:center; gap:14px;
+        background: linear-gradient(180deg, rgba(250,241,220,.92), rgba(243,232,203,.92));
+        border:1.5px solid rgba(179,155,109,.75); border-radius:999px;
+        box-shadow: 0 6px 16px rgba(105,82,40,.20);
+        padding:9px 16px 9px 10px;
+    }
+    #btn-play {
+        flex:0 0 auto; width:40px; height:40px; border-radius:50%;
+        border:1.5px solid #a8895a; cursor:pointer;
+        background: radial-gradient(circle at 35% 30%, #fdf6e0, #ecdcae);
+        color:#7a5c2c; font-size:16px; line-height:1;
+        box-shadow: 0 2px 5px rgba(105,82,40,.25);
+    }
+    #btn-play:active { transform: scale(.94); }
+    #progress-container {
+        flex:1 1 auto; height:12px; border-radius:999px; cursor:pointer;
+        background:#ddc892;
+        box-shadow: inset 0 1px 3px rgba(105,82,40,.35);
+        overflow:hidden;
+    }
+    #progress-fill {
+        height:100%; width:0%;
+        background: linear-gradient(90deg, #c98a3d, #b3543f);
+        border-radius:999px;
+    }
+    #time-display {
+        flex:0 0 auto; color:#6d5626; font-size:13px; letter-spacing:.06em;
+        font-variant-numeric: tabular-nums;
+    }
+</style>
+</head>
+<body>
+<div id="stage-viewport">
+    <div id="stage-inner">
+
+        <!-- 远景 -->
+        <div class="layer" id="layer-far">
+            <div class="far-sun"></div>
+            <svg class="far-ridge" style="top:342px" width="3200" height="150" viewBox="0 0 3200 150" preserveAspectRatio="none">
+                <path d="M0,90 L260,38 L520,78 L820,26 L1120,70 L1420,34 L1740,80 L2060,30 L2380,74 L2680,40 L2960,76 L3200,44 L3200,150 L0,150 Z" fill="#b3c0a4"/>
+            </svg>
+            <svg class="far-ridge" style="top:398px" width="3200" height="120" viewBox="0 0 3200 120" preserveAspectRatio="none">
+                <path d="M0,64 L340,22 L700,58 L1080,18 L1460,56 L1840,24 L2220,60 L2580,26 L2920,54 L3200,30 L3200,120 L0,120 Z" fill="#9db38d"/>
+            </svg>
+        </div>
+
+        <!-- 丘陵 -->
+        <div class="layer" id="layer-hills">
+            <svg class="hill-band" style="top:428px" width="3200" height="190" viewBox="0 0 3200 190" preserveAspectRatio="none">
+                <path d="M0,80 C300,20 560,110 900,64 C1240,18 1560,104 1900,58 C2240,14 2560,96 2900,52 C3040,34 3140,44 3200,38 L3200,190 L0,190 Z" fill="#a9bd7f"/>
+                <path d="M0,128 C360,84 720,150 1120,112 C1520,76 1900,142 2320,104 C2680,72 2960,110 3200,92 L3200,190 L0,190 Z" fill="#97ad6e"/>
+            </svg>
+            <div class="paper-tree" style="left:210px; top:392px;">
+                <div class="crown" style="width:74px;height:66px;background:#8aa763;"></div><div class="trunk"></div>
+            </div>
+            <div class="paper-tree" style="left:1180px; top:378px;">
+                <div class="crown" style="width:92px;height:80px;background:#7f9c58;"></div><div class="trunk"></div>
+            </div>
+            <div class="paper-tree" style="left:2260px; top:398px;">
+                <div class="crown" style="width:68px;height:60px;background:#8aa763;"></div><div class="trunk"></div>
+            </div>
+            <div class="paper-tree" style="left:2820px; top:384px;">
+                <div class="crown" style="width:84px;height:74px;background:#7f9c58;"></div><div class="trunk"></div>
+            </div>
+        </div>
+
+        <!-- 地面 / 风车 / 道具 -->
+        <div class="layer" id="layer-mid">
+            <div class="ground"></div>
+            <div class="path"></div>
+
+            <div class="windmill" style="left:370px; top:360px;">
+                <div class="tower"></div><div class="roof"></div><div class="door"></div>
+                <div class="blades" id="windmill-blades-1" style="left:30px; top:14px;"></div>
+            </div>
+            <div class="windmill" style="left:1460px; top:360px;">
+                <div class="tower"></div><div class="roof"></div><div class="door"></div>
+                <div class="blades" id="windmill-blades-2" style="left:30px; top:14px;"></div>
+            </div>
+
+            <div class="fence" style="left:760px; top:596px; width:520px;"></div>
+            <div class="fence" style="left:1980px; top:606px; width:460px;"></div>
+
+            <div class="mid-bush" style="left:180px; top:600px; width:110px; height:52px; background:#7f9c58;"></div>
+            <div class="mid-bush" style="left:1080px; top:622px; width:86px; height:42px; background:#8aa763;"></div>
+            <div class="mid-bush" style="left:2620px; top:610px; width:120px; height:56px; background:#7f9c58;"></div>
+        </div>
+
+        <!-- 花瓣层 -->
+        <div class="layer" id="layer-props"></div>
+
+        <!-- 人物层 -->
+        <div class="layer" id="layer-puppet">
+            <div id="n03-puppet">
+                <div class="puppet-body">
+                    <img class="part" id="n03-backing" src="assets/n03-backing.png" alt="">
+                    <img class="part" id="n03-legL" src="assets/n03-legL.png" alt="">
+                    <img class="part" id="n03-legR" src="assets/n03-legR.png" alt="">
+                    <img class="part" id="n03-torso" src="assets/n03-torso.png" alt="">
+                    <img class="part" id="n03-armL" src="assets/n03-armL.png" alt="">
+                    <img class="part" id="n03-armR" src="assets/n03-armR.png" alt="">
+                    <div id="n03-guitar">
+                        <!-- 吉他占位：纸艺色剪影 SVG（无正式素材） -->
+                        <svg width="264" height="212" viewBox="0 0 264 212">
+                            <g fill="#caa06a" stroke="#8c7456" stroke-width="3">
+                                <ellipse cx="86" cy="140" rx="58" ry="48"/>
+                                <ellipse cx="112" cy="102" rx="40" ry="34"/>
+                                <rect x="128" y="18" width="17" height="96" rx="4" transform="rotate(24 136 66)"/>
+                            </g>
+                            <circle cx="102" cy="118" r="17" fill="#8c7456"/>
+                            <g stroke="#8c7456" stroke-width="1.6" opacity=".65">
+                                <line x1="140" y1="26" x2="96" y2="128"/>
+                                <line x1="146" y1="30" x2="102" y2="132"/>
+                                <line x1="152" y1="34" x2="108" y2="136"/>
+                            </g>
+                        </svg>
+                    </div>
+                    <img class="part" id="n03-head" src="assets/n03-head.png" alt="">
+                </div>
+            </div>
+        </div>
+
+        <!-- 前景草丛 -->
+        <div class="layer" id="layer-foreground">
+            <svg class="fg-grass" width="3200" height="118" viewBox="0 0 3200 118" preserveAspectRatio="none">
+                <path d="M0,118 L0,64 L28,44 L44,66 L78,34 L96,62 L138,40 L156,68 L205,30 L224,64 L268,42 L288,70 L336,36 L356,66 L402,44 L420,70 L470,32 L492,66 L540,46 L560,72 L610,38 L630,68 L682,42 L702,70 L752,34 L774,66 L826,48 L846,72 L898,40 L918,68 L970,44 L990,70 L1042,36 L1064,66 L1114,46 L1134,72 L1186,38 L1206,68 L1258,42 L1278,70 L1330,34 L1352,66 L1402,48 L1422,72 L1474,40 L1494,68 L1546,44 L1566,70 L1618,36 L1640,66 L1690,46 L1710,72 L1762,38 L1782,68 L1834,42 L1854,70 L1906,34 L1928,66 L1978,48 L1998,72 L2050,40 L2070,68 L2122,44 L2142,70 L2194,36 L2216,66 L2266,46 L2286,72 L2338,38 L2358,68 L2410,42 L2430,70 L2482,34 L2504,66 L2554,48 L2574,72 L2626,40 L2646,68 L2698,44 L2718,70 L2770,36 L2792,66 L2842,46 L2862,72 L2914,38 L2934,68 L2986,42 L3006,70 L3058,34 L3080,66 L3130,48 L3150,72 L3200,44 L3200,118 Z" fill="#5f7a48"/>
+            </svg>
+        </div>
+    </div>
+
+    <!-- 歌词纸条 -->
+    <div id="lyrics-container"><div id="lyric-text"></div></div>
+
+    <!-- 底部控制条 -->
+    <div id="control-bar">
+        <button id="btn-play">▶</button>
+        <div id="progress-container"><div id="progress-fill"></div></div>
+        <div id="time-display">00:00 / 00:30</div>
+    </div>
+</div>
+
+<script>
+    // 页面脚手架：舞台等比缩放适配（不属于试点动画逻辑）
+    (function () {
+        var inner = document.getElementById('stage-inner');
+        var vp = document.getElementById('stage-viewport');
+        function fit() {
+            var s = Math.min(vp.clientWidth / 1280, vp.clientHeight / 760);
+            inner.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+        }
+        window.addEventListener('resize', fit);
+        fit();
+    })();
+</script>
+<script src="gemini-pilot.js"></script>
+</body>
+</html>
