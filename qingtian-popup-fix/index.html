@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>纸艺歌词舞台《晴天》- 立体书试点段 (00:00 - 00:28)</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body, html {
+            width: 100%; height: 100%; overflow: hidden;
+            background: #231e18;
+            font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        }
+
+        /* 3D立体书展示暗箱框架（沿用原稿骨架） */
+        #stage-frame {
+            position: absolute; left: 50%; top: 50%;
+            border: 18px solid #3c3022;
+            border-image: linear-gradient(135deg, #4d3d2c, #261c12) 18;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.65);
+            transform-origin: center center;
+        }
+        #stage-viewport {
+            position: relative; height: 720px;
+            overflow: hidden;
+            perspective: 1600px;
+            background-image: url('assets/page-paper.jpg');
+            background-size: 512px auto;
+        }
+
+        /* 3D 舞台核心容器 */
+        .stage-3d-world {
+            position: absolute; left: 0; top: 0;
+            width: 2100px; height: 720px;
+            transform-style: preserve-3d;
+            will-change: transform;
+        }
+
+        /* 纸页基座：真实底页纹理（papercraft-qingtian-page.jpg 右半幅草地+小径裁切） */
+        .book-base {
+            position: absolute; bottom: 0; left: 0;
+            width: 2100px; height: 340px;
+            background-image: url('assets/page-floor.jpg');
+            background-repeat: repeat-x;
+            background-size: auto 340px;
+            transform: rotateX(74deg);
+            transform-origin: bottom center;
+            box-shadow: inset 0 18px 34px rgba(50, 35, 20, 0.30);
+        }
+
+        .far-layer {
+            position: absolute; left: 0; top: 0;
+            width: 2100px; height: 720px;
+            transform-style: preserve-3d;
+            will-change: transform;
+        }
+
+        /* 铰链式翻折纸卡：初始平躺在页面上，popped-up 后立起 */
+        .pop-up-hinge {
+            position: absolute;
+            transform-style: preserve-3d;
+            transform-origin: bottom center;
+            transform: rotateX(80deg);
+            transition: transform 1.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            will-change: transform;
+        }
+        .pop-up-hinge.popped-up { transform: rotateX(0deg); }
+        .card-img {
+            width: 100%; height: 100%;
+            background-size: 100% 100%;
+            background-repeat: no-repeat;
+            filter: drop-shadow(3px 5px 6px rgba(45, 35, 25, 0.35)) drop-shadow(1px 1px 2px rgba(0,0,0,0.15));
+        }
+        .flip .card-img { transform: scaleX(-1); }
+
+        /* ===== 纸偶：642×1011 真画布同尺寸叠层，渲染高 288 单位（舞台高 40%） ===== */
+        .puppet-wrapper {
+            position: absolute;
+            width: 183px; height: 288px;
+            bottom: 69px; left: 0;
+            transform-style: preserve-3d;
+            transform-origin: bottom center;
+            will-change: transform;
+            z-index: 50;
+        }
+        .part-hinge {
+            position: absolute;
+            background-size: 100% 100%;
+            background-repeat: no-repeat;
+            will-change: transform;
+        }
+        /* 全画布件：642×1011 直接叠齐 */
+        .p-full { width: 183px; height: 288px; left: 0; top: 0; }
+        .p-backing { z-index: 1; }
+        .p-legL { z-index: 2; transform-origin: 48.3% 56.9%; }
+        .p-legR { z-index: 3; transform-origin: 65.6% 56.9%; }
+        .p-torso { z-index: 4; transform-origin: 53.0% 67.8%; }
+        .p-head  { z-index: 7; transform-origin: 52.6% 48.3%; }
+        /* 手臂件：474×889 画布按标定偏移 (98,58)×s 叠入，s=288/1011 */
+        .p-arm { width: 135px; height: 253.2px; left: 27.9px; top: 16.5px; }
+        .p-armL { z-index: 5; transform-origin: 40.7% 54.2%; }
+        .p-armR { z-index: 6; transform-origin: 65.4% 54.2%; }
+        .puppet-shadow {
+            position: absolute; z-index: 0;
+            width: 132px; height: 36px;
+            left: 25px; bottom: 16px;
+            background-image: url('assets/glow-gray.png');
+            background-size: 100% 100%;
+            opacity: 0.5;
+        }
+
+        /* 立体书拉线悬挂歌词纸牌 */
+        .lyrics-pull-tab {
+            position: absolute; top: -180px; left: 50%;
+            transform: translateX(-50%);
+            width: 640px;
+            display: flex; flex-direction: column; align-items: center;
+            transition: top 0.9s cubic-bezier(0.175, 0.885, 0.32, 1.25);
+            z-index: 200;
+        }
+        .lyrics-pull-tab.active { top: 42px; }
+        .pull-string { width: 3px; height: 45px; background: #968065; border-left: 1px dashed #6b553c; }
+        .pull-card {
+            background-image: url('assets/page-paper.jpg');
+            background-size: 512px auto;
+            background-color: #fbf6eb;
+            border: 3px solid #7d654a; border-radius: 6px;
+            padding: 14px 34px;
+            font-size: 22px; font-weight: 800; color: #433221;
+            letter-spacing: 2.5px; white-space: nowrap;
+            box-shadow: 0 12px 24px rgba(35, 25, 15, 0.32);
+            transform-origin: top center;
+            animation: cardboard-sway 4s ease-in-out infinite alternate;
+            text-shadow: 1px 1px 0px rgba(255,255,255,0.8);
+        }
+        @keyframes cardboard-sway {
+            0% { transform: rotate(-2.5deg); }
+            100% { transform: rotate(2.5deg); }
+        }
+
+        /* 风中花瓣：真实 petal.png 切片 */
+        .falling-petal {
+            position: absolute;
+            width: 30px; height: 28px;
+            background-image: url('assets/petal.png');
+            background-size: contain; background-repeat: no-repeat;
+            opacity: 0.9; pointer-events: none; z-index: 90;
+        }
+
+        /* 试点段进度控制面板（沿用原稿） */
+        .control-dock {
+            position: absolute; bottom: 25px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(246, 240, 226, 0.95);
+            border: 2px solid #856f54; border-radius: 32px;
+            padding: 12px 26px;
+            display: flex; align-items: center; gap: 18px;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+            z-index: 500;
+        }
+        .play-toggle {
+            background: #826a4e; color: #fff; border: none; border-radius: 50%;
+            width: 40px; height: 40px; cursor: pointer; font-size: 16px;
+            display: flex; align-items: center; justify-content: center;
+            transition: transform 0.2s, background 0.2s; flex: none;
+        }
+        .play-toggle:hover { transform: scale(1.08); background: #6a5338; }
+        .track-slot {
+            width: 380px; height: 8px; background: #dcd0b8;
+            border-radius: 4px; position: relative; cursor: pointer; flex: none;
+        }
+        .track-fill { height: 100%; width: 0%; background: #9b723a; border-radius: 4px; position: absolute; left: 0; top: 0; }
+        .time-badge { font-size: 13px; color: #4a3824; font-family: monospace; min-width: 88px; font-weight: bold; }
+        .mode-badge { font-size: 11px; background: #a38c6d; color: #fff; padding: 2px 8px; border-radius: 10px; font-weight: bold; white-space: nowrap; }
+    </style>
+</head>
+<body>
+
+    <div id="stage-frame">
+    <div id="stage-viewport">
+        <div class="stage-3d-world" id="world-root">
+
+            <!-- 纸页基座（真实底页纹理） -->
+            <div class="book-base"></div>
+
+            <!-- 远景层（轻视差）：远山 / 太阳 / 云 / 彩虹，全部 atlas 真切片 -->
+            <div class="far-layer" id="far-layer">
+                <div class="pop-up-hinge" style="left:-30px; bottom:92px; width:640px; aspect-ratio:502/355;"><div class="card-img" style="background-image:url('assets/mountains.png')"></div></div>
+                <div class="pop-up-hinge flip" style="left:1330px; bottom:92px; width:640px; aspect-ratio:502/355;"><div class="card-img" style="background-image:url('assets/mountains.png')"></div></div>
+                <div class="pop-up-hinge" style="left:240px; bottom:452px; width:148px; aspect-ratio:334/327;"><div class="card-img" style="background-image:url('assets/sun.png')"></div></div>
+                <div class="pop-up-hinge" style="left:760px; bottom:492px; width:230px; aspect-ratio:368/224;"><div class="card-img" style="background-image:url('assets/cloud.png')"></div></div>
+                <div class="pop-up-hinge" style="left:1560px; bottom:520px; width:270px; aspect-ratio:368/224;"><div class="card-img" style="background-image:url('assets/cloud.png')"></div></div>
+                <div class="pop-up-hinge" style="left:1240px; bottom:300px; width:380px; aspect-ratio:470/278;"><div class="card-img" style="background-image:url('assets/rainbow.png')"></div></div>
+            </div>
+
+            <!-- 中景：校园纸卡，全部 atlas 真切片 -->
+            <div class="pop-up-hinge" style="left:40px; bottom:92px; width:175px; aspect-ratio:304/351; z-index:5;"><div class="card-img" style="background-image:url('assets/pine.png')"></div></div>
+            <div class="pop-up-hinge" style="left:290px; bottom:92px; width:170px; aspect-ratio:317/241; z-index:4;"><div class="card-img" style="background-image:url('assets/shrub.png')"></div></div>
+            <div class="pop-up-hinge" style="left:430px; bottom:92px; width:300px; aspect-ratio:385/451; z-index:4;"><div class="card-img" style="background-image:url('assets/school.png')"></div></div>
+            <div class="pop-up-hinge" style="left:600px; bottom:92px; width:210px; aspect-ratio:434/366; z-index:6;"><div class="card-img" style="background-image:url('assets/arch.png')"></div></div>
+            <div class="pop-up-hinge" style="left:830px; bottom:92px; width:205px; aspect-ratio:307/384; z-index:5;"><div class="card-img" style="background-image:url('assets/blossom-tree.png')"></div></div>
+            <div class="pop-up-hinge" style="left:1080px; bottom:92px; width:350px; aspect-ratio:485/392; z-index:4;"><div class="card-img" style="background-image:url('assets/gate.png')"></div></div>
+            <div class="pop-up-hinge" style="left:1380px; bottom:92px; width:320px; aspect-ratio:436/280; z-index:3;"><div class="card-img" style="background-image:url('assets/fence.png')"></div></div>
+            <div class="pop-up-hinge" style="left:1500px; bottom:92px; width:225px; aspect-ratio:384/300; z-index:5;"><div class="card-img" style="background-image:url('assets/swing.png')"></div></div>
+            <div class="pop-up-hinge" style="left:1760px; bottom:92px; width:165px; aspect-ratio:317/241; z-index:4;"><div class="card-img" style="background-image:url('assets/shrub.png')"></div></div>
+            <div class="pop-up-hinge flip" style="left:1900px; bottom:92px; width:165px; aspect-ratio:304/351; z-index:5;"><div class="card-img" style="background-image:url('assets/pine.png')"></div></div>
+            <div class="pop-up-hinge" style="left:770px; bottom:90px; width:78px; aspect-ratio:252/300; z-index:6;"><div class="card-img" style="background-image:url('assets/backpack.png')"></div></div>
+            <div class="pop-up-hinge" style="left:950px; bottom:88px; width:185px; aspect-ratio:368/241; z-index:6;"><div class="card-img" style="background-image:url('assets/bicycle.png')"></div></div>
+            <div class="pop-up-hinge" style="left:1010px; bottom:90px; width:44px; aspect-ratio:93/284; z-index:6;"><div class="card-img" style="background-image:url('assets/lamp.png')"></div></div>
+
+            <!-- 核心纸偶：n03 真分层（同画布叠齐 + 手臂标定偏移） -->
+            <div class="puppet-wrapper" id="puppet-container">
+                <div class="puppet-shadow"></div>
+                <div class="part-hinge p-full p-backing" style="background-image:url('assets/n03-backing.png')"></div>
+                <div class="part-hinge p-full p-legL" id="p-legL" style="background-image:url('assets/n03-legL.png')"></div>
+                <div class="part-hinge p-full p-legR" id="p-legR" style="background-image:url('assets/n03-legR.png')"></div>
+                <div class="part-hinge p-full p-torso" id="p-torso" style="background-image:url('assets/n03-torso.png')"></div>
+                <div class="part-hinge p-arm p-armL" id="p-armL" style="background-image:url('assets/n03-armL.png')"></div>
+                <div class="part-hinge p-arm p-armR" id="p-armR" style="background-image:url('assets/n03-armR.png')"></div>
+                <div class="part-hinge p-full p-head" id="p-head" style="background-image:url('assets/n03-head.png')"></div>
+            </div>
+
+            <!-- 近景：花丛 / 草丛 / 小黄花，全部 atlas 真切片 -->
+            <div class="pop-up-hinge" style="left:210px; bottom:44px; width:115px; aspect-ratio:250/210; z-index:60;"><div class="card-img" style="background-image:url('assets/grass.png')"></div></div>
+            <div class="pop-up-hinge" style="left:500px; bottom:40px; width:250px; aspect-ratio:468/280; z-index:60;"><div class="card-img" style="background-image:url('assets/flowers.png')"></div></div>
+            <div class="pop-up-hinge" style="left:700px; bottom:46px; width:52px; aspect-ratio:203/317; z-index:61;"><div class="card-img" style="background-image:url('assets/flower.png')"></div></div>
+            <div class="pop-up-hinge" style="left:1180px; bottom:42px; width:125px; aspect-ratio:250/210; z-index:60;"><div class="card-img" style="background-image:url('assets/grass.png')"></div></div>
+            <div class="pop-up-hinge" style="left:1420px; bottom:46px; width:46px; aspect-ratio:151/228; z-index:61;"><div class="card-img" style="background-image:url('assets/flower-b.png')"></div></div>
+            <div class="pop-up-hinge flip" style="left:1620px; bottom:40px; width:230px; aspect-ratio:468/280; z-index:60;"><div class="card-img" style="background-image:url('assets/flowers.png')"></div></div>
+            <div class="pop-up-hinge" style="left:1830px; bottom:44px; width:110px; aspect-ratio:250/210; z-index:60;"><div class="card-img" style="background-image:url('assets/grass.png')"></div></div>
+
+        </div>
+
+        <!-- 悬挂歌词纸牌：只在真词段落出现 -->
+        <div class="lyrics-pull-tab" id="lyrics-tab">
+            <div class="pull-string"></div>
+            <div class="pull-card" id="lyric-text"></div>
+        </div>
+
+        <!-- 试点控制条 -->
+        <div class="control-dock">
+            <button class="play-toggle" id="btn-play">▶</button>
+            <div class="track-slot" id="track-slot"><div class="track-fill" id="track-fill"></div></div>
+            <div class="time-badge" id="time-badge">00:00 / 00:28</div>
+            <div class="mode-badge" id="mode-display">立体书展开</div>
+        </div>
+    </div>
+    </div>
+
+    <script src="popup-fix.js"></script>
+</body>
+</html>
