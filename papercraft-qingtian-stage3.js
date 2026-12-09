@@ -508,6 +508,49 @@ let petalLife = null;
   petalLife.reset(new T.Vector3(GATE.x - 2, 0, GATE.z + 1));
 }
 
+// ================= v4 道具：纸石子（主歌一踢石子）+ 前景转场纸片（段落因果衔接，禁硬切） =================
+const pebble = (() => {
+  const paint = (P) => { P.fill('#9a8d76'); P.draw((gg) => { const { box } = P; gg.fillStyle = 'rgba(70,58,40,0.35)'; gg.beginPath(); gg.ellipse(box.x0 + box.w * 0.38, box.y0 + box.h * 0.40, box.w * 0.16, box.h * 0.13, 0.4, 0, 7); gg.fill(); }); P.innerShade('#5d5148', { alpha: 0.3, blurPx: 3 }); };
+  const m = makeCard(circlePts(0.17, 18), { paint, paper: H.paper, seed: 151, pxPerUnit: 40 });
+  m.position.set(-4.55, 0.10, -0.55); m.castShadow = false; H.scene.add(m);
+  return m;
+})();
+function drivePebble(t) {
+  if (t < 38.55 || t > 42) { if (t < 38.55) { pebble.position.set(-4.55, 0.10, -0.55); pebble.rotation.z = 0; } return; }
+  const k = clampN((t - 38.55) / 0.95, 0, 1), e = 1 - Math.pow(1 - k, 2);
+  pebble.position.set(-4.55 - e * 1.85, 0.10 + Math.abs(Math.sin(k * Math.PI * 2.2)) * 0.09 * (1 - k), -0.55 + e * 0.38);
+  pebble.rotation.z = -e * 5.2;
+}
+const gust = { cards: [], active: false, t0: 0, ax: 0, az: 0 };
+{
+  const cols = [C.petal, C.petalDeep, '#f0bcc8', C.leaf, C.flower];
+  for (let i = 0; i < 12; i++) {
+    const m = makeCard(P2.shape.rect(0.34, 0.24), { paint: (P) => { P.fill(cols[i % cols.length]); P.innerShade('rgba(90,60,30,0.35)', { alpha: 0.25, blurPx: 2 }); }, paper: H.paper, seed: 160 + i, pxPerUnit: 28 });
+    m.visible = false; m.castShadow = false;
+    m.userData = { ph: i * 1.37, dy: (i % 4) * 0.55, dz: (i % 3 - 1) * 0.8, spin: 1.5 + (i % 5) * 0.7 };
+    H.scene.add(m); gust.cards.push(m);
+  }
+}
+let gustSeg = -1, gustPrevT = 0;
+function driveGust(ht, dt) {
+  if (gustPrevT < 226 && songT >= 226 && (!Q.has('cap') || Q.has('gust'))) { gust.active = true; gust.t0 = ht; gust.ax = 6.5; gust.az = 0.5; for (const m of gust.cards) m.visible = true; }
+  gustPrevT = songT;
+  const si = Math.max(0, segAt(songT));
+  if (gustSeg !== si) { // 段落切换：前景纸片掠过作因果衔接（含 226 雨转晴点单独触发）
+    if (gustSeg !== -1 && (!Q.has('cap') || Q.has('gust'))) { gust.active = true; gust.t0 = ht; const an = LYRIC_ANCHORS[si] || [0, -2]; gust.ax = an[0] - 4.5; gust.az = an[1] + 1; for (const m of gust.cards) m.visible = true; }
+    gustSeg = si;
+  }
+  if (!gust.active) return;
+  const k = (ht - gust.t0) / 1.15;
+  if (k >= 1) { gust.active = false; for (const m of gust.cards) m.visible = false; return; }
+  for (const m of gust.cards) {
+    const u = m.userData;
+    m.position.set(gust.ax + k * 8.5 + Math.sin(u.ph) * 0.7, 0.7 + u.dy + Math.sin(k * Math.PI) * (1.0 + (u.ph % 1) * 0.5), gust.az + u.dz);
+    m.rotation.z += dt * u.spin; m.rotation.x += dt * u.spin * 0.6;
+    const sc = Math.sin(Math.min(1, k) * Math.PI); m.scale.setScalar(0.4 + 0.6 * sc);
+  }
+}
+
 // ================= 配角 standee（原 stage 机制不动：n07 窗边 / n12 车棚，常驻点缀） =================
 const actors = {};   // key -> { card }
 function loadActor(key, file, hx, hz) {
@@ -544,7 +587,9 @@ function charTrackV3(keys) {
     const x = lerpN(a[1], b[1], e), vis = lerpN(a[5], b[5], e);
     const face = t >= b[0] - 0.001 ? b[2] : a[2];
     const feetY = lerpN(a[3], b[3], e), scale = lerpN(a[4], b[4], e);
-    if (prevX !== null && vis > 0.5) phase += Math.abs(x - prevX) / 150 * Math.PI * 2;
+    // 步相位（v4 活化）：步幅与脚程对齐——每步 π、步长 = 2·腿长·sin(7°) ≈ 10.05px（n03 腿长 1.03u）；
+    // 步频上限封顶（最短 0.28s/步），治旧版 phase/150 的 ×2–×12 脚下打滑。慢速漂移段按距离走（步慢但不滑）。
+    if (prevX !== null && vis > 0.5) phase += Math.min(Math.abs(x - prevX) / 10.05 * Math.PI, Math.PI * 0.05 / 0.28);
     prevX = x;
     tab[i * 4] = x; tab[i * 4 + 1] = phase; tab[i * 4 + 2] = vis;
     tab[i * 4 + 3] = (Math.abs(b[1] - a[1]) > 6 && raw > 0.02 && raw < 0.98 && vis > 0.5) ? 1 : 0;
@@ -630,7 +675,7 @@ const RIG_DEFS = {
       { f: 'n03-backing.png', z: -0.055 },
       { f: 'n03-legR.png', z: -0.028, pivot: [0.6386, 0.6311], part: 'legR' },
       { f: 'n03-legL.png', z: 0.014, pivot: [0.5078, 0.6311], part: 'legL' },
-      { f: 'n03-torso.png', z: 0.042, shadow: true },
+      { f: 'n03-torso.png', z: 0.042, pivot: [0.5014, 0.6311], part: 'torso', shadow: true },
       { f: 'n03-head.png', z: 0.07, pivot: [0.5016, 0.4550], part: 'head', shadow: true },
     ] },
   boy: { H: 3.311, anchorX: 0.5470, feetY: 0.9214, track: boyTrack, head: boyHead, crouch: boyCrouch, idlePh: 2.1, hop: null,
@@ -656,6 +701,86 @@ const RIG_Z = {
   n08: poseTrackV3([[0, 0.6], [59, 0.6], [64, 0.9], [72, 0.9], [73.8, -5.0], [130, -5.0], [156, 0.2], [189, 0.2], [190.4, -5.0], [247, -5.0], [248.4, 0.6], [269, 0.6]]),
   n16: () => -2.0,
 };
+// ================= v4 活化层（DS/Gemini 评审定版，2026-12-09 晚） =================
+// 总定调：人物姿态 12fps 纸偶定格（poseT 量化），世界与镜头保持顺滑；重量/停顿/惯性；
+// 头领身随（头晚 2 帧）、步点踩拍（步幅=脚程、步频 0.28–0.6s/步窗口）、脸不变。
+const POSE_FPS = 12;
+const poseTOf = (t) => Math.floor(t * POSE_FPS) / POSE_FPS;
+const bell01 = (t, a, b) => { const k = clampN((t - a) / Math.max(0.001, b - a), 0, 1); return k * k * (3 - 2 * k); };
+const winEnv = (t, a, b, c, d) => bell01(t, a, b) * (1 - bell01(t, c, d)); // 升-保持-落 窗口包络
+// 进出场四类（定版 §5：统一沉降+压扁翻面全废；翻面只保留作转身机制）
+// 窗口 [t0,t1] 内人物从 (dx,dz) 偏移处就位：hinge=脚铰链立起（deg 为起始后仰角）、walk=迈步就位（强制步相位）
+const ENTRIES = {
+  girl: [
+    { t0: 13.6, t1: 15.2, type: 'hinge', dx: 0, dz: 0 },
+    { t0: 70.6, t1: 72.4, type: 'walkout', dx: -2.4, dz: -0.6 },
+    { t0: 72.6, t1: 75.2, type: 'gate', dx: 1.35, dz: -3.0 },
+    { t0: 128.4, t1: 130.2, type: 'walkout', dx: 2.2, dz: -0.6 },
+    { t0: 154.6, t1: 157.6, type: 'walkin', dx: -2.8, dz: -1.2 },
+    { t0: 187.6, t1: 189.2, type: 'walkout', dx: -2.2, dz: -0.4 },
+    { t0: 189.4, t1: 192.0, type: 'gate', dx: 1.35, dz: -3.0 },
+    { t0: 245.8, t1: 247.4, type: 'walkout', dx: 2.4, dz: -0.4 },
+  ],
+  boy: [
+    { t0: 13.6, t1: 15.2, type: 'hinge', dx: 0, dz: 0 },
+    { t0: 70.6, t1: 72.4, type: 'walkout', dx: 2.4, dz: -0.6 },
+    { t0: 72.6, t1: 75.2, type: 'gate', dx: -1.35, dz: -3.0 },
+    { t0: 128.4, t1: 130.2, type: 'walkout', dx: -2.2, dz: -0.6 },
+    { t0: 154.6, t1: 157.6, type: 'walkin', dx: 2.8, dz: -0.8 },
+    { t0: 187.6, t1: 189.2, type: 'walkout', dx: 2.2, dz: -0.4 },
+    { t0: 189.4, t1: 192.0, type: 'gate', dx: -1.35, dz: -3.0 },
+    { t0: 245.8, t1: 247.4, type: 'walkout', dx: -2.0, dz: -0.4 },
+    { t0: 247.4, t1: 250.0, type: 'walkin', dx: -3.0, dz: -0.6 },
+  ],
+  n08: [
+    { t0: 13.8, t1: 15.4, type: 'hinge', dx: 0, dz: 0 },
+    { t0: 70.6, t1: 72.4, type: 'walkout', dx: -2.0, dz: -0.5 },
+    { t0: 72.9, t1: 75.6, type: 'gate', dx: 1.9, dz: -3.2 },
+    { t0: 128.4, t1: 130.2, type: 'walkout', dx: 2.0, dz: -0.5 },
+    { t0: 154.6, t1: 157.6, type: 'walkin', dx: -2.4, dz: -0.6 },
+    { t0: 187.6, t1: 189.2, type: 'walkout', dx: -2.0, dz: -0.4 },
+    { t0: 189.7, t1: 192.4, type: 'gate', dx: 1.9, dz: -3.2 },
+    { t0: 245.8, t1: 247.4, type: 'walkout', dx: 1.8, dz: -0.4 },
+    { t0: 247.4, t1: 250.0, type: 'walkin', dx: 2.6, dz: -0.6 },
+  ],
+  n16: [
+    { t0: 72.4, t1: 75.0, type: 'curtain', dx: 1.3, dz: -1.6 },
+    { t0: 128.4, t1: 130.2, type: 'walkout', dx: 1.8, dz: -0.8 },
+    { t0: 189.0, t1: 191.6, type: 'curtain', dx: 1.3, dz: -1.6 },
+    { t0: 245.8, t1: 247.4, type: 'walkout', dx: 1.8, dz: -0.6 },
+  ],
+};
+function entryAt(list, t) {
+  for (const e of list) if (t >= e.t0 && t <= e.t1) {
+    const raw = (t - e.t0) / (e.t1 - e.t0);
+    const inout = e.type === 'walkout';
+    const k = inout ? raw * raw * (3 - 2 * raw) : 1 - Math.pow(1 - raw, 3); // 入场快到慢（带落点），出场匀加速离场
+    return { e, k: inout ? k : raw, settle: inout ? 0 : k };
+  }
+  return null;
+}
+// 附加表演层（不改既有 track 数据，在其上叠加段落记忆点动作）
+// 秋千三推（主歌一，对齐歌词行 1–2 词眼）：推的时刻与女孩 pitch/lean + 秋千摆幅包络
+const SWING_PUSHES = [21.3, 24.4, 27.2];
+const pushEnvAt = (t) => { let v = 0; for (const tp of SWING_PUSHES) if (t >= tp && t < tp + 1.6) v = Math.max(v, Math.sin((t - tp) / 1.6 * Math.PI)); return v; };
+const swingBoostAt = (t) => { let v = 0; for (const tp of SWING_PUSHES) if (t >= tp) v = Math.max(v, Math.exp(-(t - tp) * 0.55)); return v; };
+// 头部附加朝向（对望/错身/对望 hold）：[key, t0, t1, t2, t3, deg]（winEnv 包络 × deg）
+const ADD_HEAD = [
+  ['girl', 65.8, 67.0, 70.5, 71.8, 4.5], ['boy', 65.8, 67.0, 70.5, 71.8, -3.5],   // 预副歌·窗边对望 hold
+  ['girl', 99.5, 101, 105, 107, 3.0], ['boy', 99.5, 101, 105, 107, -3.0],          // 副歌·校门口错身前对望
+  ['girl', 178.5, 180, 185, 187, 3.0], ['boy', 178.5, 180, 185, 187, -3.0],        // 主歌二·窗边同望
+];
+const addHeadAt = (key, t) => { let v = 0; for (const [k, a, b, c, d, deg] of ADD_HEAD) if (k === key) v += winEnv(t, a, b, c, d) * deg; return v; };
+// 位置附加（错身：副歌 t100–114 两人向对方挪步再错开）
+const ADD_POS = [
+  ['girl', 99.5, 103, 110, 114, -0.85, 0], ['boy', 103, 107, 110, 114, 0.6, 0],
+];
+const addPosAt = (key, t) => { let dx = 0, dz = 0; for (const [k, a, b, c, d, ex, ez] of ADD_POS) if (k === key) { const w = winEnv(t, a, b, c, d); dx += w * ex; dz += w * ez; } return [dx, dz]; };
+// 全员抬头（副歌再现·雨转晴 228–240 看太阳/虹）
+const lookupAt = (t) => winEnv(t, 227, 230, 236, 240);
+// 尾奏告别（男主回身鞠躬，对齐其 head track 255–264 的远望键）
+const farewellAt = (t) => winEnv(t, 254.8, 256.2, 257.8, 259.2);
+
 const rigs = {}; let rigsBuilt = 0;
 function buildRig(key, def) {
   const root = new T.Group();   // 世界位（x/z/沉降）
@@ -691,42 +816,94 @@ function buildRig(key, def) {
 }
 for (const k in RIG_DEFS) buildRig(k, RIG_DEFS[k]);
 const DEG = Math.PI / 180;
+// 步态曲线（定版 §4）：一步内 抬腿(swing)→踩实保持(plant hold)→蹬地(stance)，非正弦
+function stepCurve(u) {
+  if (u < 0.36) { const k = u / 0.36, e = 1 - Math.pow(1 - k, 3); return -1 + 2 * e; }
+  if (u < 0.55) return 1;
+  const k = (u - 0.55) / 0.45; return 1 - 2 * (k * k * (3 - 2 * k));
+}
+// 重心起伏：每步一次沉浮，落脚点附近有平台（踩实 hold），幅度 0.03（DS 0.02–0.04）
+function bobCurve(u) {
+  if (u < 0.14) return 0;
+  if (u > 0.86) return 0;
+  return Math.sin((u - 0.14) / 0.72 * Math.PI);
+}
 function driveRigs(ht, dt, capMode) {
+  const poseT = poseTOf(songT);            // 人物姿态 12fps 定格时钟
+  const lagT = poseTOf(songT - 1 / 6);     // 头晚 2 帧（12fps×2）
   for (const key in rigs) {
-    const rig = rigs[key]; if (!rig.W) continue;
+    const rig = rigs[key]; if (!rig.W || rig.pending > 0) continue; // 部件图异步加载，未齐时 pivots 不全，整只跳过
     const def = rig.def;
-    const s = sampleTrackV3(def.track, songT);
+    const s = sampleTrackV3(def.track, poseT);
+    const ent = entryAt(ENTRIES[key] || [], songT);
     rig.visSm = capMode ? s.vis : rig.visSm + (s.vis - rig.visSm) * Math.min(1, dt * 2.2);
-    rig.root.visible = rig.visSm > 0.02;
+    rig.root.visible = rig.visSm > 0.02 || !!ent;
     if (!rig.root.visible) continue;
-    rig.root.position.set((s.x - 750) / 40, -11 * (1 - rig.visSm), RIG_Z[key](songT));
-    // 翻面：0.16s smoothstep 压扁过渡（v2 已验口径；时钟用 ht，暂停不冻在半途）
+    // ---- 位置：track 基准 + 进出场偏移 + 附加调度（错身） ----
+    let ox = (s.x - 750) / 40, oz = RIG_Z[key](poseT), oy = -11 * (1 - rig.visSm), hingeDeg = 0, squash = 0;
+    const inWin = !!ent;
+    if (ent) {
+      const { e } = ent;
+      if (e.type === 'walkout') { ox += e.dx * ent.k; oz += e.dz * ent.k; oy = -0.55 * ent.k * ent.k; }
+      else if (e.type === 'hinge') {
+        const raw = clampN((songT - e.t0) / (e.t1 - e.t0), 0, 1), ec = 1 - Math.pow(1 - raw, 3);
+        hingeDeg = -78 * (1 - ec); oy = 0;
+        if (raw > 0.78) squash = Math.sin((raw - 0.78) / 0.22 * Math.PI) * 0.05; // 落地压扁一帧（纸的重量）
+      } else { const off = 1 - ent.settle; ox += e.dx * off; oz += e.dz * off; oy = -0.55 * off * off; }
+    }
+    const [apx, apz] = addPosAt(key, poseT); ox += apx; oz += apz;
+    rig.root.position.set(ox, oy, oz);
+    // ---- 转身（压扁翻面只作转身机制保留，时钟走 poseT 定格） ----
     if (capMode) { rig.fx = s.face; rig.faceTgt = s.face; }
     else {
-      if (s.face !== rig.faceTgt) { rig.flipFrom = rig.fx; rig.faceTgt = s.face; rig.flipT0 = ht; }
-      const fk = clampN((ht - rig.flipT0) / 0.16, 0, 1);
+      if (s.face !== rig.faceTgt) { rig.flipFrom = rig.fx; rig.faceTgt = s.face; rig.flipT0 = poseT; }
+      const fk = clampN((poseT - rig.flipT0) / 0.16, 0, 1);
       rig.fx = lerpN(rig.flipFrom, rig.faceTgt, fk * fk * (3 - 2 * fk));
     }
-    rig.flipG.scale.set(rig.fx * s.scale, s.scale, s.scale);
-    const sw = Math.sin(s.phase);
-    const hopW = def.hop ? -def.hop(songT) / 108 : 0;
-    rig.bobG.position.y = (s.walking ? Math.abs(Math.sin(s.phase)) * 0.0315 : Math.sin(ht * 1.7 + def.idlePh) * 0.0074) + hopW;
-    let leanDeg = s.walking ? sw * 1.1 : Math.sin(ht * 0.9 + def.idlePh) * 0.5;
-    let headDeg = def.head(songT) + (s.walking ? sw * 1.6 : Math.sin(ht * 0.8 + def.idlePh) * 1.1);
-    if (key === 'girl' && songT > 23 && songT < 28.5) { // 推秋千同步（v2 口径，摆相位与 stage 秋千同源 ht）
-      const swingDegNow = Math.sin(ht * 1.35) * 14.9 * swingAt(songT);
-      headDeg += swingDegNow * 0.12; leanDeg += swingDegNow * 0.16;
+    // 尾奏告别：男主在 254.8–259.2 回身（借转身机制）+ 鞠躬
+    let faceMul = rig.fx;
+    if (key === 'boy') { const fw = farewellAt(songT); if (fw > 0) faceMul = lerpN(rig.fx, 1, Math.min(1, fw * 1.6)); }
+    rig.flipG.scale.set(faceMul * s.scale, s.scale * (1 - squash), s.scale);
+    // ---- 步态：强制步（进出场走位）与 track 步共用相位/曲线 ----
+    const forced = ent && ent.e.type !== 'hinge';
+    const walking = s.walking || forced;
+    const phase = forced ? (songT - ent.e.t0) * Math.PI / 0.45 : s.phase;
+    const uStep = ((phase / Math.PI) % 1 + 1) % 1;
+    const sw = Math.sin(phase);
+    const hopW = def.hop ? -def.hop(poseT) / 108 : 0;
+    const bobAmp = key === 'n08' ? 0.036 : 0.03;
+    rig.bobG.position.y = (walking ? bobCurve(uStep) * bobAmp : Math.sin(poseT * 1.7 + def.idlePh) * 0.0074) + hopW;
+    rig.bobG.scale.y = 1 - (walking ? (1 - bobCurve(uStep)) * 0.012 : 0);
+    // ---- 姿态通道：髋滚转（步）/ 肩髋反相（女孩 torso 支点）/ 头（晚 2 帧采样 + 附加朝向） ----
+    const crouch = def.crouch ? def.crouch(poseT) : 0;
+    let leanDeg = walking ? sw * 2.4 : Math.sin(poseT * 0.9 + def.idlePh) * 0.5;   // 髋滚转 2–3°
+    let pitchDeg = (walking ? 2.6 : 0) + crouch * 5.0;                            // 前倾：步行/躲雨
+    let headDeg = def.head(lagT) + addHeadAt(key, poseT) + (walking ? Math.sin(phase - 0.5) * 1.6 : Math.sin(poseT * 0.8 + def.idlePh) * 1.1);
+    // 秋千三推：推窗内女孩前倾发力 + 头随；摆幅包络在 onStep 叠加
+    if (key === 'girl') {
+      const pe = pushEnvAt(songT);
+      if (pe > 0) { pitchDeg += pe * 9; leanDeg += pe * 2.2; headDeg += pe * 3; }
+      if (songT > 23 && songT < 28.5) { const swingDegNow = Math.sin(ht * 1.35) * 14.9 * swingAt(songT); headDeg += swingDegNow * 0.12; leanDeg += swingDegNow * 0.16; }
+      // 踢石子（t≈38.6，正走过石子位）：右腿摆幅一帧放大
+      if (songT > 38.2 && songT < 39.4) rig.kickEnv = Math.sin((songT - 38.2) / 1.2 * Math.PI); else rig.kickEnv = 0;
     }
-    const crouch = def.crouch ? def.crouch(songT) : 0;
+    // 全员抬头（雨转晴）与男主告别鞠躬
+    const lk = lookupAt(songT); if (lk > 0) { pitchDeg -= lk * 5.5; headDeg -= lk * 2.5; }
+    if (key === 'boy') { const fw = farewellAt(songT); if (fw > 0) { pitchDeg += fw * 11; headDeg += fw * 4; } }
     rig.leanG.rotation.z = -leanDeg * DEG;
+    rig.leanG.rotation.x = hingeDeg * DEG + pitchDeg * DEG;
     rig.leanG.scale.y = 1 - crouch * 0.055;
     rig.leanG.position.y = -crouch * 0.083;
-    // 腿摆（仅 n03 有腿件）：目标 ±5.5°，轻平滑去单帧跳变
-    const legTgt = s.walking ? sw * 5.5 : 0;
-    rig.legSm = capMode ? legTgt : rig.legSm + (legTgt - rig.legSm) * Math.min(1, dt * 12);
-    if (rig.pivots.legL) rig.pivots.legL.rotation.z = -rig.legSm * DEG;
-    if (rig.pivots.legR) rig.pivots.legR.rotation.z = rig.legSm * DEG;
-    if (rig.pivots.head) rig.pivots.head.rotation.z = -headDeg * DEG;
+    // ---- 腿（仅 n03）：±7° 上限、stepCurve 非正弦；无腿件角色靠 bob/滚转/前倾演步 ----
+    rig.walkSm = capMode ? (walking ? 1 : 0) : clampN((rig.walkSm || 0) + ((walking ? 1 : 0) - (rig.walkSm || 0)) * Math.min(1, dt * 7), 0, 1);
+    if (rig.pivots.legL) {
+      const amp = 7 * (1 + (rig.kickEnv || 0) * 0.7) * rig.walkSm;
+      rig.pivots.legL.rotation.z = -stepCurve(uStep) * amp * DEG;
+      rig.pivots.legR.rotation.z = -stepCurve(((uStep + 0.5) % 1)) * amp * DEG;
+    }
+    // 肩髋反相：女孩 torso 支点反滚；其余角色用头反滚代偿
+    if (rig.pivots.torso) rig.pivots.torso.rotation.z = (walking ? -sw * 1.8 : 0) * DEG;
+    if (rig.pivots.head) rig.pivots.head.rotation.z = -(headDeg + (walking && !rig.pivots.torso ? -sw * 1.6 : 0)) * DEG;
   }
 }
 
@@ -740,12 +917,12 @@ if (swingPivot) swingPivot.traverse((o) => { if (o.isMesh) o.castShadow = true; 
 // ================= 时间轴（近似，approximate；圣经 §5 段落 cue 表） =================
 const SEGS = [
   { t0: 0,   t1: 14,  name: '前奏 · 回忆框',   cam: { t: [0, 2.0, -5], d: 47, p: 44, az: 0 },      mood: 'sunny' },
-  { t0: 14,  t1: 59,  name: '主歌一 · 秋千花圃', cam: { t: [0.5, 1.6, -2.5], d: 25, p: 40, az: -0.05 }, mood: 'sunny', moodLate: 'cloudy', moodLateAt: 50 },
-  { t0: 59,  t1: 72,  name: '预副歌 · 教室窗',  cam: { t: [-10.6, 2.2, -0.5], d: 17.5, p: 42, az: 0.04 }, mood: 'cloudy', moodLate: 'rain', moodLateAt: 64 },
-  { t0: 72,  t1: 129, name: '副歌 · 校门口雨幕', cam: { t: [12.2, 2.0, -4.5], d: 23, p: 43, az: 0, push: 4 }, mood: 'rain' },
-  { t0: 129, t1: 156, name: '间奏 · 空窗',     cam: { t: [-10.8, 2.4, -0.5], d: 19, p: 44, az: -0.03 }, mood: 'rain', moodLate: 'cloudy', moodLateAt: 141 },
-  { t0: 156, t1: 188, name: '主歌二 · 窗边操场', cam: { t: [-5.5, 1.8, -1.5], d: 23, p: 41, az: 0.03 }, mood: 'cloudy' },
-  { t0: 188, t1: 246, name: '副歌再现 · 雨转晴', cam: { t: [12.2, 2.0, -4.5], d: 23, p: 43, az: 0, push: 4 }, mood: 'rain', moodLate: 'clearing', moodLateAt: 226 },
+  { t0: 14,  t1: 59,  name: '主歌一 · 秋千花圃', cam: { t: [0.2, 1.6, -2.2], d: 19.5, p: 40, az: -0.05 }, mood: 'sunny', moodLate: 'cloudy', moodLateAt: 50 },
+  { t0: 59,  t1: 72,  name: '预副歌 · 教室窗',  cam: { t: [-11.3, 2.2, -0.5], d: 16, p: 42, az: 0.04 }, mood: 'cloudy', moodLate: 'rain', moodLateAt: 64 },
+  { t0: 72,  t1: 129, name: '副歌 · 校门口雨幕', cam: { t: [12.2, 2.0, -4.5], d: 19.5, p: 43, az: 0, push: 3 }, mood: 'rain' },
+  { t0: 129, t1: 156, name: '间奏 · 空窗',     cam: { t: [-10.8, 2.4, -0.5], d: 25, p: 47, az: -0.03 }, mood: 'rain', moodLate: 'cloudy', moodLateAt: 141 },
+  { t0: 156, t1: 188, name: '主歌二 · 窗边操场', cam: { t: [-5.5, 1.8, -1.5], d: 19, p: 41, az: 0.03 }, mood: 'cloudy' },
+  { t0: 188, t1: 246, name: '副歌再现 · 雨转晴', cam: { t: [12.2, 2.0, -4.5], d: 19.5, p: 43, az: 0, push: 3 }, mood: 'rain', moodLate: 'clearing', moodLateAt: 226 },
   { t0: 246, t1: 269, name: '尾奏 · 放晴',     cam: { t: [0, 2.0, -5], d: 47, p: 44, az: 0 },      mood: 'clearing', moodLate: 'sunny', moodLateAt: 252 },
 ];
 const segAt = (t) => SEGS.findIndex((s) => t >= s.t0 && t < s.t1);
@@ -769,7 +946,7 @@ const LYRICS = [
   [230.0, 238.0, '好不容易 又能再多爱一天', 6], [238.0, 246.0, '但故事的最后 你好像还是说了拜拜', 6],
 ];
 // 歌词锚点（圣经 §6：纸条卡立在当前段落锚点旁）
-const LYRIC_ANCHORS = { 1: [3.4, -0.4], 2: [-10.4, 2.6], 3: [11.5, -0.9], 5: [-5.2, 3.2], 6: [11.5, -0.9] };
+const LYRIC_ANCHORS = { 1: [3.6, -0.2], 2: [-10.2, 2.2], 3: [10.6, -2.0], 5: [-5.0, 2.8], 6: [10.6, -2.0] };
 // 主演走位（圣经 §5/任务书：纸片滑移换位，不做走路动画）[x, z, ry, 可见]
 const ACTOR_CUES = {
   girl: { 0: null, 1: [-0.7, -0.8, 0.15, 1], 2: [-13.1, 0.7, 0.1, 1], 3: [13.6, -3.6, -0.35, 1], 4: null, 5: [-13.0, 0.8, 0.1, 1], 6: [13.1, -3.6, -0.3, 1], 7: null },
@@ -805,6 +982,17 @@ function drawLyricCard(mesh, text, reveal, dim) {
   g.fillStyle = dim ? 'rgba(243,234,214,0.92)' : 'rgba(250,244,224,0.97)';
   g.beginPath(); g.roundRect(6, 10, 1012, 124, 18); g.fill();
   g.strokeStyle = 'rgba(150,110,50,0.4)'; g.lineWidth = 3; g.stroke();
+  // 纸条钉在世界里（定版 §1）：两端和纸胶带 + 中央图钉，不是悬浮字幕条
+  g.save();
+  for (const tx of [86, 938]) {
+    g.translate(tx, 16); g.rotate((tx < 512 ? -1 : 1) * 0.06);
+    g.fillStyle = 'rgba(233,201,130,0.75)'; g.fillRect(-52, -8, 104, 26);
+    g.fillStyle = 'rgba(190,150,80,0.35)'; g.fillRect(-52, 12, 104, 3);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  g.beginPath(); g.arc(512, 24, 9, 0, 7); g.fillStyle = '#b45a38'; g.fill();
+  g.beginPath(); g.arc(509, 21, 3.4, 0, 7); g.fillStyle = 'rgba(255,235,200,0.9)'; g.fill();
+  g.restore();
   g.font = '600 54px "PingFang SC","Microsoft YaHei",sans-serif'; g.textBaseline = 'middle';
   const tw = g.measureText(text).width, x0 = (1024 - tw) / 2, y = 74;
   g.fillStyle = dim ? 'rgba(90,72,44,0.42)' : 'rgba(122,102,70,0.35)';
@@ -834,8 +1022,8 @@ function updateLyrics(t, segIdx) {
     lyricCards.forEach((m, i) => { m.visible = false; });
     const hist = lyricHistory.slice(-3);
     hist.forEach((txt, i) => { const m = lyricCards[1 + i]; drawLyricCard(m, txt, 1, true);
-      m.position.set(0, 2.30 + (hist.length - 1 - i) * 0.82, -0.14 - i * 0.05); m.scale.setScalar(0.82); m.visible = true; });
-    if (li >= 0) { const m = lyricCards[0]; m.position.set(0, 1.42, 0); m.scale.setScalar(1); m.visible = true; }
+      m.position.set(0, 2.30 + (hist.length - 1 - i) * 0.82, -0.14 - i * 0.05); m.scale.setScalar(0.82); m.rotation.z = -0.011; m.visible = true; });
+    if (li >= 0) { const m = lyricCards[0]; m.position.set(0, 1.42, 0); m.scale.setScalar(1); m.rotation.z = 0.013; m.visible = true; }
   }
   if (li >= 0) {
     const [a, b, text] = LYRICS[li];
@@ -867,11 +1055,24 @@ H.setCameraController((t, dt, ctx) => {
   for (const g of lodFar) g.visible = !lodHide;
   const gt = s.cam.t, gd = s.cam.d - (s.cam.push ? s.cam.push * ss01(s.t0, s.t1, songT) : 0);
   const drift = Math.sin(t * 0.11) * 0.35;
-  const k = 1 - Math.exp(-1.15 * dt);
-  camCur.t.x += (gt[0] + drift - camCur.t.x) * k;
+  // 跟随＋前瞻（定版 §3）：有人行走时目标向行走者混合 38%，并按其速度前瞻 0.35s；人物停镜头停
+  let fx = null, fv = 0;
+  for (const tr of [girlTrack, boyTrack, n08Track]) {
+    const sm = sampleTrackV3(tr, songT);
+    if (sm.walking && sm.vis > 0.5) {
+      const wx = (sm.x - 750) / 40;
+      const sm2 = sampleTrackV3(tr, Math.min(269, songT + 0.4));
+      fv = ((sm2.x - 750) / 40 - wx) / 0.4;
+      fx = wx; break;
+    }
+  }
+  const tx = fx !== null ? gt[0] * 0.62 + (fx + fv * 0.35) * 0.38 : gt[0];
+  const k = 1 - Math.exp(-1.6 * dt);        // 目标：弹簧趋近（起势快、落点缓由距离通道补）
+  const kd = 1 - Math.exp(-0.9 * dt);       // 距离：慢一拍，形成推拉的呼吸
+  camCur.t.x += (tx + drift - camCur.t.x) * k;
   camCur.t.y += (gt[1] - camCur.t.y) * k;
   camCur.t.z += (gt[2] - camCur.t.z) * k;
-  camCur.d += (gd - camCur.d) * k;
+  camCur.d += (gd - camCur.d) * kd;
   camCur.p += (s.cam.p - camCur.p) * k;
   camCur.az += ((s.cam.az || 0) - camCur.az) * k;
   const pr = camCur.p * Math.PI / 180, az = camCur.az;
@@ -902,7 +1103,7 @@ H.onStep((ht, dt) => {
   schoolCtl.spillFns.forEach((fn, i) => fn(schoolCtl.litSet.has(i) ? gb * 0.85 : 0));
   for (const fn of schoolCtl.clockFns) fn(gb);
   // 秋千钟摆（主歌动、间奏止）
-  if (swingPivot) swingPivot.rotation.x = Math.sin(ht * 1.35) * 0.26 * swingAt(songT);
+  if (swingPivot) swingPivot.rotation.x = Math.sin(ht * 1.35) * 0.26 * swingAt(songT) * (1 + 0.38 * swingBoostAt(songT));
   // 雨：两档 paper-life + 雨云 + 雨帘 + 窗雨痕
   const rl = rainAt(songT); rainLevelSmooth += (rl - rainLevelSmooth) * Math.min(1, dt * 1.6);
   const gateC = new T.Vector3(GATE.x, 0, GATE.z);
@@ -924,6 +1125,8 @@ H.onStep((ht, dt) => {
   cloudGroups.forEach((g, i) => { g.position.x += Math.sin(ht * 0.05 + i * 2.1) * dt * 0.05; });
   // v3 人物：拆件纸偶驱动（轨迹/姿态整表移植 v2；见 RIG_DEFS 区）
   driveRigs(ht, dt, false);
+  drivePebble(songT);
+  driveGust(ht, dt);
   // 配角 standee 常驻升起（原 stage 机制）
   for (const key of ['n07', 'n12']) {
     const a = actors[key]; if (!a || !a.card) continue;
