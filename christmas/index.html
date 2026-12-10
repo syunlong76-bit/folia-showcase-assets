@@ -2545,6 +2545,129 @@
         white: { ridge: 0.94, eave: 0.60, halfD: 0.33, halfW: 0.40, addChimney: true }
       };
 
+      /* ---- (lookdev R16 promote, 118) thin branch snow: the
+         branch-snow patch geometry and the pine install pass,
+         ported from lookdev (__ldBranchSnowGeo R12/R13/R16 +
+         __ldInstallPineSnow) with only the names changed. The
+         patch is an elongated, azimuth-eroded lens with baked
+         contact AO (SphereGeometry 10x7, 120 tris — R16 cut 3);
+         the install pass rebuilds each pine's snow from the GLB
+         model's OWN hidden Snow islands (198 flakes whose
+         distribution the model author already solved), one
+         InstancedMesh per pine, patches sunk into the tufts
+         (R13 seat/scale, 22% of anchors hash-gated bare), so the
+         pines read as trees after a snowfall — a thin film on
+         the boughs, never the old per-tier pillow clusters.
+         The main particle tree has no tuft structure to carry
+         the big tree's version of this pass in lookdev; its
+         body is untouched (red line: tree never replaced). ---- */
+      function ixRand(seed) { var s2 = seed >>> 0; return function () { s2 = (s2 * 1664525 + 1013904223) >>> 0; return s2 / 4294967296; }; }
+      window.__ixBranchSnowGeo = function () {
+        if (window.__ixBranchSnowCache) return window.__ixBranchSnowCache;
+        var geo = new THREE.SphereGeometry(1, 10, 7);
+        var pos = geo.attributes.position;
+        var cols = new Float32Array(pos.count * 3);
+        for (var i = 0; i < pos.count; i++) {
+          var vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+          var th = Math.atan2(vz, vx), ct = Math.cos(th), st = Math.sin(th);
+          var nAng = snowNoise3(ct * 1.5 + 31.7, st * 1.5, 12.9, 7.0);
+          var nAng2 = snowNoise3(ct * 3.4 + 8.2, st * 3.4, 4.1, 9.0);
+          var outline = 1 + (nAng - 0.5) * 0.58 + (nAng2 - 0.5) * 0.22;
+          var nLow = snowNoise3(vx * 0.9 + 5.1, vy * 0.9, vz * 0.9, 3.0);
+          var nMid = snowNoise3(vx * 2.2 + 1.3, vy * 2.2, vz * 2.2, 5.0);
+          var bump = (1 + (nLow - 0.5) * 0.30 + (nMid - 0.5) * 0.16) * outline;
+          var nx = vx * bump * 1.32, nz = vz * bump;
+          var ny = vy * (1 + (nLow - 0.5) * 0.16);
+          nx += ct * Math.max(0, vy) * 0.07; nz += st * Math.max(0, vy) * 0.07;
+          if (vy < -0.15) {
+            var sk = Math.min(1, (-0.15 - vy) / 0.85);
+            var wrap = 1 - sk * 0.16 + nAng * sk * 0.10;
+            nx *= wrap; nz *= wrap;
+            ny -= sk * sk * (0.10 + nAng2 * 0.13);
+          }
+          pos.setXYZ(i, nx, ny, nz);
+          var ao = 0.60 + 0.40 * Math.min(1, Math.max(0, (vy + 0.6) / 1.35));
+          ao *= 0.92 + nMid * 0.14;
+          cols[i * 3] = ao; cols[i * 3 + 1] = ao; cols[i * 3 + 2] = ao;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        geo.computeVertexNormals();
+        window.__ixBranchSnowCache = geo;
+        return geo;
+      };
+      window.__ixInstallPineSnow = function () {
+        var pines = window.__ixPines || [];
+        if (!pines.length) return;
+        function snowMeshOf(root) {
+          var found = null;
+          root.traverse(function (o) {
+            if (found || !o.isMesh) return;
+            var ms = Array.isArray(o.material) ? o.material : [o.material];
+            for (var i = 0; i < ms.length; i++) if (ms[i] && ms[i].name === 'Snow') { found = o; return; }
+          });
+          return found;
+        }
+        var src = snowMeshOf(pines[0]);
+        if (!src) return;
+        var geo = src.geometry, posA = geo.attributes.position, idxA = geo.index;
+        var triCount = ((idxA ? idxA.count : posA.count) / 3) | 0;
+        var par = new Int32Array(triCount);
+        for (var i0 = 0; i0 < triCount; i0++) par[i0] = i0;
+        function findRoot(a) { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }
+        var vTri = new Map();
+        function tv(t, k) { return idxA ? idxA.getX(t * 3 + k) : t * 3 + k; }
+        for (var t = 0; t < triCount; t++) for (var k = 0; k < 3; k++) {
+          var v = tv(t, k);
+          if (vTri.has(v)) { var ra = findRoot(t), rb = findRoot(vTri.get(v)); if (ra !== rb) par[ra] = rb; }
+          else vTri.set(v, t);
+        }
+        var islands = new Map();
+        for (var t2 = 0; t2 < triCount; t2++) { var r0 = findRoot(t2); if (!islands.has(r0)) islands.set(r0, []); islands.get(r0).push(t2); }
+        var anchors = [];
+        islands.forEach(function (tris) {
+          var seen = new Set(), cx = 0, cy = 0, cz = 0, n = 0;
+          var mnx = 1e9, mnz = 1e9, mxx = -1e9, mxz = -1e9;
+          tris.forEach(function (t) { for (var k = 0; k < 3; k++) { var v = tv(t, k); if (seen.has(v)) return; seen.add(v);
+            var px = posA.getX(v), py = posA.getY(v), pz = posA.getZ(v);
+            cx += px; cy += py; cz += pz; n++;
+            if (px < mnx) mnx = px; if (pz < mnz) mnz = pz;
+            if (px > mxx) mxx = px; if (pz > mxz) mxz = pz;
+          } });
+          if (!n) return;
+          anchors.push({ x: cx / n, y: cy / n, z: cz / n, r: Math.max(mxx - mnx, mxz - mnz) * 0.5 });
+        });
+        window.__ixAnchorCount = anchors.length;
+        var domeGeo = SNOW_DOMES[2];
+        pines.forEach(function (p, pi) {
+          if (p.userData && p.userData.__ixSnowDone) return;
+          var sm = snowMeshOf(p); if (!sm) return;
+          p.updateWorldMatrix(true, true);
+          var rel = new THREE.Matrix4().copy(p.matrixWorld).invert().multiply(sm.matrixWorld);
+          var rp = new THREE.Vector3(), rq = new THREE.Quaternion(), rs = new THREE.Vector3();
+          rel.decompose(rp, rq, rs);
+          var rScale = (Math.abs(rs.x) + Math.abs(rs.y) + Math.abs(rs.z)) / 3;
+          var bGeo = window.__ixBranchSnowGeo ? window.__ixBranchSnowGeo() : domeGeo;
+          var im = new THREE.InstancedMesh(bGeo, SNOW_CAP_MAT, anchors.length);
+          var M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), V = new THREE.Vector3();
+          anchors.forEach(function (a, ai) {
+            var rnd = ixRand(pi * 1000 + ai * 7 + 3);
+            var cL = new THREE.Vector3(a.x, a.y, a.z).applyMatrix4(rel);
+            var rL = Math.max(a.r * rScale, 0.01);
+            E.set((rnd() - 0.5) * 0.22, rnd() * 6.28, (rnd() - 0.5) * 0.22); Q.setFromEuler(E);
+            V.set(cL.x, cL.y - rL * 0.16, cL.z);
+            S.set(rL * (0.52 + rnd() * 0.26), Math.max(rL * (0.26 + rnd() * 0.22), 0.008), rL * (0.46 + rnd() * 0.24));
+            if (rnd() < 0.22) S.set(0.0001, 0.0001, 0.0001);
+            M.compose(V, Q, S);
+            im.setMatrixAt(ai, M);
+          });
+          im.instanceMatrix.needsUpdate = true;
+          im.receiveShadow = true;
+          im.frustumCulled = false;
+          im.userData.ixPineSnow = true;
+          p.add(im);
+          if (p.userData) p.userData.__ixSnowDone = true;
+        });
+      };
       /* ---------------- pines ---------------- */
       /* ---- (lookdev R17 promote) pine shadow proxy (round-10
          diagnosis cut 1): the GLB pine is 1,695 tris and 13 of
@@ -2582,6 +2705,8 @@
         window.__ixPineProxy(p, h);
         p.position.set(x, 0, z); p.rotation.y = rot;
         scene.add(p);
+        (window.__ixPines = window.__ixPines || []).push(p);   // (118) thin-snow install registry
+        (window.__LD_PINES = window.__LD_PINES || []).push(p);   // (118) name alias the pastel-pine trial module reads (switch default OFF)
         contactShadow(x, z, 1.8, 1.8, 0.5);
         // (snow3) the Quaternius model's own snow is 198 tiny
         // flat quads that read as printed patches, and the three
@@ -2598,25 +2723,13 @@
           var mats = Array.isArray(o.material) ? o.material : [o.material];
           mats.forEach(function (m) { if (m && m.name === 'Snow') o.visible = false; });
         });
-        var PINE_TIERS = [[0.50, 0.240], [0.58, 0.235], [0.66, 0.185], [0.74, 0.168], [0.82, 0.120], [0.90, 0.075]];
-        PINE_TIERS.forEach(function (t, ti) {
-          var R = t[1] * h;
-          var n = ti < 2 ? 5 : (ti < 4 ? 4 : 3);
-          for (var k = 0; k < n; k++) {
-            var a = rot + (k / n) * Math.PI * 2 + srand() * 0.9;
-            var rr = R * (0.30 + srand() * 0.22);
-            var ps = R * (0.25 + srand() * 0.11);
-            // (snow3b) small, thick, tilted pillows that stay
-            // INSIDE the crown outline and sit at uneven heights
-            // — the first pass used wide flat patches whose union
-            // still read as one level plate per tier
-            snowCap(scene, x + Math.cos(a) * rr, t[0] * h + (srand() - 0.5) * h * 0.02, z + Math.sin(a) * rr,
-              ps, h * 0.042, ps * (0.75 + srand() * 0.40), (srand() - 0.5) * 0.2, { ry: srand() * 3.1, rz: (srand() - 0.5) * 0.22 });
-          }
-          snowCap(scene, x + (srand() - 0.5) * R * 0.4, t[0] * h + h * 0.010, z + (srand() - 0.5) * R * 0.4,
-            R * 0.34, h * 0.044, R * 0.31, 0, { ry: srand() * 3.1 });
-        });
-        snowCap(scene, x, h * 0.965, z, 0.16, 0.07, 0.15, 0, { ry: srand() * 3.1 });
+        // (118 thin-snow promote) the per-tier pillow cluster and
+        // the top cap that used to be built here are retired: the
+        // pine's snow now comes from __ixInstallPineSnow (above),
+        // which rebuilds it from the model's own Snow islands as
+        // thin eroded branch-snow films. The model's Snow mesh
+        // stays hidden exactly as before (traverse above).
+        if (window.__ixPineSnowDone && window.__ixInstallPineSnow) window.__ixInstallPineSnow();   // late-arriving pine: install on arrival
         // (opt2-x) five tiny lights hidden in the branches — they
         // only wake when the pine itself is tapped
         var pineGlowMat = new THREE.MeshStandardMaterial({ color: 0xffca7a, emissive: 0xffb45c, emissiveIntensity: 0.15, roughness: 0.5 });
@@ -9848,6 +9961,7 @@
         // (opt3-2) once the whole town is in, merge every static
         // snow cap/slab into one mesh per parent
         if (townReady && !snowFinalized) { snowFinalized = true; finalizeSnow(); gateTinyShadowCasters(); }
+        if (townReady && !window.__ixPineSnowDone) { window.__ixPineSnowDone = true; if (window.__ixInstallPineSnow) window.__ixInstallPineSnow(); }   // (118) thin pine snow, lookdev hook shape
         tickInteractives(perfNow);
         tickPeople(perfNow, dt);
         try { tickSanta2(perfNow, dt); } catch (e) { window.__santa2Err = String(e && e.message || e); }
@@ -10286,5 +10400,6 @@
       }, 250);
     })();
     </script>
+    <script src="pastel-pine-trial.js"></script>   <!-- (118) pastel-pine switch ported from lookdev: module returns immediately unless ?pastelpine=1, default OFF, formal pines untouched -->
   </body>
 </html>
