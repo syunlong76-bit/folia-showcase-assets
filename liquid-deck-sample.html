@@ -59,11 +59,11 @@ html,body{height:100%;overflow:hidden;background:#e8e8ea;font-family:-apple-syst
   <div id="cover"><div id="coverArt"></div></div>
   <div id="meta"><div id="title"></div><div id="artist"></div><div id="prog"><div id="bar"></div></div></div>
   <button class="btn" id="btnPlay" aria-label="暂停"><span class="halo"></span>
-   <svg viewBox="0 0 24 24" fill="none" stroke="#1b1b1e" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+   <svg viewBox="0 0 24 24" fill="none" stroke="#26262b" stroke-width="1.85" stroke-opacity=".92" stroke-linecap="round" stroke-linejoin="round">
     <path id="seg1" d="M9 6v12"/><path id="seg2" d="M15 6v12"/><path id="seg3" d="M9 18h6" opacity="0"/></svg></button>
   <button class="btn" id="btnNext" aria-label="下一首"><span class="halo"></span>
-   <svg viewBox="0 0 24 24" fill="none" stroke="#1b1b1e" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-    <g id="nextG"><path d="M6 6l8 6-8 6z"/><path d="M17.5 6v12"/></g></svg></button>
+   <svg viewBox="0 0 24 24" fill="none" stroke="#26262b" stroke-width="1.85" stroke-opacity=".92" stroke-linecap="round" stroke-linejoin="round">
+    <g id="nextG"><path d="M8.1 7.27 12.3 10.53Q14.2 12 12.3 13.47L8.1 16.73Q6.2 18.2 6.2 15.8V8.2Q6.2 5.8 8.1 7.27Z"/><path d="M17.8 6.4v11.2"/></g></svg></button>
  </div>
 </div></div>
 <script>
@@ -113,13 +113,22 @@ function frame(now){
  deck.style.transform=`translate(${S.pullX[0]}px,${S.pullY[0]}px) scale(${S.sx[0]},${S.sy[0]})`;
  glow.style.left=glowX+'px';glow.style.top=glowY+'px';glow.style.opacity=S.glow[0]*0.55;
  /* 细线图标形变：morph 1=暂停（两竖线） 0=播放（三角描边），三段线插值 */
- const m=S.morph[0],L=(a,b)=>a+(b-a)*(1-m);
- const P1=[[9,6],[9,18]],Q1=[[9,6],[17.5,12]];
- const P2=[[15,6],[15,18]],Q2=[[17.5,12],[9,18]];
- const P3=[[9,18],[15,18]],Q3=[[9,18],[9,6]];
- const d=(P,Q)=>'M'+L(P[0][0],Q[0][0]).toFixed(2)+' '+L(P[0][1],Q[0][1]).toFixed(2)+
-   'L'+L(P[1][0],Q[1][0]).toFixed(2)+' '+L(P[1][1],Q[1][1]).toFixed(2);
- seg1.setAttribute('d',d(P1,Q1));seg2.setAttribute('d',d(P2,Q2));seg3.setAttribute('d',d(P3,Q3));
+ const m=S.morph[0],t=1-m,L=(a,b)=>a+(b-a)*t;
+ /* 圆角三角：三顶点 A/B/C 以二次曲线收圆，半径随形变长出（r=2.7t），暂停态仍是两条圆头竖线 */
+ const A=[9,6],B=[17.5,12],C=[9,18],r=2.7*t;
+ const U=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],n=Math.hypot(dx,dy)||1;return[dx/n,dy/n];};
+ const off=(p,u,k)=>[p[0]+u[0]*k,p[1]+u[1]*k];
+ const f=p=>p[0].toFixed(2)+' '+p[1].toFixed(2);
+ const E1=[L(9,B[0]),L(18,B[1])],Bs=[L(15,B[0]),L(6,B[1])],
+       Ce=[L(15,C[0]),18],Ae=[L(15,A[0]),L(18,A[1])];
+ const Apost=off(A,U(A,B),r),E1pre=off(E1,U(E1,A),r),E1post=off(E1,U(E1,C),r);
+ const Bpost=[L(Bs[0],off(B,U(B,C),r)[0]),L(Bs[1],off(B,U(B,C),r)[1])];
+ const Cpre=off(Ce,U(Ce,Bs),r),Cpost=off(Ce,U(Ce,A),r);
+ const Cstart=[L(C[0],off(C,U(C,A),r)[0]),L(C[1],off(C,U(C,A),r)[1])];
+ const Apre=off(Ae,U(Ae,C),r),Apost2=off(Ae,U(Ae,B),r);
+ seg1.setAttribute('d','M'+f(Apost)+'L'+f(E1pre)+'Q'+f(E1)+' '+f(E1post));
+ seg2.setAttribute('d','M'+f(Bpost)+'L'+f(Cpre)+'Q'+f(Ce)+' '+f(Cpost));
+ seg3.setAttribute('d','M'+f(Cstart)+'L'+f(Apre)+'Q'+f(Ae)+' '+f(Apost2));
  seg3.setAttribute('opacity',(1-m).toFixed(3));
  nextG.setAttribute('transform',`translate(${S.next[0]*2.6} 0)`);
  btnPlay.querySelector('.halo').style.opacity=S.haloP[0];
