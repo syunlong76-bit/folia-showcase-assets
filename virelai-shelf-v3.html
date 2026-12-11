@@ -1,0 +1,210 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Virelai 黑胶墙 v3</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#0b0d12;color:#f2efe8;font-family:-apple-system,"PingFang SC",sans-serif;overflow:hidden;height:100dvh}
+#app{position:relative;height:100dvh;max-width:520px;margin:0 auto;overflow:hidden;
+ background:radial-gradient(120% 70% at 50% 0%,var(--amb,#3a2c4a) 0%,#14161f 55%,#0b0d12 100%);transition:--amb 1s}
+#glow{position:absolute;inset:0;background:radial-gradient(60% 34% at 50% 26%,var(--amb2,rgba(150,110,200,.35)),transparent 70%);pointer-events:none;transition:opacity 1s}
+/* 主题胶囊 */
+#themes{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);z-index:30;
+ display:flex;padding:4px;border-radius:999px;background:rgba(255,255,255,.08);backdrop-filter:blur(22px) saturate(1.7);
+ border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 30px rgba(0,0,0,.45)}
+#themes button{position:relative;z-index:2;border:0;background:none;color:#cfd2dc;font-size:14px;padding:8px 22px;cursor:pointer;touch-action:manipulation}
+#themes button.on{color:#fff;font-weight:600}
+#lens{position:absolute;top:4px;left:4px;height:calc(100% - 8px);border-radius:999px;background:rgba(255,255,255,.16);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -8px 16px rgba(255,255,255,.06);z-index:1}
+/* 播放台 */
+#stage{position:absolute;top:74px;left:0;right:0;height:330px;z-index:5}
+#deck{position:absolute;left:50%;top:6px;transform:translateX(-50%);width:252px;height:252px;border-radius:26px;
+ background:linear-gradient(150deg,#262a36,#151822 70%);border:1px solid rgba(255,255,255,.1);
+ box-shadow:0 30px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.14)}
+#platter{position:absolute;left:14px;top:14px;width:224px;height:224px;border-radius:50%;
+ background:radial-gradient(circle,#2c303c 0 62%,#1a1d27 63% 100%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.06),0 6px 18px rgba(0,0,0,.5)}
+#discOn{position:absolute;left:50%;top:50%;width:208px;height:208px;margin:-104px;border-radius:50%;opacity:0;will-change:transform}
+.disc{border-radius:50%;background:
+ repeating-radial-gradient(circle,#0a0a0c 0 2px,#17171c 2px 4px);
+ box-shadow:0 10px 30px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,255,255,.08)}
+.disc .lab{position:absolute;left:50%;top:50%;width:38%;height:38%;transform:translate(-50%,-50%);border-radius:50%;
+ display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;line-height:1.25;color:#fff;padding:8px}
+.disc .lab:after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#0b0d12;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.disc .shine{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 210deg,transparent 0 40deg,rgba(255,255,255,.13) 55deg,transparent 80deg,transparent 200deg,rgba(255,255,255,.08) 225deg,transparent 250deg)}
+#arm{position:absolute;right:6px;top:2px;width:120px;height:120px;transform-origin:96px 22px;will-change:transform;z-index:6}
+#arm .pivot{position:absolute;right:8px;top:6px;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e8eaf0,#8b90a0 60%,#565b6a);box-shadow:0 4px 10px rgba(0,0,0,.5)}
+#arm .rod{position:absolute;right:22px;top:20px;width:5px;height:104px;border-radius:3px;background:linear-gradient(90deg,#c9ccd6,#7d8292);transform:rotate(24deg);transform-origin:top center}
+#arm .head{position:absolute;left:26px;top:104px;width:14px;height:22px;border-radius:4px;background:#3a3f4e;transform:rotate(24deg);box-shadow:0 3px 8px rgba(0,0,0,.5)}
+#now{position:absolute;top:272px;left:0;right:0;text-align:center}
+#now b{font-size:19px;letter-spacing:.04em}#now span{display:block;margin-top:3px;font-size:13px;color:#a9adba}
+/* 功能卡 */
+#func{position:absolute;top:424px;left:50%;transform:translateX(-50%);z-index:8;display:grid;grid-template-columns:repeat(8,38px);gap:6px;
+ padding:8px 10px;border-radius:22px;background:rgba(255,255,255,.07);backdrop-filter:blur(22px) saturate(1.7);
+ border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 14px 34px rgba(0,0,0,.4)}
+#func button{width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.09);color:#e8eaf2;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;touch-action:manipulation;transition:transform .18s}
+#func button:active{transform:scale(.86)}
+#func svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+/* 立体唱片架 */
+#shelfWrap{position:absolute;left:0;right:0;bottom:0;height:308px;z-index:6;perspective:1100px}
+#shelfBase{position:absolute;left:50%;bottom:34px;transform:translateX(-50%) rotateX(58deg);width:340px;height:120px;border-radius:14px;
+ background:linear-gradient(180deg,#5a4632,#33261a);
+ box-shadow:0 40px 60px rgba(0,0,0,.65),inset 0 2px 0 rgba(255,255,255,.18)}
+#shelfLip{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:348px;height:20px;border-radius:6px;
+ background:linear-gradient(180deg,#6b543c,#3d2d1f);box-shadow:0 12px 24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25)}
+#stack{position:absolute;left:50%;bottom:44px;width:196px;height:196px;margin-left:-98px;transform-style:preserve-3d}
+.sleeve{position:absolute;inset:0;border-radius:8px;cursor:pointer;will-change:transform,opacity;touch-action:none;
+ box-shadow:0 22px 44px rgba(0,0,0,.6);overflow:hidden}
+.sleeve .art{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:14px}
+.sleeve .art b{font-size:17px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.sleeve .art span{font-size:12px;opacity:.85;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.sleeve .plastic{position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.05) 34%,transparent 52%,rgba(255,255,255,.16) 78%,transparent 92%);
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 0 -18px 30px rgba(255,255,255,.08)}
+.sleeve .seam{position:absolute;left:0;right:0;top:34px;height:1px;background:rgba(255,255,255,.4)}
+.sleeve .strip{position:absolute;left:0;right:0;top:22px;height:12px;background:rgba(255,255,255,.16);border-top:1px dashed rgba(255,255,255,.55);border-bottom:1px dashed rgba(255,255,255,.55)}
+.sleeve .hype{position:absolute;right:10px;top:44px;width:44px;height:44px;border-radius:50%;background:#d8b25c;color:#3a2a08;
+ font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(12deg);box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.sleeve.open .plastic,.sleeve.open .strip,.sleeve.open .seam,.sleeve.open .hype{display:none}
+#hint{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:12px;color:#8b8fa0;z-index:7}
+/* 升起手撕层 */
+#ritual{position:absolute;inset:0;z-index:20;pointer-events:none}
+#bigSleeve{position:absolute;left:50%;top:47%;width:238px;height:238px;margin:-119px;border-radius:10px;opacity:0;overflow:hidden;
+ box-shadow:0 40px 80px rgba(0,0,0,.7);will-change:transform,opacity}
+#bigSleeve .art{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:18px}
+#bigSleeve .art b{font-size:21px;text-shadow:0 2px 12px rgba(0,0,0,.65)}
+#bigSleeve .art span{font-size:13px;opacity:.88}
+#bigPlastic{position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.4),rgba(255,255,255,.06) 36%,transparent 55%,rgba(255,255,255,.2) 80%,transparent);
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.32)}
+#tearStrip{position:absolute;left:0;right:0;top:26px;height:14px;background:rgba(255,255,255,.2);
+ border-top:1px dashed rgba(255,255,255,.7);border-bottom:1px dashed rgba(255,255,255,.7);will-change:transform,clip-path}
+#tearTab{position:absolute;right:-2px;top:22px;width:22px;height:22px;border-radius:50%;background:#e8eaf2;color:#222;font-size:12px;
+ display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.4)}
+#flyDisc{position:absolute;left:50%;top:47%;width:220px;height:220px;margin:-110px;opacity:0;will-change:transform,opacity;z-index:21}
+/* 照片墙占位 */
+#photoWall{position:absolute;inset:70px 14px 20px;display:none;z-index:4}
+#photoWall i{position:absolute;border-radius:10px;box-shadow:0 16px 34px rgba(0,0,0,.5)}
+@media (max-height:700px){#stage{transform:scale(.86);transform-origin:top center}#func{top:392px}#shelfWrap{height:262px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div id="app">
+ <div id="glow"></div>
+ <div id="themes"><div id="lens"></div><button id="tPhoto">照片墙</button><button id="tVinyl" class="on">黑胶墙</button></div>
+ <div id="photoWall"></div>
+ <div id="vinylUI">
+  <div id="stage">
+   <div id="deck"><div id="platter"></div>
+    <div id="discOn" class="disc"><div class="shine"></div><div class="lab" id="discLab"></div></div>
+    <div id="arm"><div class="rod"></div><div class="head"></div><div class="pivot"></div></div>
+   </div>
+   <div id="now"><b id="nowT">选一张唱片</b><span id="nowA">点下方架子上的封套</span></div>
+  </div>
+  <div id="func"></div>
+  <div id="shelfWrap"><div id="shelfBase"></div><div id="stack"></div><div id="shelfLip"></div></div>
+  <div id="hint">左右滑轮换 · 点最前封套手撕上台</div>
+ </div>
+ <div id="ritual">
+  <div id="bigSleeve"><div class="art" id="bigArt"><b></b><span></span></div>
+   <div class="hype" id="bigHype" style="position:absolute;right:14px;top:52px;width:52px;height:52px;border-radius:50%;background:#d8b25c;color:#3a2a08;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(12deg)">首拆<br>限定</div><div id="bigPlastic"></div><div id="tearStrip"></div><div id="tearTab">›</div></div>
+  <div id="flyDisc" class="disc"><div class="shine"></div><div class="lab" id="flyLab"></div></div>
+ </div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const REC=[
+ {t:"夜航西飞",a:"林晚舟",c1:"#5b3a8e",c2:"#1c2a5e",amb:"#3a2c5e",amb2:"rgba(140,100,220,.38)"},
+ {t:"晴天雨后",a:"周小满",c1:"#c96f3b",c2:"#7a2f3f",amb:"#5e3428",amb2:"rgba(230,140,80,.34)"},
+ {t:"海边来信",a:"陈屿",c1:"#1f7a8c",c2:"#123a5e",amb:"#1d4258",amb2:"rgba(70,180,200,.32)"},
+ {t:"山外山",a:"沈青禾",c1:"#3f7a4d",c2:"#173d2a",amb:"#24402e",amb2:"rgba(100,200,130,.3)"},
+ {t:"霓虹小巷",a:"阿May",c1:"#b03a6e",c2:"#3d1a5e",amb:"#4a2340",amb2:"rgba(230,90,160,.34)"},
+ {t:"冬日站台",a:"顾长安",c1:"#7a8aa8",c2:"#2c3550",amb:"#2e3850",amb2:"rgba(150,175,220,.32)"}];
+const opened=new Set(); let front=0,busy=false,playing=false,spinA=0,spinV=0,armA=-38;
+const stack=$("#stack"),sleeves=[];
+REC.forEach((r,i)=>{const d=document.createElement("div");d.className="sleeve";
+ d.innerHTML=`<div class="art" style="background:linear-gradient(155deg,${r.c1},${r.c2})"><b>${r.t}</b><span>${r.a}</span></div>
+ <div class="plastic"></div><div class="seam"></div><div class="strip"></div><div class="hype">首拆<br>限定</div>`;
+ d.addEventListener("pointerdown",e=>down(e,i));stack.appendChild(d);sleeves.push(d);});
+/* 功能卡八钮 */
+const ICONS=["M4 6h16M4 12h16M4 18h10","M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1",
+"M5 4h14v16H5zM9 8h6M9 12h6","M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM20 20l-3.8-3.8","M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3",
+"M4 6h16M4 12h16M4 18h16","M6 4l14 8-14 8z","M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v7H4zM13 14h7v7h-7z"];
+ICONS.forEach(p=>{const b=document.createElement("button");b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`;$("#func").appendChild(b);});
+/* 补间 */
+const ease={out:t=>1-Math.pow(1-t,3),io:t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,
+ back:t=>{const c=1.35;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)}};
+function tween(dur,fn,e=ease.out){return new Promise(res=>{const t0=performance.now();
+ (function f(now){let p=Math.min(1,(now-t0)/dur);fn(e(p),p);p<1?requestAnimationFrame(f):res();})(t0);});}
+const lerp=(a,b,p)=>a+(b-a)*p;
+/* 架上布局:card-swap 式堆叠轮换(原创实现) */
+function layout(anim=1,shift=0){
+ sleeves.forEach((d,i)=>{let rel=(i-front+REC.length)%REC.length;
+  const x=-52+rel*26+shift*(rel===0?1:0.3),y=-rel*13-Math.abs(shift)*0.04*(rel===0?1:0),
+        rz=rel*2.2+shift*0.02*(rel===0?1:0),ry=-14-rel*3,sc=1-rel*0.045;
+  d.style.zIndex=20-rel;d.style.opacity=rel>4?0:1-rel*0.05;
+  d.style.transform=`translate(${x}px,${y}px) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${sc})`;});}
+function amb(r){const app=$("#app");app.style.setProperty("--amb",r.amb);app.style.setProperty("--amb2",r.amb2);}
+layout();amb(REC[0]);
+async function swap(dir){if(busy)return;busy=true;const old=sleeves[front];
+ await tween(340,p=>{old.style.transform=`translate(${dir*(150*p)}px,${-70*Math.sin(p*Math.PI)}px) rotateY(${-14-dir*38*p}deg) rotateZ(${dir*9*p}deg) scale(${1-.1*p})`;},ease.io);
+ front=(front+dir+REC.length)%REC.length;amb(REC[front]);layout();
+ await tween(420,p=>layout(1,(1-p)*dir*40),ease.back);busy=false;}
+/* 手势:滑轮换,点最前手撕 */
+let sx=0,sy=0,dragging=false;
+function down(e,i){if(busy)return;sx=e.clientX;sy=e.clientY;dragging=true;
+ const mv=ev=>{if(dragging)layout(1,(ev.clientX-sx)*0.55);};
+ const up=ev=>{dragging=false;removeEventListener("pointermove",mv);removeEventListener("pointerup",up);
+  const dx=ev.clientX-sx,dy=ev.clientY-sy;
+  if(Math.abs(dx)>46)swap(dx<0?1:-1);
+  else{layout();if(i===front&&Math.abs(dx)<10&&Math.abs(dy)<10)ritual();}};
+ addEventListener("pointermove",mv);addEventListener("pointerup",up);}
+/* 手撕仪式 */
+async function ritual(){if(busy)return;busy=true;const r=REC[front],big=$("#bigSleeve"),fly=$("#flyDisc");
+ $("#bigArt").style.background=`linear-gradient(155deg,${r.c1},${r.c2})`;
+ $("#bigArt b").textContent=r.t;$("#bigArt span").textContent=r.a;
+ const first=!opened.has(front);
+ $("#bigPlastic").style.display=first?"":"none";$("#tearStrip").style.display=first?"":"none";$("#tearTab").style.display=first?"":"none";$("#bigHype").style.display=first?"flex":"none";
+ sleeves[front].style.opacity=0;
+ await tween(520,p=>{big.style.opacity=p;big.style.transform=`translateY(${lerp(150,0,p)}px) rotateY(${lerp(-32,0,p)}deg) scale(${lerp(.72,1,p)})`;},ease.back);
+ if(first){ /* 撕条横拖:阻力曲线 */
+  await tween(780,p=>{const q=p<.25?p*.55:.14+(p-.25)*1.15;
+   $("#tearStrip").style.clipPath=`inset(0 0 0 ${q*100}%)`;
+   $("#tearStrip").style.transform=`translateX(${q*60}px) rotate(${-q*7}deg)`;
+   $("#tearTab").style.transform=`translate(${q*196}px,${Math.sin(q*9)*3}px)`;
+   $("#bigPlastic").style.opacity=1-q*.85;big.style.transform=`rotateZ(${Math.sin(p*22)*.7*(1-p)}deg)`;},ease.io);
+  opened.add(front);sleeves[front].classList.add("open");
+  await tween(300,p=>{$("#bigPlastic").style.transform=`translateY(${p*46}px) rotate(${p*5}deg)`;$("#bigPlastic").style.opacity=(1-p)*.15;});
+ }
+ /* 抽片飞上播放台 */
+ $("#flyLab").style.background=`linear-gradient(150deg,${r.c1},${r.c2})`;$("#flyLab").textContent=r.t;
+ fly.style.opacity=1;
+ const deck=$("#deck").getBoundingClientRect(),app=$("#app").getBoundingClientRect();
+ const tx=deck.left-app.left+deck.width/2-app.width/2,ty=deck.top-app.top+126-(app.height*.47);
+ await tween(760,p=>{const arc=Math.sin(p*Math.PI)*-70;
+  fly.style.transform=`translate(${tx*p}px,${lerp(0,ty,p)+arc}px) rotate(${p*160}deg) scale(${lerp(1,.945,p)})`;
+  big.style.opacity=1-p;big.style.transform=`translateY(${p*90}px) scale(${1-p*.16})`;},ease.io);
+ /* 落盘落针 */
+ $("#discLab").style.background=`linear-gradient(150deg,${r.c1},${r.c2})`;$("#discLab").textContent=r.t;
+ $("#discOn").style.opacity=1;fly.style.opacity=0;big.style.opacity=0;
+ $("#nowT").textContent=r.t;$("#nowA").textContent=r.a+" · 正在播放";
+ sleeves[front].style.opacity=1;layout();
+ await tween(520,p=>{armA=lerp(-38,-6,p);},ease.io);
+ playing=true;busy=false;}
+/* 转盘 */
+(function loop(){spinV+= ((playing?200:0)-spinV)*0.012;spinA=(spinA+spinV/60)%360;
+ $("#discOn").style.transform=`rotate(${spinA}deg)`;
+ $("#arm").style.transform=`rotate(${armA}deg)`;requestAnimationFrame(loop);})();
+/* 主题切换 */
+const lens=$("#lens"),btns=[$("#tPhoto"),$("#tVinyl")];
+function setTheme(vinyl){btns.forEach((b,i)=>b.classList.toggle("on",vinyl?i===1:i===0));
+ const b=vinyl?btns[1]:btns[0];lens.style.transition="left .45s cubic-bezier(.3,1.4,.4,1),width .45s cubic-bezier(.3,1.4,.4,1)";
+ lens.style.left=b.offsetLeft+"px";lens.style.width=b.offsetWidth+"px";
+ $("#vinylUI").style.display=vinyl?"":"none";$("#photoWall").style.display=vinyl?"none":"block";}
+btns[0].onclick=()=>setTheme(false);btns[1].onclick=()=>setTheme(true);
+const pw=$("#photoWall");REC.concat(REC).forEach((r,i)=>{const d=document.createElement("i");
+ d.style.cssText=`left:${(i%3)*33+1}%;top:${Math.floor(i/3)*24}%;width:31%;height:22%;background:linear-gradient(155deg,${r.c1},${r.c2});transform:rotate(${(i%5-2)*2}deg)`;pw.appendChild(d);});
+requestAnimationFrame(()=>setTheme(true));
+/* 截图定格 */
+const stage=new URLSearchParams(location.search).get("stage");
+if(stage==="swap"){swap(1);}
+if(stage==="tear"){ritual();}
+if(stage==="land"){ritual();}
+if(stage==="photo"){setTimeout(()=>setTheme(false),60);}
+</script></body></html>
