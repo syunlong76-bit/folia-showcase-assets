@@ -9,7 +9,7 @@ html,body{height:100%;overflow:hidden;background:#e8e8ea;font-family:-apple-syst
 .tile{border-radius:16px;position:relative;overflow:hidden}
 .tile::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 20% 10%,rgba(255,255,255,.35),transparent 55%)}
 #scrim{position:fixed;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.10),transparent 35%,transparent 70%,rgba(60,60,70,.10))}
-#deckWrap{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;justify-content:center}
+#deckWrap{position:fixed;left:16px;right:16px;bottom:calc(30px + env(safe-area-inset-bottom));display:flex;justify-content:center}
 /* 清透玻璃：白 tint 为主 + backdrop 强去饱和，底下什么颜色都只透出淡淡一层，绝不彩虹 */
 #deck{position:relative;width:100%;max-width:500px;height:68px;border-radius:34px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;
  background:linear-gradient(180deg,rgba(255,255,255,.46),rgba(255,255,255,.24) 48%,rgba(255,255,255,.34));
@@ -42,7 +42,13 @@ html,body{height:100%;overflow:hidden;background:#e8e8ea;font-family:-apple-syst
 #meta{flex:1;min-width:0;color:#1b1b1e}
 #title{font-size:15px;font-weight:590;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #artist{font-size:12px;color:rgba(27,27,30,.48);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#prog{height:2px;border-radius:1px;background:rgba(27,27,30,.14);margin-top:9px;overflow:hidden}
+#prog{position:relative;height:2px;border-radius:1px;background:rgba(27,27,30,.14);margin-top:7px}
+#knob{position:absolute;top:50%;left:32%;width:18px;height:18px;margin:-9px 0 0 -9px;cursor:pointer;touch-action:none;
+ filter:drop-shadow(0 1px 2px rgba(35,35,45,.28));will-change:transform}
+#knob svg{width:100%;height:100%;overflow:visible;display:block}
+#knob .spin{transform-origin:12px 12px}
+#knob.pop{animation:knobPop .45s cubic-bezier(.34,1.8,.5,1)}
+@keyframes knobPop{0%{scale:.4}55%{scale:1.35}100%{scale:1}}
 #bar{height:100%;width:0%;border-radius:1px;background:rgba(27,27,30,.68)}
 .btn{flex:none;width:42px;height:42px;border:0;border-radius:50%;background:transparent;cursor:pointer;position:relative;
  display:grid;place-items:center;touch-action:none}
@@ -57,7 +63,7 @@ html,body{height:100%;overflow:hidden;background:#e8e8ea;font-family:-apple-syst
  <div id="glow"></div>
  <div id="inner">
   <div id="cover"><div id="coverArt"></div></div>
-  <div id="meta"><div id="title"></div><div id="artist"></div><div id="prog"><div id="bar"></div></div></div>
+  <div id="meta"><div id="title"></div><div id="artist"></div><div id="prog"><div id="bar"></div><div id="knob" role="button" aria-label="切换进度把手" title="点按切换把手"></div></div></div>
   <button class="btn" id="btnPlay" aria-label="暂停"><span class="halo"></span>
    <svg viewBox="0 0 24 24" fill="none" stroke="#26262b" stroke-width="1.85" stroke-opacity=".92" stroke-linecap="round" stroke-linejoin="round">
     <path id="seg1" d="M9 6v12"/><path id="seg2" d="M15 6v12"/><path id="seg3" d="M9 18h6" opacity="0"/></svg></button>
@@ -109,6 +115,10 @@ function frame(now){
   if(Math.abs(x-S[k][2])>0.0008||Math.abs(v)>0.004)moving=true;}
  if(playing){prog+=dt/180;if(prog>=1){setSong(idx+1);}spin=(spin+dt*50)%360;moving=true;}
  bar.style.width=(prog*100)+'%';
+ knob.style.left=(prog*100)+'%';
+ const spinEl=knob.querySelector('.spin');
+ if(spinEl){const sway=Math.sin(now/700)*10;
+  spinEl.style.transform=knobIdx===0?`rotate(${spin}deg)`:knobIdx===1?`rotate(${sway}deg) scale(${1+Math.sin(now/450)*0.08})`:knobIdx===2?`rotate(${-spin*0.6}deg)`:`rotate(${-28+sway*0.7}deg)`;}
  coverArt.style.transform=`rotate(${spin}deg) scale(${S.cover[0]})`;
  deck.style.transform=`translate(${S.pullX[0]}px,${S.pullY[0]}px) scale(${S.sx[0]},${S.sy[0]})`;
  glow.style.left=glowX+'px';glow.style.top=glowY+'px';glow.style.opacity=S.glow[0]*0.55;
@@ -164,9 +174,29 @@ deck.addEventListener('pointerup',endDrag);deck.addEventListener('pointercancel'
 btnPlay.addEventListener('click',()=>{playing=!playing;S.morph[2]=playing?1:0;
  S.cover[1]+=playing?1.2:-0.6;kick();});
 btnNext.addEventListener('click',()=>{S.next[1]+=6;S.cover[0]=0.9;setSong(idx+1);playing=true;S.morph[2]=1;kick();});
+
+/* 进度把手四款：花朵/星星/雪花/月亮，点按循环切换（Miller 01:47 点名，月亮为补充款） */
+const knob=document.getElementById('knob');
+const KNOBS=[
+ {name:'花朵',svg:'<svg viewBox="0 0 24 24"><g class="spin">' +
+   [0,72,144,216,288].map(a=>`<ellipse cx="12" cy="6.6" rx="3.1" ry="4.4" fill="#f7a8c4" stroke="#e87aa5" stroke-width=".7" transform="rotate(${a} 12 12)"/>`).join('') +
+   '<circle cx="12" cy="12" r="3" fill="#ffd94d" stroke="#e8b93e" stroke-width=".7"/></g></svg>'},
+ {name:'星星',svg:'<svg viewBox="0 0 24 24"><g class="spin"><path d="M12 2.8 14.6 9.2 21.4 9.7 16.2 14 17.9 20.7 12 17 6.1 20.7 7.8 14 2.6 9.7 9.4 9.2Z" fill="#ffd94d" stroke="#e8a93e" stroke-width="1" stroke-linejoin="round"/></g></svg>'},
+ {name:'雪花',svg:'<svg viewBox="0 0 24 24"><g class="spin" stroke="#7fc4e8" stroke-width="1.9" stroke-linecap="round">' +
+   [0,60,120].map(a=>`<g transform="rotate(${a} 12 12)"><path d="M12 2.5v19M12 5.5 9.3 3.2M12 5.5l2.7-2.3M12 18.5l-2.7 2.3M12 18.5l2.7 2.3"/></g>`).join('') + '</g></svg>'},
+ {name:'月亮',svg:'<svg viewBox="0 0 24 24"><g class="spin"><path d="M21.2 14.2A9.8 9.8 0 1 1 9.8 2.8a7.8 7.8 0 1 0 11.4 11.4Z" fill="#c9b8f0" stroke="#9a82d8" stroke-width="1" stroke-linejoin="round"/></g></svg>'}];
+let knobIdx=0;
+function setKnob(i,pop){knobIdx=(i+KNOBS.length)%KNOBS.length;knob.innerHTML=KNOBS[knobIdx].svg;
+ knob.setAttribute('aria-label','进度把手：'+KNOBS[knobIdx].name+'，点按切换');
+ if(pop){knob.classList.remove('pop');void knob.offsetWidth;knob.classList.add('pop');}}
+setKnob(0,false);
+knob.addEventListener('pointerdown',e=>{e.stopPropagation();});
+knob.addEventListener('click',e=>{e.stopPropagation();setKnob(knobIdx+1,true);kick();});
+
 // 自验钩子
 window.__deck={get playing(){return playing},get idx(){return idx},
- state:()=>({sx:S.sx[0],sy:S.sy[0],morph:S.morph[0],glow:S.glow[0]})};
+ state:()=>({sx:S.sx[0],sy:S.sy[0],morph:S.morph[0],glow:S.glow[0],knob:KNOBS[knobIdx].name,prog})};
+const km=location.search.match(/knob=(\d)/);if(km)setKnob(+km[1],false);
 if(location.search.includes('stage=press')){setTimeout(()=>{const r=deck.getBoundingClientRect();
  deck.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.left+r.width*0.72,clientY:r.top+36,pointerId:1,bubbles:true}));},250);}
 if(location.search.includes('stage=paused')){setTimeout(()=>btnPlay.click(),250);}
