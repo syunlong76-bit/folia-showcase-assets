@@ -6,9 +6,8 @@
      静态只在钮面不参与动画、无逐帧布局读取、单 rAF 弹簧可打断。
      v2（Miller 真机判挤兑/颜色不好看）：钮面改毛玻璃透封面色、钮径 50→46、
      双环半径拉开 112/196→124/208、角度步距加大，展开终态互不重叠。
-     v3（Miller：详情图标太丑、图标立体感、每击 UI 交互）：八图标重绘为
-     渐变体积＋高光＋投影＋厚度的立体小物，详情三点换三颗玻璃珠；
-     每钮点击专属微交互，动画只动 transform/opacity 不破治卡纪律。 -->
+     v3 点击微交互与紧凑间距保留。v4（Miller 00:47）：八功能钮图标改回 v2 线性
+     样式（他要改样式的是圈出的右下主钮，非轮盘图标）；主钮滑杆重做精致立体。 -->
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -66,17 +65,14 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#0b0
  -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
  box-shadow:0 8px 22px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.55),
   inset 0 0 0 1px rgba(255,255,255,.38)}
-.item .ic{width:27px;height:27px;pointer-events:none;overflow:visible;
- filter:drop-shadow(0 2.5px 3px rgba(0,0,0,.45))}
+.item .ic{width:23px;height:23px;pointer-events:none;overflow:visible;fill:none;
+ stroke:rgba(255,255,255,.94);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;
+ filter:drop-shadow(0 1px 2.5px rgba(0,0,0,.5))}
 .item .ic .part{transform-box:fill-box;transform-origin:center;will-change:transform}
 .item .ic .ln{fill:none;stroke:rgba(255,255,255,.92);stroke-width:1.7;
  stroke-linecap:round;stroke-linejoin:round}
 .item .ic .edge{stroke:rgba(0,0,0,.38);stroke-width:1;stroke-linejoin:round}
 .item .ic .hi{fill:rgba(255,255,255,.85)}
-.item[data-i="0"] .ic{transform:scale(1.22)}
-.item[data-i="1"] .ic{transform:scale(1.14)}
-.item[data-i="4"] .ic{transform:scale(1.12)}
-.item[data-i="7"] .ic{transform:scale(1.08)}
 .item.play.paused *{animation-play-state:paused!important;animation-delay:-.34s!important}
 /* ---- 每钮点击专属微交互（.play 触发，只动 transform/opacity） ---- */
 @keyframes aFolder{0%{transform:rotateX(0)}35%{transform:rotateX(-38deg) translateY(1px)}70%{transform:rotateX(8deg)}100%{transform:rotateX(0)}}
@@ -122,9 +118,8 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#0b0
  -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
  box-shadow:0 12px 30px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.60),
   inset 0 0 0 1px rgba(255,255,255,.42)}
-#hub .ic{width:23px;height:23px;fill:none;stroke:#fff;stroke-width:1.9;
- filter:drop-shadow(0 1px 3px rgba(0,0,0,.55));
- stroke-linecap:round;stroke-linejoin:round;pointer-events:none;will-change:transform}
+#hub .ic{width:30px;height:30px;overflow:visible;pointer-events:none;will-change:transform;
+ filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);z-index:11;
  transform:translate(-50%,-8px);opacity:0;pointer-events:none;will-change:transform,opacity;
  background:rgba(255,255,255,.16);border-radius:999px;padding:8px 16px;font-size:14px;
@@ -139,7 +134,15 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#0b0
  <div id="halo"></div>
  <div id="items"></div>
  <button id="hub" aria-label="设置台" aria-expanded="false">
-  <svg class="ic" id="hubIc" viewBox="0 0 24 24"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="17" r="2.2"/></svg>
+  <svg class="ic" id="hubIc" viewBox="0 0 24 24"><defs>
+<linearGradient id="gTr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(0,0,0,.45)"/><stop offset=".45" stop-color="rgba(255,255,255,.28)"/><stop offset="1" stop-color="rgba(0,0,0,.35)"/></linearGradient>
+<radialGradient id="gBd" cx=".32" cy=".28" r=".95"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#d7e6f5"/><stop offset=".8" stop-color="#8fa8c4"/><stop offset="1" stop-color="#5d7592"/></radialGradient>
+<linearGradient id="gFill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient></defs>
+<g stroke-linecap="round"><path d="M3.6 6.4h16.8M3.6 12h16.8M3.6 17.6h16.8" stroke="url(#gTr)" stroke-width="2.7"/>
+<path d="M3.6 6.4h11M3.6 12h5.4M3.6 17.6h13.4" stroke="url(#gFill)" stroke-width="1.5"/></g>
+<g><circle cx="15.6" cy="6.4" r="3.05" fill="url(#gBd)" stroke="rgba(20,30,50,.45)" stroke-width=".7"/><circle cx="14.5" cy="5.3" r="1" fill="#fff"/>
+<circle cx="10" cy="12" r="3.05" fill="url(#gBd)" stroke="rgba(20,30,50,.45)" stroke-width=".7"/><circle cx="8.9" cy="10.9" r="1" fill="#fff"/>
+<circle cx="18" cy="17.6" r="3.05" fill="url(#gBd)" stroke="rgba(20,30,50,.45)" stroke-width=".7"/><circle cx="16.9" cy="16.5" r="1" fill="#fff"/></g></svg>
  </button>
 </div>
 <script>
@@ -147,14 +150,14 @@ document.querySelector('.wall').innerHTML=
  Array.from({length:20},(_,i)=>`<i class="c${i+1}"></i>`).join('');
 /* 八功能（与功能卡同集）：本地/日记/搜索/设置/队列/更多/控制台/视图 */
 const F=[
- ['本地',`<defs><linearGradient id="gFo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a"/><stop offset=".55" stop-color="#f2a93b"/><stop offset="1" stop-color="#c46a12"/></linearGradient><linearGradient id="gFo2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b8"/><stop offset="1" stop-color="#e88f22"/></linearGradient></defs><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l2 2.2h7.4a2 2 0 0 1 2 2v1.3H3.5z" fill="url(#gFo2)" class="edge"/><g class="part paper"><rect x="6" y="6.4" width="12" height="8" rx="1.2" fill="#fff7e8"/><path d="M8.4 9h7.2M8.4 11.4h5" stroke="#d8b98a" stroke-width="1.3" stroke-linecap="round"/></g><g class="part flap"><path d="M3.2 10.2h17.6l-1.7 8.3a2 2 0 0 1-2 1.6H6.9a2 2 0 0 1-2-1.6z" fill="url(#gFo)" class="edge"/><path d="M4.6 11.6h14.8" stroke="rgba(255,255,255,.75)" stroke-width="1.4" stroke-linecap="round"/><ellipse cx="8" cy="15.4" rx="3.4" ry="1.5" fill="rgba(255,255,255,.28)"/></g>`],
- ['日记',`<defs><linearGradient id="gBk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ec6b8"/><stop offset="1" stop-color="#0d6e73"/></linearGradient><linearGradient id="gPg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fffdf4"/><stop offset="1" stop-color="#e9dfc8"/></linearGradient></defs><g class="part book"><path d="M12 5.2C10 3.8 7.2 3.2 4 3.4v15.4c3.2-.2 6 .4 8 1.8 2-1.4 4.8-2 8-1.8V3.4c-3.2-.2-6 .4-8 1.8z" fill="url(#gBk)" class="edge"/><path d="M12 6.4C10.2 5.2 7.8 4.7 5.4 4.8v12.6c2.4-.1 4.8.4 6.6 1.6 1.8-1.2 4.2-1.7 6.6-1.6V4.8c-2.4-.1-4.8.4-6.6 1.6z" fill="url(#gPg)"/><g class="part page"><path d="M12 6.4c1.8-1.2 4.2-1.7 6.6-1.6v12.6c-2.4-.1-4.8.4-6.6 1.6z" fill="#fffef8"/><path d="M13.8 8.6c1.2-.5 2.4-.7 3.6-.7M13.8 11.4c1.2-.5 2.4-.7 3.6-.7M13.8 14.2c1-.4 2-.6 3-.6" stroke="#c9b992" stroke-width="1.15" stroke-linecap="round" fill="none"/></g><path d="M12 6.4v12.6" stroke="rgba(0,0,0,.18)" stroke-width="1.1"/><path d="M6.4 8.2c1.4-.1 2.7.1 3.9.6M6.4 11c1.4-.1 2.7.1 3.9.6" stroke="#c9b992" stroke-width="1.15" stroke-linecap="round" fill="none"/></g>`],
- ['搜索',`<defs><radialGradient id="gLs" cx=".35" cy=".3" r=".95"><stop offset="0" stop-color="rgba(255,255,255,.95)"/><stop offset=".45" stop-color="rgba(168,216,255,.55)"/><stop offset="1" stop-color="rgba(70,130,220,.45)"/></radialGradient><linearGradient id="gHd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5a33"/><stop offset="1" stop-color="#4a2c14"/></linearGradient></defs><g class="part lens"><path d="M15.6 15.6 20.4 20.4" stroke="url(#gHd)" stroke-width="3.6" stroke-linecap="round"/><path d="M15.2 15.2 19.6 19.6" stroke="rgba(255,220,180,.65)" stroke-width="1.1" stroke-linecap="round"/><circle cx="10.6" cy="10.6" r="6.9" fill="url(#gLs)" stroke="#eaf4ff" stroke-width="2.1"/><circle cx="10.6" cy="10.6" r="6.9" fill="none" stroke="rgba(30,70,140,.35)" stroke-width=".7"/><clipPath id="cpLs"><circle cx="10.6" cy="10.6" r="5.9"/></clipPath><g clip-path="url(#cpLs)"><rect class="part glint" x="7" y="2" width="2.6" height="18" rx="1.3" fill="rgba(255,255,255,.75)" transform="rotate(24 8 11)" opacity="0"/></g><ellipse cx="8" cy="7.4" rx="2.6" ry="1.5" fill="rgba(255,255,255,.9)" transform="rotate(-32 8 7.4)"/></g>`],
- ['设置',`<defs><radialGradient id="gKb" cx=".35" cy=".3" r=".95"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#c9d6ea"/><stop offset="1" stop-color="#7d90ad"/></radialGradient></defs><g stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16" stroke="rgba(0,0,0,.38)" stroke-width="3.1"/><path d="M4 6.2h16M4 11.7h16M4 17.2h16" stroke="rgba(255,255,255,.88)" stroke-width="2.2"/></g><g class="part k1"><circle cx="15.5" cy="6.5" r="3" fill="url(#gKb)" class="edge"/><circle cx="14.4" cy="5.4" r=".95" class="hi"/></g><g class="part k2"><circle cx="8.5" cy="12" r="3" fill="url(#gKb)" class="edge"/><circle cx="7.4" cy="10.9" r=".95" class="hi"/></g><g class="part k3"><circle cx="16.5" cy="17.5" r="3" fill="url(#gKb)" class="edge"/><circle cx="15.4" cy="16.4" r=".95" class="hi"/></g>`],
- ['队列',`<defs><linearGradient id="gQ" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c9de"/></linearGradient></defs><g><g class="part row"><rect x="7.5" y="4.4" width="13" height="3.9" rx="1.95" fill="url(#gQ)" class="edge"/><circle cx="4.6" cy="6.35" r="1.7" fill="#ffd166" class="edge"/></g><g class="part row"><rect x="7.5" y="10.05" width="13" height="3.9" rx="1.95" fill="url(#gQ)" class="edge"/><circle cx="4.6" cy="12" r="1.7" fill="#6ee7c8" class="edge"/></g><g class="part row"><rect x="7.5" y="15.7" width="13" height="3.9" rx="1.95" fill="url(#gQ)" class="edge"/><circle cx="4.6" cy="17.65" r="1.7" fill="#f49ac1" class="edge"/></g></g>`],
- ['更多',`<defs><radialGradient id="gO1" cx=".32" cy=".28" r=".95"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#ffc9d9"/><stop offset="1" stop-color="#d14d7e"/></radialGradient><radialGradient id="gO2" cx=".32" cy=".28" r=".95"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#ffe9a8"/><stop offset="1" stop-color="#dd8a16"/></radialGradient><radialGradient id="gO3" cx=".32" cy=".28" r=".95"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#b8ecff"/><stop offset="1" stop-color="#2b7fd4"/></radialGradient><linearGradient id="gTray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,.5)"/><stop offset=".5" stop-color="rgba(255,255,255,.14)"/><stop offset="1" stop-color="rgba(20,20,40,.28)"/></linearGradient></defs><rect x="1.6" y="6.2" width="20.8" height="12.4" rx="6.2" fill="url(#gTray)" stroke="rgba(255,255,255,.75)" stroke-width="1"/><path d="M5 8.2h14" stroke="rgba(255,255,255,.8)" stroke-width="1.2" stroke-linecap="round"/><g><g class="part orb"><circle cx="6.2" cy="12.9" r="3.15" fill="url(#gO1)" class="edge"/><circle cx="5.1" cy="11.7" r="1.05" class="hi"/></g><g class="part orb"><circle cx="12" cy="12.2" r="3.85" fill="url(#gO2)" class="edge"/><circle cx="10.6" cy="10.7" r="1.3" class="hi"/></g><g class="part orb"><circle cx="17.8" cy="12.9" r="3.15" fill="url(#gO3)" class="edge"/><circle cx="16.7" cy="11.7" r="1.05" class="hi"/></g></g><path d="M20.2 1.6l.65 1.75 1.75.65-1.75.65-.65 1.75-.65-1.75-1.75-.65 1.75-.65z" fill="#fff3c4"/>`],
- ['控制台',`<defs><linearGradient id="gNt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4a6ff"/><stop offset=".55" stop-color="#7c4dff"/><stop offset="1" stop-color="#4527a0"/></linearGradient></defs><circle class="part ring" cx="9" cy="17.6" r="5.4" fill="none" stroke="rgba(196,166,255,.9)" stroke-width="1.4" opacity="0"/><g class="part note"><path d="M10.2 17.8V5.4l9-2v11.2" fill="none" stroke="url(#gNt)" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"/><path d="M10.2 5.4l9-2v3.4l-9 2z" fill="url(#gNt)" class="edge"/><ellipse cx="7.4" cy="18" rx="3.3" ry="2.55" fill="url(#gNt)" class="edge" transform="rotate(-18 7.4 18)"/><ellipse cx="16.4" cy="15.2" rx="3.3" ry="2.55" fill="url(#gNt)" class="edge" transform="rotate(-18 16.4 15.2)"/><ellipse cx="6.3" cy="17" rx="1.25" ry=".75" class="hi" transform="rotate(-24 6.3 17)"/><ellipse cx="15.3" cy="14.2" rx="1.25" ry=".75" class="hi" transform="rotate(-24 15.3 14.2)"/></g>`],
- ['视图',`<defs><linearGradient id="gIm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aee3ff"/><stop offset=".6" stop-color="#5aa7d6"/><stop offset="1" stop-color="#2c6e9e"/></linearGradient><linearGradient id="gIm2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3c2"/><stop offset="1" stop-color="#e08a4c"/></linearGradient></defs><g class="part back"><rect x="7.5" y="3.2" width="13.4" height="13.4" rx="2.6" fill="url(#gIm2)" class="edge"/><circle cx="16.8" cy="7.6" r="1.7" fill="#fff6df"/><path d="M7.5 14.8l4.4-4.2 3 2.8 3.4-3.2 2.6 2.4v4H7.5z" fill="rgba(146,64,20,.55)"/></g><g class="part front"><rect x="3.2" y="7.4" width="13.4" height="13.4" rx="2.6" fill="url(#gIm)" class="edge"/><rect x="3.2" y="7.4" width="13.4" height="13.4" rx="2.6" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.1"/><circle cx="7.6" cy="11.6" r="1.7" fill="#fff8d6"/><path d="M3.2 18.6l4.6-4.4 3.1 2.9 3.2-3 2.5 2.3v4.4H3.2z" fill="rgba(18,74,52,.72)"/><path d="M4.6 9h8" stroke="rgba(255,255,255,.65)" stroke-width="1.2" stroke-linecap="round"/></g>`]];
+ ['本地',`<path d="M3.5 7.2A1.7 1.7 0 0 1 5.2 5.5h3.4l2 2.1h7.2a1.7 1.7 0 0 1 1.7 1.7v.9h-16z"/><g class="part paper"><path d="M6.5 10.2V7h11v3.2"/></g><g class="part flap"><path d="M3.5 10.2h17l-1.5 7.6a1.8 1.8 0 0 1-1.8 1.4H6.8A1.8 1.8 0 0 1 5 17.8z"/></g>`],
+ ['日记',`<g class="part book"><path d="M12 5.4C10.2 4.1 7.5 3.6 4.5 3.8v15c3-.2 5.7.3 7.5 1.6 1.8-1.3 4.5-1.8 7.5-1.6v-15c-3-.2-5.7.3-7.5 1.6z"/><path d="M12 5.4v15"/><g class="part page"><path d="M14.2 8.2c1.1-.4 2.2-.6 3.3-.6M14.2 11.2c1.1-.4 2.2-.6 3.3-.6"/></g><path d="M6.5 7.6c1.1 0 2.2.2 3.3.6M6.5 10.6c1.1 0 2.2.2 3.3.6"/></g>`],
+ ['搜索',`<g class="part lens"><circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.5 15.5 20.3 20.3"/><path class="part glint" d="M7.6 8.2a4.4 4.4 0 0 1 2.6-2" opacity=".9"/></g>`],
+ ['设置',`<path d="M4 6.5h16M4 12h16M4 17.5h16"/><g class="part k1"><circle cx="15.5" cy="6.5" r="2.3" fill="rgba(255,255,255,.16)"/></g><g class="part k2"><circle cx="8.5" cy="12" r="2.3" fill="rgba(255,255,255,.16)"/></g><g class="part k3"><circle cx="16.5" cy="17.5" r="2.3" fill="rgba(255,255,255,.16)"/></g>`],
+ ['队列',`<g class="part row"><path d="M8.5 6h11"/><circle cx="4.8" cy="6" r="1.15" fill="currentColor"/></g><g class="part row"><path d="M8.5 12h11"/><circle cx="4.8" cy="12" r="1.15"/></g><g class="part row"><path d="M8.5 18h11"/><circle cx="4.8" cy="18" r="1.15"/></g>`],
+ ['更多',`<g><g class="part orb"><circle cx="5.2" cy="12" r="1.9"/></g><g class="part orb"><circle cx="12" cy="12" r="1.9"/></g><g class="part orb"><circle cx="18.8" cy="12" r="1.9"/></g></g>`],
+ ['控制台',`<circle class="part ring" cx="8.6" cy="17.8" r="5" opacity="0"/><g class="part note"><path d="M9.5 18V5.6l9-2v11.6"/><path d="M9.5 8.8l9-2"/><ellipse cx="6.8" cy="18.2" rx="2.9" ry="2.2" transform="rotate(-16 6.8 18.2)"/><ellipse cx="15.8" cy="15.4" rx="2.9" ry="2.2" transform="rotate(-16 15.8 15.4)"/></g>`],
+ ['视图',`<g class="part back"><rect x="7.5" y="3.5" width="13" height="13" rx="2.4"/></g><g class="part front"><rect x="3.5" y="7.5" width="13" height="13" rx="2.4" fill="rgba(255,255,255,.10)"/><circle cx="7.8" cy="11.4" r="1.3"/><path d="M3.5 18.2l4.3-4 2.9 2.7 2.7-2.5 2.6 2.4"/></g>`]];
 const wheel=document.getElementById('wheel'),hub=document.getElementById('hub'),
  hubIc=document.getElementById('hubIc'),halo=document.getElementById('halo'),
  shade=document.getElementById('shade'),toast=document.getElementById('toast'),
