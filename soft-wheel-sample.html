@@ -15,7 +15,9 @@
      backdrop 去饱和 saturate(.42) 不彩虹、深墨细线图标、克制留白、
      rim 高光中性无暖染色、hot 中性白环。
      v8（Miller 01:54）：主钮继续缩小 52→44 移右上角（底部干涉播放台），
-     扇形改向左下展开。 -->
+     扇形改向左下展开。
+     v9（Miller 02:05）：轮盘内设置图标由滑杆换极简柔线齿轮（六齿+中心圆，
+     点击齿轮转动），主钮两线两圆不变。 -->
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -92,9 +94,7 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#e8e
 @keyframes aBook{0%,100%{transform:rotate(0)}30%{transform:rotate(-4deg) translateY(-1px)}60%{transform:rotate(3deg)}}
 @keyframes aLens{0%{transform:translate(0,0) rotate(0)}35%{transform:translate(-2.6px,-2px) rotate(-9deg)}70%{transform:translate(2.2px,1.4px) rotate(7deg)}100%{transform:translate(0,0) rotate(0)}}
 @keyframes aGlint{0%{transform:translateX(-7px);opacity:0}35%{opacity:.95}100%{transform:translateX(8px);opacity:0}}
-@keyframes aKnob1{0%,100%{transform:translateX(0)}45%{transform:translateX(-6.5px)}}
-@keyframes aKnob2{0%,100%{transform:translateX(0)}45%{transform:translateX(6.5px)}}
-@keyframes aKnob3{0%,100%{transform:translateX(0)}45%{transform:translateX(-5px)}}
+@keyframes aGear{0%{transform:rotate(0)}55%{transform:rotate(74deg)}100%{transform:rotate(60deg)}}
 @keyframes aRow{0%,100%{transform:translateX(0)}40%{transform:translateX(3.2px)}}
 @keyframes aOrb{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-3.6px) scale(1.14)}65%{transform:translateY(.8px) scale(.94)}}
 @keyframes aNote{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-3.8px) rotate(-8deg)}55%{transform:translateY(0) rotate(4deg)}75%{transform:translateY(-1.8px) rotate(-3deg)}}
@@ -107,9 +107,7 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#e8e
 .item.play[data-i="1"] .page{animation:aPage .72s ease;transform-origin:left center}
 .item.play[data-i="2"] .lens{animation:aLens .78s cubic-bezier(.3,1.3,.4,1)}
 .item.play[data-i="2"] .glint{animation:aGlint .78s ease}
-.item.play[data-i="3"] .k1{animation:aKnob1 .74s cubic-bezier(.3,1.4,.4,1)}
-.item.play[data-i="3"] .k2{animation:aKnob2 .74s cubic-bezier(.3,1.4,.4,1) .06s}
-.item.play[data-i="3"] .k3{animation:aKnob3 .74s cubic-bezier(.3,1.4,.4,1) .12s}
+.item.play[data-i="3"] .gear{animation:aGear .74s cubic-bezier(.3,1.4,.4,1)}
 .item.play[data-i="4"] .row{animation:aRow .66s cubic-bezier(.3,1.4,.4,1)}
 .item.play[data-i="4"] .row:nth-child(2){animation-delay:.07s}
 .item.play[data-i="4"] .row:nth-child(3){animation-delay:.14s}
@@ -164,7 +162,7 @@ const F=[
  ['本地',`<path d="M3.5 7.2A1.7 1.7 0 0 1 5.2 5.5h3.4l2 2.1h7.2a1.7 1.7 0 0 1 1.7 1.7v.9h-16z"/><g class="part paper"><path d="M6.5 10.2V7h11v3.2"/></g><g class="part flap"><path d="M3.5 10.2h17l-1.5 7.6a1.8 1.8 0 0 1-1.8 1.4H6.8A1.8 1.8 0 0 1 5 17.8z"/></g>`],
  ['日记',`<g class="part book"><path d="M12 5.4C10.2 4.1 7.5 3.6 4.5 3.8v15c3-.2 5.4.2 7.1 1.3Q12 21.1 12.4 19.9c1.7-1.1 4.1-1.5 7.1-1.3v-15c-3-.2-5.7.3-7.5 1.6z"/><path d="M12 5.4v15"/><g class="part page"><path d="M14.2 8.2c1.1-.4 2.2-.6 3.3-.6M14.2 11.2c1.1-.4 2.2-.6 3.3-.6"/></g><path d="M6.5 7.6c1.1 0 2.2.2 3.3.6M6.5 10.6c1.1 0 2.2.2 3.3.6"/></g>`],
  ['搜索',`<g class="part lens"><circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.5 15.5 20.3 20.3"/><path class="part glint" d="M7.6 8.2a4.4 4.4 0 0 1 2.6-2" opacity=".9"/></g>`],
- ['设置',`<path d="M4 6.5h16M4 12h16M4 17.5h16"/><g class="part k1"><circle cx="15.5" cy="6.5" r="2.3" fill="rgba(255,255,255,.55)"/></g><g class="part k2"><circle cx="8.5" cy="12" r="2.3" fill="rgba(255,255,255,.55)"/></g><g class="part k3"><circle cx="16.5" cy="17.5" r="2.3" fill="rgba(255,255,255,.55)"/></g>`],
+ ['设置',`<g class="part gear"><path d="M9.82 5.67L10.26 3.07L13.74 3.07L14.18 5.67L16.40 6.94L18.87 6.03L20.60 9.04L18.58 10.72L18.58 13.28L20.60 14.96L18.87 17.97L16.40 17.06L14.18 18.33L13.74 20.93L10.26 20.93L9.82 18.33L7.60 17.06L5.13 17.97L3.40 14.96L5.42 13.28L5.42 10.72L3.40 9.04L5.13 6.03L7.60 6.94Z"/><circle cx="12" cy="12" r="3.1"/></g>`],
  ['队列',`<g class="part row"><path d="M8.5 6h11"/><circle cx="4.8" cy="6" r="1.15" fill="currentColor"/></g><g class="part row"><path d="M8.5 12h11"/><circle cx="4.8" cy="12" r="1.15"/></g><g class="part row"><path d="M8.5 18h11"/><circle cx="4.8" cy="18" r="1.15"/></g>`],
  ['更多',`<g><g class="part orb"><circle cx="5.2" cy="12" r="1.9"/></g><g class="part orb"><circle cx="12" cy="12" r="1.9"/></g><g class="part orb"><circle cx="18.8" cy="12" r="1.9"/></g></g>`],
  ['控制台',`<circle class="part ring" cx="8.6" cy="17.8" r="5" opacity="0"/><g class="part note"><path d="M9.5 18V6.4Q9.5 5.5 10.4 5.3l7.2-1.6Q18.5 3.5 18.5 4.4v10.8"/><path d="M9.5 9l9-2"/><ellipse cx="6.8" cy="18.2" rx="2.9" ry="2.2" transform="rotate(-16 6.8 18.2)"/><ellipse cx="15.8" cy="15.4" rx="2.9" ry="2.2" transform="rotate(-16 15.8 15.4)"/></g>`],
