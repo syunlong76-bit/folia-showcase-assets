@@ -179,7 +179,7 @@ btnPlay.addEventListener('click',()=>{playing=!playing;S.morph[2]=playing?1:0;
  S.cover[1]+=playing?1.2:-0.6;kick();});
 btnNext.addEventListener('click',()=>{S.next[1]+=6;S.cover[0]=0.9;setSong(idx+1);playing=true;S.morph[2]=1;kick();});
 
-/* 进度把手四款：花朵/星星/雪花/月亮，点按循环切换（Miller 01:47 点名，月亮为补充款） */
+/* 进度把手四款：花朵/星星/雪花/满月，点按循环切换（Miller 01:47 点名，02:04 弯月改满月） */
 const knob=document.getElementById('knob');
 const KNOBS=[
  {name:'花朵',glow:'rgba(232,122,165,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#d86a97" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin">' +
@@ -188,7 +188,7 @@ const KNOBS=[
  {name:'星星',glow:'rgba(232,169,62,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#d99a2e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin"><path d="M12 3.4Q12.5 8.6 14.3 9.4Q19.2 9.9 20.6 10.1Q16.8 13.2 16.4 14.4Q17.5 19.2 17.7 20.4Q13.4 17.6 12 17.3Q10.6 17.6 6.3 20.4Q6.5 19.2 7.6 14.4Q7.2 13.2 3.4 10.1Q4.8 9.9 9.7 9.4Q11.5 8.6 12 3.4Z"/></g></svg>'},
  {name:'雪花',glow:'rgba(95,170,220,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#5f9fc8" stroke-width="1.4" stroke-linecap="round"><g class="spin">' +
    [0,60,120].map(a=>`<g transform="rotate(${a} 12 12)"><path d="M12 3v18M12 6 9.6 3.9M12 6l2.4-2.1M12 18l-2.4 2.1M12 18l2.4 2.1"/></g>`).join('') + '</g></svg>'},
- {name:'月亮',glow:'rgba(154,130,216,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a74c8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin"><path d="M20.6 14.6A9.2 9.2 0 1 1 9.4 3.4a7.4 7.4 0 1 0 11.2 11.2Z"/></g></svg>'}];
+ {name:'满月',glow:'rgba(224,184,92,.45)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#c39a3e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin"><circle cx="12" cy="12" r="8.4"/><circle cx="9.2" cy="9.4" r="1.7" stroke-width="1.1" opacity=".55"/><circle cx="15" cy="14.6" r="1.25" stroke-width="1.1" opacity=".45"/><circle cx="14.8" cy="8.2" r=".85" stroke-width="1" opacity=".4"/></g></svg>'}];
 let knobIdx=0;
 function setKnob(i,pop){knobIdx=(i+KNOBS.length)%KNOBS.length;knob.innerHTML=KNOBS[knobIdx].svg;
  knob.style.setProperty('--knobGlow',KNOBS[knobIdx].glow);knob.setAttribute('aria-label','进度把手：'+KNOBS[knobIdx].name+'，点按切换');
