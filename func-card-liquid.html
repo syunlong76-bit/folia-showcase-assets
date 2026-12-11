@@ -14,13 +14,13 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#101
 .t9{background:linear-gradient(150deg,#334155,#0f172a)}
 .stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px}
 h1{font-size:15px;font-weight:600;letter-spacing:.14em;text-shadow:0 2px 14px rgba(0,0,0,.6);margin:0}
-.card{position:relative;width:min(352px,92vw);aspect-ratio:2/1;border-radius:34px;padding:14px;
+.card{touch-action:none;-webkit-user-select:none;user-select:none;position:relative;width:min(352px,92vw);aspect-ratio:2/1;border-radius:34px;padding:14px;
  background:linear-gradient(160deg,rgba(255,255,255,.20),rgba(255,255,255,.07) 45%,rgba(255,255,255,.13));
  backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);
  border:1px solid rgba(255,255,255,.38);
  box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -14px 28px rgba(255,255,255,.08)}
 .grid{position:relative;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;height:100%;z-index:2}
-button{appearance:none;border:0;background:none;color:rgba(255,255,255,.82);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;min-height:44px}
+button{touch-action:none;appearance:none;border:0;background:none;color:rgba(255,255,255,.82);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;min-height:44px}
 button svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;will-change:transform}
 button.on{color:#fff}
 #blob{position:absolute;left:0;top:0;z-index:1;border-radius:999px;pointer-events:none;will-change:transform,width,height;
@@ -83,7 +83,8 @@ if(!q0.has('freeze'))requestAnimationFrame(loop);
 addEventListener('resize',()=>snap(sel));
 function pick(e){const c=card.getBoundingClientRect(),px=e.clientX-c.left,py=e.clientY-c.top;
  let best=0,bd=1e9;btns.forEach((b,i)=>{const t=cell(i),d=Math.hypot(px-(t.x+t.w/2),py-(t.y+t.h/2));if(d<bd){bd=d;best=i}});return best}
-card.addEventListener('pointerdown',e=>{dragging=true;card.setPointerCapture(e.pointerId);S.tp=1;target(pick(e))});
+btns.forEach((b,i)=>b.addEventListener('click',()=>target(i)));
+card.addEventListener('pointerdown',e=>{e.preventDefault();dragging=true;card.setPointerCapture(e.pointerId);S.tp=1;target(pick(e))});
 card.addEventListener('pointermove',e=>{if(!dragging)return;const i=pick(e);if(i!==sel)target(i);
  // capsule leans toward finger between cells
  const c=card.getBoundingClientRect();S.tx+=(e.clientX-c.left-(S.tx+S.tw/2))*.12;
