@@ -43,8 +43,12 @@ html,body{height:100%;overflow:hidden;background:#e8e8ea;font-family:-apple-syst
 #title{font-size:15px;font-weight:590;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #artist{font-size:12px;color:rgba(27,27,30,.48);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #prog{position:relative;height:2px;border-radius:1px;background:rgba(27,27,30,.14);margin-top:7px}
-#knob{position:absolute;top:50%;left:32%;width:18px;height:18px;margin:-9px 0 0 -9px;cursor:pointer;touch-action:none;
- filter:drop-shadow(0 1px 2px rgba(35,35,45,.28));will-change:transform}
+#knob{position:absolute;top:50%;left:32%;width:20px;height:20px;margin:-10px 0 0 -10px;cursor:pointer;touch-action:none;--knobGlow:rgba(232,122,165,.38);
+ filter:drop-shadow(0 0 3.5px var(--knobGlow)) drop-shadow(0 1px 2px rgba(35,35,45,.18));will-change:transform}
+#knob::before{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;
+ background:radial-gradient(circle,var(--knobGlow),transparent 68%);opacity:.4;animation:knobBreathe 2.6s ease-in-out infinite}
+@keyframes knobBreathe{0%,100%{opacity:.26;scale:.85}50%{opacity:.52;scale:1.08}}
+@media (prefers-reduced-motion:reduce){#knob::before{animation:none}}
 #knob svg{width:100%;height:100%;overflow:visible;display:block}
 #knob .spin{transform-origin:12px 12px}
 #knob.pop{animation:knobPop .45s cubic-bezier(.34,1.8,.5,1)}
@@ -118,7 +122,7 @@ function frame(now){
  knob.style.left=(prog*100)+'%';
  const spinEl=knob.querySelector('.spin');
  if(spinEl){const sway=Math.sin(now/700)*10;
-  spinEl.style.transform=knobIdx===0?`rotate(${spin}deg)`:knobIdx===1?`rotate(${sway}deg) scale(${1+Math.sin(now/450)*0.08})`:knobIdx===2?`rotate(${-spin*0.6}deg)`:`rotate(${-28+sway*0.7}deg)`;}
+  spinEl.style.transform=knobIdx===0?`rotate(${spin}deg)`:knobIdx===1?`rotate(${sway}deg) scale(${1+Math.sin(now/450)*0.08})`:knobIdx===2?`rotate(${-spin*0.6}deg)`:`rotate(${sway*0.7}deg)`;}
  coverArt.style.transform=`rotate(${spin}deg) scale(${S.cover[0]})`;
  deck.style.transform=`translate(${S.pullX[0]}px,${S.pullY[0]}px) scale(${S.sx[0]},${S.sy[0]})`;
  glow.style.left=glowX+'px';glow.style.top=glowY+'px';glow.style.opacity=S.glow[0]*0.55;
@@ -178,16 +182,16 @@ btnNext.addEventListener('click',()=>{S.next[1]+=6;S.cover[0]=0.9;setSong(idx+1)
 /* 进度把手四款：花朵/星星/雪花/月亮，点按循环切换（Miller 01:47 点名，月亮为补充款） */
 const knob=document.getElementById('knob');
 const KNOBS=[
- {name:'花朵',svg:'<svg viewBox="0 0 24 24"><g class="spin">' +
-   [0,72,144,216,288].map(a=>`<ellipse cx="12" cy="6.6" rx="3.1" ry="4.4" fill="#f7a8c4" stroke="#e87aa5" stroke-width=".7" transform="rotate(${a} 12 12)"/>`).join('') +
-   '<circle cx="12" cy="12" r="3" fill="#ffd94d" stroke="#e8b93e" stroke-width=".7"/></g></svg>'},
- {name:'星星',svg:'<svg viewBox="0 0 24 24"><g class="spin"><path d="M12 2.8 14.6 9.2 21.4 9.7 16.2 14 17.9 20.7 12 17 6.1 20.7 7.8 14 2.6 9.7 9.4 9.2Z" fill="#ffd94d" stroke="#e8a93e" stroke-width="1" stroke-linejoin="round"/></g></svg>'},
- {name:'雪花',svg:'<svg viewBox="0 0 24 24"><g class="spin" stroke="#7fc4e8" stroke-width="1.9" stroke-linecap="round">' +
-   [0,60,120].map(a=>`<g transform="rotate(${a} 12 12)"><path d="M12 2.5v19M12 5.5 9.3 3.2M12 5.5l2.7-2.3M12 18.5l-2.7 2.3M12 18.5l2.7 2.3"/></g>`).join('') + '</g></svg>'},
- {name:'月亮',svg:'<svg viewBox="0 0 24 24"><g class="spin"><path d="M21.2 14.2A9.8 9.8 0 1 1 9.8 2.8a7.8 7.8 0 1 0 11.4 11.4Z" fill="#c9b8f0" stroke="#9a82d8" stroke-width="1" stroke-linejoin="round"/></g></svg>'}];
+ {name:'花朵',glow:'rgba(232,122,165,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#d86a97" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin">' +
+   [0,72,144,216,288].map(a=>`<ellipse cx="12" cy="6.8" rx="2.7" ry="4.1" transform="rotate(${a} 12 12)"/>`).join('') +
+   '<circle cx="12" cy="12" r="2.1"/></g></svg>'},
+ {name:'星星',glow:'rgba(232,169,62,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#d99a2e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin"><path d="M12 3.4Q12.5 8.6 14.3 9.4Q19.2 9.9 20.6 10.1Q16.8 13.2 16.4 14.4Q17.5 19.2 17.7 20.4Q13.4 17.6 12 17.3Q10.6 17.6 6.3 20.4Q6.5 19.2 7.6 14.4Q7.2 13.2 3.4 10.1Q4.8 9.9 9.7 9.4Q11.5 8.6 12 3.4Z"/></g></svg>'},
+ {name:'雪花',glow:'rgba(95,170,220,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#5f9fc8" stroke-width="1.4" stroke-linecap="round"><g class="spin">' +
+   [0,60,120].map(a=>`<g transform="rotate(${a} 12 12)"><path d="M12 3v18M12 6 9.6 3.9M12 6l2.4-2.1M12 18l-2.4 2.1M12 18l2.4 2.1"/></g>`).join('') + '</g></svg>'},
+ {name:'月亮',glow:'rgba(154,130,216,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a74c8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin"><path d="M20.6 14.6A9.2 9.2 0 1 1 9.4 3.4a7.4 7.4 0 1 0 11.2 11.2Z"/></g></svg>'}];
 let knobIdx=0;
 function setKnob(i,pop){knobIdx=(i+KNOBS.length)%KNOBS.length;knob.innerHTML=KNOBS[knobIdx].svg;
- knob.setAttribute('aria-label','进度把手：'+KNOBS[knobIdx].name+'，点按切换');
+ knob.style.setProperty('--knobGlow',KNOBS[knobIdx].glow);knob.setAttribute('aria-label','进度把手：'+KNOBS[knobIdx].name+'，点按切换');
  if(pop){knob.classList.remove('pop');void knob.offsetWidth;knob.classList.add('pop');}}
 setKnob(0,false);
 knob.addEventListener('pointerdown',e=>{e.stopPropagation();});
