@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Virelai 播放台 · 四款概念复刻</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;overflow:hidden;height:100dvh;color:#fff;transition:background 1s}
+body[data-style="1"]{background:linear-gradient(160deg,#d7dcf4 0%,#aab6e2 38%,#7e90cf 72%,#5d74bd 100%)}
+body[data-style="2"]{background:radial-gradient(130% 90% at 85% -10%,#2a3358 0%,#11162e 42%,#05070f 100%)}
+body[data-style="3"]{background:linear-gradient(165deg,#eef1fc 0%,#c3d2f6 40%,#93aee9 78%,#7b97dd 100%)}
+body[data-style="4"]{background:linear-gradient(155deg,#3c3a63 0%,#5a568c 42%,#8d8ab5 78%,#b9b4cf 100%)}
+body.light[data-style="2"]{background:linear-gradient(160deg,#e8ebf8,#c9d2ee 60%,#aebadd)}
+body.light[data-style="4"]{background:linear-gradient(155deg,#dcd9ee,#c2bede 55%,#e6ddda)}
+.envGlow{position:absolute;border-radius:50%;filter:blur(50px);pointer-events:none;transition:all 1s}
+#glowA{width:340px;height:340px;left:-120px;bottom:-90px;background:rgba(255,166,88,.55);opacity:0}
+#glowB{width:380px;height:200px;right:-110px;bottom:-60px;background:rgba(70,110,255,.5);opacity:0}
+body[data-style="1"] #glowA{opacity:1}body[data-style="1"] #glowB{opacity:.9}
+body[data-style="3"] #glowB{opacity:.55;background:rgba(90,140,255,.55)}
+body[data-style="4"] #glowA{opacity:.5;background:rgba(255,190,150,.5)}
+.gear{position:absolute;top:58px;right:16px;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,20,40,.28);backdrop-filter:blur(14px);color:#fff;display:grid;place-items:center;z-index:6;cursor:pointer}
+.fps{position:absolute;top:58px;left:16px;font-size:10px;color:rgba(255,255,255,.65);z-index:6;display:none;font-variant-numeric:tabular-nums}
+.stage{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);display:flex;flex-direction:column;align-items:center;gap:12px;z-index:4}
+.ambient{position:absolute;left:50%;bottom:-40px;transform:translateX(-50%);width:340px;height:120px;border-radius:50%;filter:blur(40px);opacity:.55;pointer-events:none;transition:background 1s}
+.dockWrap{position:relative;width:min(366px,calc(100vw - 32px));height:192px;transition:transform .55s cubic-bezier(.32,1.25,.4,1),opacity .4s}
+body.collapsed .dockWrap{transform:translateY(26px) scale(.92);opacity:0;pointer-events:none}
+body.collapsed .switchWrap{opacity:0;pointer-events:none;transform:translateY(8px)}
+.dock{position:absolute;inset:0;display:flex;cursor:pointer;isolation:isolate;opacity:0;pointer-events:none;transform:scale(.94) translateY(10px);filter:blur(6px);
+ transition:opacity .5s,transform .55s cubic-bezier(.32,1.25,.4,1),filter .5s}
+.dock.active{opacity:1;pointer-events:auto;transform:none;filter:none}
+.info{flex:1;min-width:0;display:flex;flex-direction:column;z-index:2}.info>*{flex:none}.info>.controls{margin-top:auto}
+.title{font-size:18px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.artist{font-size:13px;opacity:.78;margin-top:3px}
+.progRow{position:relative;height:16px;flex:none}
+.track{position:absolute;left:0;right:0;top:7px;height:2.5px;border-radius:2px;background:rgba(255,255,255,.4)}
+.fill{position:absolute;left:0;top:7px;height:2.5px;border-radius:2px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.8);width:12%}
+.knobDot{position:absolute;top:8px;width:11px;height:11px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 0 0 4px rgba(255,255,255,.25),0 0 14px 3px rgba(200,210,255,.9)}
+.times{display:flex;justify-content:space-between;font-size:10.5px;opacity:.85;font-variant-numeric:tabular-nums}
+.controls{display:flex;align-items:center;justify-content:space-between;margin-top:auto}
+.cbtn{flex:none;width:32px;height:36px;border:0;background:none;color:inherit;display:grid;place-items:center;cursor:pointer;border-radius:50%;transition:transform .15s;padding:0}
+.cbtn:active{transform:scale(.9)} .cbtn.dim{opacity:.75} .cbtn.on{color:#ffd98a;opacity:1}
+.playBtn{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;cursor:pointer;transition:transform .15s;border:0}
+.playBtn:active{transform:scale(.92)}
+.flip{perspective:700px;z-index:2}
+.flipInner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,1.15,.35,1)}
+.flip.flipped .flipInner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face svg{width:100%;height:100%;display:block}
+.face.back{transform:rotateY(180deg);background:linear-gradient(160deg,#2a2c52,#14142c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:14px;color:#fff}
+.face.back b{font-size:14px}.face.back span{font-size:10px;opacity:.7;line-height:1.5}
+.mark{margin-left:auto;flex:none;opacity:.92;padding-top:2px}
+/* ===== 01 黑胶玻璃：左圆右方大胶囊，浅蓝玻璃，底部蓝光 ===== */
+#dock1{border-radius:96px 38px 38px 96px;padding:14px 20px 14px 14px;gap:6px;
+ background:linear-gradient(150deg,rgba(255,255,255,.5),rgba(190,205,250,.38) 42%,rgba(110,140,235,.5));
+ backdrop-filter:blur(26px) saturate(1.6);-webkit-backdrop-filter:blur(26px) saturate(1.6);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(90,120,255,.5),inset 1px 0 0 rgba(255,255,255,.5),0 26px 50px rgba(60,80,180,.45),0 18px 44px -12px rgba(70,110,255,.75),-24px 22px 44px -18px rgba(255,166,88,.65)}
+.vinylZone{position:relative;width:152px;flex:none;display:grid;place-items:center;z-index:2}
+.disc{width:152px;height:152px;border-radius:50%;position:relative;flex:none;
+ background:repeating-radial-gradient(circle at 50% 50%,#17171c 0 1.6px,#26262e 1.6px 3.2px);
+ box-shadow:0 18px 36px rgba(10,10,30,.55),inset 0 0 0 1px rgba(255,255,255,.14),inset 0 -18px 30px rgba(0,0,0,.6)}
+.disc::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 210deg,transparent 0deg,rgba(255,255,255,.20) 38deg,transparent 80deg,transparent 180deg,rgba(255,255,255,.12) 222deg,transparent 262deg)}
+.discSpin{position:absolute;inset:0;animation:spin 7s linear infinite}
+body:not(.playing) .discSpin{animation-play-state:paused}
+@keyframes spin{to{transform:rotate(360deg)}}
+.disc .flip{position:absolute;left:50%;top:50%;width:66px;height:66px;transform:translate(-50%,-50%)}
+.disc .face{border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.tonearm{position:absolute;right:-6px;top:-8px;width:74px;height:118px;z-index:3;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.4));transform-origin:62px 14px;transition:transform .8s cubic-bezier(.3,1.2,.4,1)}
+body:not(.playing) .tonearm{transform:rotate(-13deg)}
+#dock1 .info{padding:8px 0 2px 8px;text-shadow:0 1px 10px rgba(50,70,160,.35)}
+#dock1 .playBtn{background:#fff;color:#2a3358;box-shadow:0 10px 24px rgba(40,60,160,.45)}
+/* ===== 02 深色频谱：深黑蓝玻璃，层叠卡，流动光带 ===== */
+#dock2{border-radius:36px;padding:14px 20px;gap:14px;
+ background:linear-gradient(155deg,rgba(44,52,86,.55),rgba(10,13,28,.72) 48%,rgba(16,20,42,.66));
+ backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(140,160,255,.3),0 30px 60px rgba(0,0,10,.6),-18px 20px 44px -16px rgba(90,140,255,.5)}
+.flowband{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:0}
+.flowband svg{position:absolute;right:-40px;top:-34px;width:300px;height:150px}
+.stackZone{position:relative;width:126px;flex:none;z-index:2;display:grid;place-items:center}
+.stackCard{position:absolute;width:112px;height:132px;border-radius:18px;background:linear-gradient(160deg,#232c52,#0d1226);border:1px solid rgba(255,255,255,.16);box-shadow:0 16px 32px rgba(0,0,10,.5)}
+.stackCard.s1{transform:translate(13px,3px) scale(.96);opacity:.75}
+.stackCard.s2{transform:translate(25px,6px) scale(.92);opacity:.45}
+#dock2 .flip{width:112px;height:132px;position:relative}
+#dock2 .face{border-radius:18px;box-shadow:0 18px 36px rgba(0,0,10,.55),inset 0 0 0 1px rgba(255,255,255,.3)}
+#dock2 .info{padding-top:0}
+#spec{display:block;width:100%;height:27px;margin-top:8px}
+#dock2 .controls{margin-top:6px}
+#dock2 .playBtn{background:rgba(255,255,255,.04);color:#fff;border:1.6px solid rgba(255,255,255,.92);box-shadow:0 0 18px rgba(165,180,255,.5),inset 0 0 12px rgba(165,180,255,.22)}
+/* ===== 03 Fluent 蓝玻璃：流体丝带环绕 ===== */
+#dock3{border-radius:24px;padding:18px 20px;gap:14px;
+ background:linear-gradient(150deg,rgba(255,255,255,.42),rgba(170,200,250,.34) 45%,rgba(110,155,240,.44));
+ backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(90,130,255,.45),0 28px 54px rgba(60,95,200,.42)}
+.ribbon{position:absolute;inset:-46px -30px;z-index:1;pointer-events:none;overflow:visible}
+.ribbon path{will-change:transform}
+#dock3 .flip{width:116px;height:132px;flex:none;position:relative}
+#dock3 .face{border-radius:14px;box-shadow:0 16px 32px rgba(40,70,170,.4),inset 0 0 0 1px rgba(255,255,255,.45)}
+#dock3 .info{padding-top:6px;text-shadow:0 1px 12px rgba(60,95,190,.45)}
+#dock3 .progWrap{margin-top:auto}
+#dock3 .playBtn{background:rgba(255,255,255,.92);color:#2b4a9e;box-shadow:0 10px 24px rgba(50,85,190,.45)}
+/* ===== 04 轨道圆封面：深紫玻璃胶囊 ===== */
+#dock4{border-radius:64px;padding:16px 22px 16px 16px;gap:8px;
+ background:linear-gradient(155deg,rgba(74,70,120,.55),rgba(28,26,58,.66) 48%,rgba(40,36,82,.6));
+ backdrop-filter:blur(32px) saturate(1.7);-webkit-backdrop-filter:blur(32px) saturate(1.7);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(180,165,255,.35),0 30px 60px rgba(20,16,60,.55),-20px 22px 44px -16px rgba(255,190,150,.4)}
+.orbitZone{position:relative;width:132px;flex:none;display:grid;place-items:center;z-index:2}
+.orbitSvg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:172px;height:172px;overflow:visible;pointer-events:none}
+#dock4 .flip{width:116px;height:116px;position:relative}
+#dock4 .face{border-radius:50%;box-shadow:0 16px 34px rgba(10,8,40,.55),inset 0 0 0 1px rgba(255,255,255,.4),inset 0 -14px 24px rgba(0,0,0,.3)}
+.sphere{position:absolute;left:0;top:0;border-radius:50%;pointer-events:none;will-change:transform,opacity}
+#dock4 .info{padding-top:8px}
+#dock4 .progWrap{margin-top:auto}
+#dock4 .controls{margin-top:6px}
+#dock4 .playBtn{background:rgba(255,255,255,.05);color:#fff;border:1.6px solid rgba(255,255,255,.92);box-shadow:0 0 18px rgba(190,170,255,.5)}
+/* thin bar */
+.thinbar{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 34px);transform:translateX(-50%) translateY(14px);width:134px;height:24px;display:grid;place-items:center;cursor:pointer;opacity:0;pointer-events:none;transition:.45s cubic-bezier(.32,1.2,.4,1);z-index:5}
+.thinbar .bar{width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.35);overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.thinbar .bar i{display:block;height:100%;background:#fff;border-radius:3px;width:12%}
+body.collapsed .thinbar{opacity:1;pointer-events:auto;transform:translateX(-50%)}
+/* LightSwitch82 现成太阳滑轨（原参数） */
+.switchWrap{transition:.4s}
+.lswitch{position:relative;width:200px;height:46px;cursor:pointer}
+.lsTrack{position:absolute;inset:0;border-radius:23px;background:#0b0b10;border:1px solid rgba(255,255,255,.16);overflow:hidden}
+.lsTrack::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,.02) 45%,rgba(0,0,0,.22))}
+.lsGlow{position:absolute;width:110px;height:60px;top:50%;margin-top:-24px;border-radius:50%;filter:blur(6px);transition:left .55s cubic-bezier(.3,1.3,.4,1),background .5s;pointer-events:none}
+.lsKnob{position:absolute;top:5px;width:36px;height:36px;border-radius:11px;border:1px solid rgba(255,255,255,.45);
+ background:linear-gradient(rgba(255,255,255,.42),rgba(255,255,255,.16) 55%,rgba(255,255,255,.07));
+ box-shadow:inset 0 8px 8px -6px rgba(255,255,255,.4),0 2px 12px rgba(168,204,255,.9);
+ transition:left .55s cubic-bezier(.3,1.3,.4,1),box-shadow .5s;display:grid;place-items:center;z-index:2}
+.lsKnob canvas{width:22px;height:22px;image-rendering:pixelated}
+.lswitch.on .lsKnob{box-shadow:inset 0 8px 8px -6px rgba(255,255,255,.4),0 2px 12px rgba(255,190,90,.95)}
+/* sheet */
+.sheetBack{position:absolute;inset:0;background:rgba(3,3,12,.5);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:.35s;z-index:8}
+.sheet{position:absolute;left:12px;right:12px;bottom:14px;border-radius:26px;padding:18px;background:rgba(28,28,50,.85);backdrop-filter:blur(30px) saturate(1.6);border:1px solid rgba(255,255,255,.16);transform:translateY(120%);transition:transform .5s cubic-bezier(.32,1.15,.4,1);z-index:9;color:#fff}
+body.sheetOpen .sheetBack{opacity:1;pointer-events:auto} body.sheetOpen .sheet{transform:none}
+.sheet h3{margin:0 0 12px;font-size:15px}
+.styleRow{display:flex;gap:10px}
+.styleCard{flex:1;border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:12px 4px;text-align:center;font-size:12px;color:rgba(255,255,255,.75);cursor:pointer}
+.styleCard b{display:block;font-size:15px;margin-bottom:4px;color:#fff}
+.styleCard.sel{border-color:#b7a6ff;color:#fff;background:rgba(150,130,255,.16)}
+@media (orientation:landscape){.stage{bottom:16px}.dockWrap{width:min(560px,calc(100vw - 32px))}}
+</style></head><body data-style="1" class="playing">
+<div class="envGlow" id="glowA"></div><div class="envGlow" id="glowB"></div>
+<button class="gear" aria-label="设置"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+<div class="fps" id="fps"></div>
+<div class="stage">
+ <div style="position:relative"><div class="ambient" id="ambient"></div><div class="dockWrap" id="dockWrap"></div></div>
+ <div class="switchWrap"><div class="lswitch" id="lswitch" role="switch" aria-label="白天黑夜">
+  <div class="lsTrack"></div><div class="lsGlow" id="lsGlow"></div>
+  <div class="lsKnob" id="lsKnob"><canvas id="lsCanvas" width="18" height="18"></canvas></div>
+ </div></div>
+</div>
+<div class="thinbar" id="thinbar"><div class="bar"><i id="thinFill"></i></div></div>
+<div class="sheetBack" id="sheetBack"></div>
+<div class="sheet"><h3>播放台样式 · 长按切换</h3><div class="styleRow" id="styleRow"></div>
+<div style="margin-top:14px;font-size:12px;color:rgba(255,255,255,.6)"><label><input type="checkbox" id="fpsChk"> 显示帧率</label></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const ico={
+ shuffle:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h4l10 10h4M3 17h4l2.5-2.5M13.5 9.5L17 6h4M18 3.5L21 6l-3 2.5M18 14.5L21 17l-3 2.5"/></svg>`,
+ prev:`<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5.8v12.4c0 .8-.9 1.3-1.6.9L9.6 13a1.15 1.15 0 0 1 0-2l8.8-6.1c.7-.4 1.6.1 1.6.9z"/></svg>`,
+ next:`<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5.8v12.4c0 .8.9 1.3 1.6.9l8.8-6.1a1.15 1.15 0 0 0 0-2L5.6 4.9C4.9 4.5 4 5 4 5.8z"/></svg>`,
+ repeat:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M17 3.5 20.5 7 17 10.5M20.5 7H8a4 4 0 0 0-4 4M7 20.5 3.5 17 7 13.5M3.5 17H16a4 4 0 0 0 4-4"/></svg>`,
+ list:`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg>`,
+ vol:`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4h3l5 4V6l-5 4H4z" fill="currentColor" stroke="none"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg>`,
+ heart:`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.5 2.7c0 6.1-8.5 11.2-8.5 11.2z"/></svg>`,
+ air:`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M7.8 15.8a6 6 0 0 1 8.4 0"/><path d="M12 13.2 17 20H7z" fill="currentColor" stroke="none"/></svg>`,
+ specMark:`<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="10" width="2.4" height="8" rx="1.2"/><rect x="8" y="5" width="2.4" height="13" rx="1.2"/><rect x="13" y="8" width="2.4" height="10" rx="1.2"/><rect x="18" y="12" width="2.4" height="6" rx="1.2"/></svg>`};
+const playSVG=`<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1L20 13a1.2 1.2 0 0 0 0-2L8.8 3.8C8 3.3 7 3.9 7 4.8z"/></svg>`;
+const pauseSVG=`<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>`;
+/* ---- cover scenes (detailed SVG, no gradient blob, no text) ---- */
+function sceneTree(a,b,c){return `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g${a}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b[0]}"/><stop offset=".55" stop-color="${b[1]}"/><stop offset="1" stop-color="${b[2]}"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#g${a})"/><circle cx="100" cy="120" r="36" fill="${c}" opacity=".9"/>
+${Array.from({length:30},(_,i)=>`<circle cx="${(i*47)%200}" cy="${(i*29)%84}" r="${.8+(i%3)*.5}" fill="#fff" opacity="${.35+(i%5)*.12}"/>`).join("")}
+<path d="M0 158 Q55 138 110 152 T200 148 V200 H0Z" fill="#2a1738"/><path d="M0 174 Q70 158 130 170 T200 166 V200 H0Z" fill="#180c24"/>
+<g stroke="#140a20" stroke-width="6" stroke-linecap="round" fill="none"><path d="M100 172 V102"/><path d="M100 130 L70 102M100 120 L132 94M100 106 L80 78M100 102 L122 76"/></g>
+<g fill="#1a0d2a">${[[60,100,24],[80,78,28],[104,64,30],[128,80,26],[144,102,20],[90,94,28],[118,96,26],[100,82,30]].map(e=>`<ellipse cx="${e[0]}" cy="${e[1]}" rx="${e[2]}" ry="${e[2]*.62}"/>`).join("")}</g></svg>`}
+function scenePlanet(a){return `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="p${a}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a6ab8"/><stop offset=".35" stop-color="#16305e"/><stop offset="1" stop-color="#081230"/></linearGradient></defs>
+<rect width="200" height="200" fill="#04071a"/>${Array.from({length:80},(_,i)=>`<circle cx="${(i*37)%200}" cy="${(i*53)%170}" r="${.6+(i%4)*.45}" fill="#fff" opacity="${.3+(i%6)*.11}"/>`).join("")}
+<circle cx="30" cy="238" r="158" fill="url(#p${a})"/>
+<path d="M-60 168 Q60 78 196 96" stroke="#d8ecff" stroke-width="3" fill="none" opacity=".95"/>
+<path d="M-60 176 Q60 88 196 104" stroke="#7ab0e8" stroke-width="7" fill="none" opacity=".35"/>
+<ellipse cx="52" cy="158" rx="52" ry="11" fill="#8ab8ec" opacity=".32"/><ellipse cx="128" cy="178" rx="58" ry="13" fill="#5e8fd0" opacity=".28"/><ellipse cx="84" cy="138" rx="34" ry="8" fill="#b8d8f8" opacity=".3"/></svg>`}
+function sceneClouds(a){return `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="c${a}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f9fe8"/><stop offset=".55" stop-color="#c8a4dc"/><stop offset="1" stop-color="#f8cfa0"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#c${a})"/><circle cx="148" cy="50" r="21" fill="#fff4d8" opacity=".95"/>
+<g fill="#ffffff" opacity=".9">${[[36,138,46],[92,152,58],[154,136,48],[62,112,36],[130,108,38]].map(e=>`<ellipse cx="${e[0]}" cy="${e[1]}" rx="${e[2]}" ry="${e[2]*.42}"/>`).join("")}</g>
+<g fill="#f4c0d8" opacity=".82">${[[48,158,50],[118,168,60],[172,156,42]].map(e=>`<ellipse cx="${e[0]}" cy="${e[1]}" rx="${e[2]}" ry="${e[2]*.4}"/>`).join("")}</g>
+<g fill="#241830"><circle cx="96" cy="124" r="6.5"/><path d="M96 130 c-8 1.5-11 9-11 19 l3 24 h5 l3-18 3 18 h5 l3-24 c0-10-3-17.5-11-19z"/></g></svg>`}
+function sceneSunset(a){return `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="s${a}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ea6dc"/><stop offset=".5" stop-color="#e8a888"/><stop offset=".78" stop-color="#f8cf9a"/><stop offset="1" stop-color="#7a5a7a"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#s${a})"/><circle cx="100" cy="112" r="30" fill="#ffe9c4"/>
+<path d="M0 140 H200 V200 H0Z" fill="#4a3a5e" opacity=".55"/><path d="M0 140 H200" stroke="#ffdca8" stroke-width="2"/>
+${Array.from({length:14},(_,i)=>`<path d="M${18+(i*29)%164} ${150+(i*17)%42} h${16+(i%4)*7}" stroke="#ffdcb0" stroke-width="2" opacity="${.35+(i%4)*.14}" stroke-linecap="round"/>`).join("")}
+<g fill="#241830"><circle cx="100" cy="96" r="9"/><path d="M100 104 c-11 2-15 12-15 26 l4 34 h7 l4-26 4 26 h7 l4-34 c0-14-4-24-15-26z"/></g></svg>`}
+const tracks=[
+ {t:"七里香",a:"周杰伦",dur:294,scenes:[sceneSunset(11),scenePlanet(12),sceneClouds(13),sceneTree(14,["#6a4ab0","#d86a8e","#f8b878"],"#ffe8c8")],amb:"radial-gradient(closest-side,rgba(216,106,142,.7),transparent)",meta:"七里香 · 2004<br>窗外的麻雀，在电线杆上多嘴"},
+ {t:"晴天",a:"周杰伦",dur:269,scenes:[sceneClouds(21),scenePlanet(22),sceneSunset(23),sceneTree(24,["#4a6ec8","#9ab8e8","#f8dcb0"],"#fff2d8")],amb:"radial-gradient(closest-side,rgba(127,168,232,.7),transparent)",meta:"叶惠美 · 2003<br>故事的小黄花，从出生那年就飘着"},
+ {t:"富士山下",a:"陈奕迅",dur:259,scenes:[scenePlanet(31),sceneTree(32,["#2c3a72","#7a6ab0","#e8a8b8"],"#ffe4d0"),sceneClouds(33),sceneSunset(34)],amb:"radial-gradient(closest-side,rgba(70,120,220,.75),transparent)",meta:"What's Going On...? · 2006<br>谁能凭爱意要富士山私有"}];
+const styleNames=["01 黑胶玻璃","02 深色频谱","03 流体蓝玻璃","04 轨道圆封面"];
+let style=1,idx=0,playing=true,pos=35,energy=1,dragging=false,lightOn=false;
+/* ---- build four docks ---- */
+function controlsHTML(extra){return `<div class="controls">
+ <button class="cbtn dim" data-act="shuffle" aria-label="随机">${ico.shuffle}</button>
+ <button class="cbtn" data-act="prev" aria-label="上一首">${ico.prev}</button>
+ <button class="playBtn" data-act="play" aria-label="播放暂停"></button>
+ <button class="cbtn" data-act="next" aria-label="下一首">${ico.next}</button>
+ <button class="cbtn dim" data-act="${extra}" aria-label="${extra}">${ico[extra]}</button></div>`}
+function progHTML(){return `<div class="progRow"><div class="track"></div><div class="fill"></div><div class="knobDot"></div></div>
+ <div class="times"><span class="tCur">0:00</span><span class="tEnd">0:00</span></div>`}
+function flipHTML(){return `<div class="flip"><div class="flipInner"><div class="face front"></div><div class="face back"><b></b><span></span></div></div></div>`}
+$("dockWrap").innerHTML=`
+<div class="dock" id="dock1">
+ <div class="vinylZone"><div class="disc"><div class="discSpin"></div>${flipHTML()}</div>
+  <svg class="tonearm" viewBox="0 0 74 118"><circle cx="62" cy="14" r="11" fill="#e8ecf6"/><circle cx="62" cy="14" r="11" fill="none" stroke="rgba(90,100,140,.6)"/><circle cx="62" cy="14" r="4.5" fill="#9aa6c4"/>
+  <path d="M62 14 L22 92" stroke="#dfe6f4" stroke-width="5" stroke-linecap="round"/><path d="M62 14 L22 92" stroke="#8a96b8" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M22 92 l-9 13 13 5 6-11z" fill="#c8d2e8"/><circle cx="17" cy="108" r="2.6" fill="#5a6a94"/></svg></div>
+ <div class="info"><div style="display:flex;align-items:flex-start"><div style="min-width:0"><div class="title"></div><div class="artist"></div></div><span class="mark">${ico.air}</span></div>
+  <div style="margin-top:auto">${progHTML()}</div>${controlsHTML("repeat")}</div>
+</div>
+<div class="dock" id="dock2">
+ <div class="flowband"><svg viewBox="0 0 300 150" fill="none"><path d="M-10 128 C90 40 190 138 310 22" stroke="rgba(200,212,255,.55)" stroke-width="1.3"/><path d="M-10 146 C100 56 200 152 310 40" stroke="rgba(150,170,255,.3)" stroke-width="7" stroke-linecap="round"/><path d="M40 150 C130 70 220 140 310 60" stroke="rgba(170,190,255,.18)" stroke-width="14" stroke-linecap="round"/></svg></div>
+ <div class="stackZone"><div class="stackCard s2"></div><div class="stackCard s1"></div>${flipHTML()}</div>
+ <div class="info"><div class="title"></div><div class="artist"></div>
+  <canvas id="spec"></canvas>${progHTML()}${controlsHTML("list")}</div>
+</div>
+<div class="dock" id="dock3">
+ <svg class="ribbon" viewBox="0 0 426 284" fill="none" preserveAspectRatio="none">
+  <defs><linearGradient id="rb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ab0ff" stop-opacity=".0"/><stop offset=".35" stop-color="#4a86f0" stop-opacity=".75"/><stop offset=".62" stop-color="#8ab8ff" stop-opacity=".9"/><stop offset="1" stop-color="#3a6ad8" stop-opacity=".25"/></linearGradient></defs>
+  <path class="rb1" d="M-10 210 C80 130 60 260 190 252 C320 244 300 120 436 60 L436 130 C330 180 350 284 200 284 C70 284 60 240 -10 262Z" fill="url(#rb)"/>
+  <path class="rb2" d="M120 30 C210 -30 330 6 360 70 C386 126 320 170 250 150 C180 130 190 60 270 44 C330 32 370 70 356 116" stroke="url(#rb)" stroke-width="26" stroke-linecap="round" fill="none" opacity=".8"/>
+  <path d="M-6 226 C90 160 90 252 210 244 C320 236 330 140 432 84" stroke="rgba(255,255,255,.65)" stroke-width="1.6" fill="none"/>
+ </svg>
+ ${flipHTML()}
+ <div class="info"><div class="title"></div><div class="artist"></div>
+  <div class="progWrap">${progHTML()}</div>${controlsHTML("vol")}</div>
+</div>
+<div class="dock" id="dock4">
+ <div class="orbitZone" id="orbitZone">
+  <svg class="orbitSvg" viewBox="0 0 148 148" fill="none">
+   <ellipse cx="74" cy="74" rx="72" ry="27" transform="rotate(-16 74 74)" stroke="rgba(255,255,255,.85)" stroke-width="1.2"/>
+   <ellipse cx="74" cy="74" rx="66" ry="37" transform="rotate(14 74 74)" stroke="rgba(220,208,255,.6)" stroke-width="1.1"/>
+  </svg>${flipHTML()}</div>
+ <div class="info"><div style="display:flex;align-items:flex-start"><div style="min-width:0"><div class="title"></div><div class="artist"></div></div><span class="mark">${ico.specMark}</span></div>
+  <div class="progWrap">${progHTML()}</div>
+  <div class="controls"><button class="cbtn" data-act="prev" aria-label="上一首">${ico.prev}</button>
+   <button class="playBtn" data-act="play" aria-label="播放暂停"></button>
+   <button class="cbtn" data-act="next" aria-label="下一首">${ico.next}</button>
+   <button class="cbtn dim" data-act="heart" aria-label="喜欢">${ico.heart}</button></div></div>
+</div>`;
+$("styleRow").innerHTML=styleNames.map((n,i)=>`<div class="styleCard" data-s="${i+1}"><b>0${i+1}</b>${n.slice(3)}</div>`).join("");
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+function load(i){idx=(i+tracks.length)%tracks.length;const tr=tracks[idx];pos=idx===0?35:0;
+ document.querySelectorAll(".dock").forEach((d,di)=>{
+  d.querySelector(".title").textContent=tr.t;d.querySelector(".artist").textContent=tr.a;
+  d.querySelector(".face.front").innerHTML=tr.scenes[di];
+  d.querySelector(".face.back b").textContent=tr.t;d.querySelector(".face.back span").innerHTML=tr.meta;
+  d.querySelector(".tEnd").textContent=fmt(tr.dur)});
+ $("ambient").style.background=tr.amb;renderProg()}
+function renderProg(){const p=pos/tracks[idx].dur*100;
+ document.querySelectorAll(".fill").forEach(f=>f.style.width=p+"%");
+ document.querySelectorAll(".knobDot").forEach(k=>k.style.left=p+"%");
+ document.querySelectorAll(".tCur").forEach(t=>t.textContent=fmt(pos));
+ $("thinFill").style.width=p+"%"}
+function setPlay(v){playing=v;document.body.classList.toggle("playing",v);
+ document.querySelectorAll(".playBtn").forEach(b=>b.innerHTML=v?pauseSVG:playSVG)}
+function setStyle(s){style=s;document.body.dataset.style=s;
+ document.querySelectorAll(".dock").forEach((d,i)=>d.classList.toggle("active",i===s-1));
+ document.querySelectorAll(".styleCard").forEach((c,i)=>c.classList.toggle("sel",i===s-1))}
+/* events (delegated) */
+$("dockWrap").addEventListener("click",e=>{
+ const btn=e.target.closest("[data-act]");
+ if(btn){e.stopPropagation();const act=btn.dataset.act;
+  if(act==="play")setPlay(!playing);
+  else if(act==="next")load(idx+1);else if(act==="prev")load(idx-1);
+  else if(act==="heart"){btn.classList.toggle("on");btn.querySelector("svg").setAttribute("fill",btn.classList.contains("on")?"currentColor":"none")}
+  else btn.classList.toggle("on");return}
+ const flip=e.target.closest(".flip");
+ if(flip){e.stopPropagation();flip.classList.toggle("flipped");return}
+ if(e.target.closest(".progRow"))return;
+ document.body.classList.add("collapsed")});
+let lpTimer=null;
+$("dockWrap").addEventListener("pointerdown",()=>{lpTimer=setTimeout(()=>document.body.classList.add("sheetOpen"),520)});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>$("dockWrap").addEventListener(ev,()=>clearTimeout(lpTimer)));
+$("thinbar").onclick=()=>document.body.classList.remove("collapsed");
+$("sheetBack").onclick=()=>document.body.classList.remove("sheetOpen");
+document.querySelectorAll(".styleCard").forEach(c=>c.onclick=()=>{setStyle(+c.dataset.s);document.body.classList.remove("sheetOpen")});
+$("fpsChk").onchange=e=>$("fps").style.display=e.target.checked?"block":"none";
+/* progress drag (all docks) */
+document.querySelectorAll(".progRow").forEach(row=>{
+ const seek=e=>{const r=row.getBoundingClientRect();let p=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+  for(const m of[0,.25,.5,.75,1])if(Math.abs(p-m)<.018)p=m;pos=p*tracks[idx].dur;renderProg()};
+ row.addEventListener("pointerdown",e=>{e.stopPropagation();dragging=true;row.setPointerCapture(e.pointerId);seek(e)});
+ row.addEventListener("pointermove",e=>dragging&&seek(e));
+ row.addEventListener("pointerup",()=>dragging=false)});
+/* orbit spheres (04) */
+const zone=$("orbitZone"),spheres=[];
+[[17,"radial-gradient(circle at 32% 28%,#fff,#b8ccff 38%,#5a6ed0 78%,#2a3270)"],[12,"radial-gradient(circle at 32% 28%,#fff,#ffd8b8 40%,#e88a5e 80%,#7a3a2b)"],[9,"radial-gradient(circle at 32% 28%,#fff,#f8c8dc 42%,#c86a9e 82%,#5e2b4d)"]].forEach(s=>{
+ const d=document.createElement("div");d.className="sphere";d.style.width=d.style.height=s[0]+"px";d.style.background=s[1];
+ d.style.boxShadow="inset -2px -3px 6px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.4)";zone.appendChild(d);spheres.push(d)});
+/* LightSwitch82 pixel icons */
+function drawPixel(mode){const cv=$("lsCanvas"),ctx=cv.getContext("2d");ctx.clearRect(0,0,18,18);
+ const inside=(x,y,cx,cy,r)=>{const dx=x+.5-cx,dy=y+.5-cy;return dx*dx+dy*dy<=r*r};
+ if(mode==="moon"){ctx.fillStyle="#fff";
+  for(let y=0;y<18;y++)for(let x=0;x<18;x++)if(inside(x,y,8,9,7)&&!inside(x,y,11.5,7,6.2))ctx.fillRect(x,y,1,1);
+  for(const[zx,zy]of[[17,2],[16,5],[13,5]])for(const[dx,dy]of[[0,0],[0,-1],[0,1],[-1,0],[1,0]])ctx.fillRect(zx+dx,zy+dy,1,1);
+ }else{ctx.fillStyle="#fff6d8";
+  for(let y=0;y<18;y++)for(let x=0;x<18;x++)if(inside(x,y,9,9,5.5))ctx.fillRect(x,y,1,1);
+  ctx.fillStyle="#ffcf5e";
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[.7071,.7071],[-.7071,.7071],[.7071,-.7071],[-.7071,-.7071]])
+   for(let s=0;s<2;s++){const d=7+s;ctx.fillRect(Math.round(9+dx*d-.5),Math.round(9+dy*d-.5),1,1)}}}
+function applySwitch(){const sw=$("lswitch");sw.classList.toggle("on",lightOn);
+ $("lsKnob").style.left=lightOn?"159px":"5px";
+ const glow=$("lsGlow");glow.style.left=lightOn?"122px":"-37px";
+ glow.style.background=lightOn?"radial-gradient(closest-side,rgba(255,190,90,.55),transparent)":"radial-gradient(closest-side,rgba(168,204,255,.55),transparent)";
+ drawPixel(lightOn?"sun":"moon");document.body.classList.toggle("light",lightOn)}
+$("lswitch").onclick=()=>{lightOn=!lightOn;applySwitch()};
+/* spectrum 02: 56 thin bars */
+const spec=$("spec"),sctx=spec.getContext("2d");let bars=new Array(56).fill(.1);
+function drawSpec(t){const w=spec.clientWidth,h=27;if(!w)return;const dpr=Math.min(2,devicePixelRatio||1);
+ if(spec.width!==Math.round(w*dpr)){spec.width=w*dpr;spec.height=h*dpr}
+ sctx.setTransform(dpr,0,0,dpr,0,0);sctx.clearRect(0,0,w,h);
+ const grad=sctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,"rgba(255,255,255,.98)");grad.addColorStop(1,"rgba(150,175,255,.85)");
+ sctx.fillStyle=grad;sctx.shadowColor="rgba(165,185,255,.85)";sctx.shadowBlur=5;
+ const bw=w/56;
+ for(let i=0;i<56;i++){const env=Math.sin(i/55*Math.PI)*.72+.28;
+  const target=energy*env*(.32+.68*Math.abs(Math.sin(t*.0021+i*.55)*.6+Math.sin(t*.0037+i*1.3)*.4));
+  bars[i]+=(Math.max(.035,target)-bars[i])*(target>bars[i]?.5:.12);
+  const bh=Math.max(2,bars[i]*(h-4));sctx.fillRect(i*bw+bw*.22,h-bh,Math.max(1.4,bw*.5),bh)}}
+let last=performance.now(),angle=0,frames=0,fpsT=last;
+function loop(now){const dt=Math.min(50,now-last);last=now;
+ energy+=((playing?1:0)-energy)*.045;
+ if(playing&&!dragging){pos+=dt/1000;if(pos>=tracks[idx].dur)load(idx+1);renderProg()}
+ angle+=dt*.00016*(0.25+energy*.75);
+ if(style===4){const cx=66,cy=80;
+  spheres.forEach((s,i)=>{const ph=angle*(i===1?-1:1)+i*2.2,rx=(84-i*7),ry=(i===1?43:31)-i*2,tilt=(i===1?14:-16)*Math.PI/180;
+   const ex=Math.cos(ph)*rx,ey=Math.sin(ph)*ry;
+   const x=cx+ex*Math.cos(tilt)-ey*Math.sin(tilt),y=cy+ex*Math.sin(tilt)+ey*Math.cos(tilt);
+   const depth=(Math.sin(ph)+1)/2;
+   s.style.transform=`translate(${x-s.offsetWidth/2}px,${y-s.offsetHeight/2}px) scale(${.72+depth*.42})`;
+   s.style.opacity=.55+depth*.45;s.style.zIndex=depth>.5?4:1})}
+ if(style===2)drawSpec(now);
+ if(style===3){const r1=document.querySelector(".rb1"),r2=document.querySelector(".rb2");
+  const sway=Math.sin(now*.00045)*7*(0.3+energy*.7);
+  r1.style.transform=`translateX(${sway}px)`;r2.style.transform=`translate(${-sway*.7}px,${Math.cos(now*.00038)*5*(0.3+energy*.7)}px)`}
+ frames++;if(now-fpsT>500){$("fps").textContent=Math.round(frames*1000/(now-fpsT))+" fps";frames=0;fpsT=now}
+ requestAnimationFrame(loop)}
+/* init + screenshot params ?style=1..4&collapsed=1&light=1 */
+const q=new URLSearchParams(location.search);
+load(0);setPlay(true);applySwitch();
+setStyle(Math.min(4,Math.max(1,+q.get("style")||1)));
+if(q.get("collapsed"))document.body.classList.add("collapsed");
+if(q.get("light")){lightOn=true;applySwitch()}
+if(q.get("sheet"))document.body.classList.add("sheetOpen");
+requestAnimationFrame(loop);
+</script></body></html>
