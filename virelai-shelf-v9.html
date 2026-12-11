@@ -1,0 +1,587 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Virelai 黑胶墙 · 实体专辑</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+:root{--paper:#e8e0d0;--ink:#1a1510;--field:#b85c38;--on:#f7ead8;--ease:cubic-bezier(.2,.85,.25,1);
+--sans:"Helvetica Neue",Arial,"PingFang SC",sans-serif;--mono:"SF Mono",ui-monospace,Menlo,monospace}
+body{background:#14100c;font-family:var(--sans)}
+#app{position:relative;display:flex;flex-direction:column;width:100vw;height:100svh;max-width:520px;margin:auto;overflow:hidden;background:var(--paper);color:var(--ink);user-select:none;-webkit-user-select:none}
+#field{position:absolute;inset:0;background:var(--field);clip-path:inset(0 0 34% 0);transition:background 1.1s cubic-bezier(.16,1,.3,1)}
+#grain{position:absolute;inset:0;z-index:60;pointer-events:none;opacity:.3;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .38 0 0 0 0 .33 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E")}
+header{position:relative;z-index:30;flex:none;height:52px;padding:env(safe-area-inset-top) 18px 0;display:flex;align-items:center;justify-content:space-between;color:var(--on)}
+.brand{font-weight:800;font-size:21px;letter-spacing:-.05em}
+.views{display:flex;border:1px solid #00000055;border-radius:4px;overflow:hidden;font:500 11px/16px var(--mono);background:#00000022}
+.views button{padding:5px 13px;background:none;border:0;font:inherit;color:var(--on);opacity:.75}
+.views button.on{background:var(--paper);color:var(--ink);opacity:1}
+#caption{position:relative;z-index:8;flex:none;padding:6px 22px 2px;color:var(--on);pointer-events:none}
+#artist{font:500 11px/16px var(--mono);letter-spacing:.24em}
+#title{font-weight:800;font-size:38px;line-height:1.14;letter-spacing:-.01em;margin:4px 0 6px}
+#meta{font:500 11px/16px var(--mono);letter-spacing:.18em;opacity:.85}
+#stage{position:relative;z-index:5;flex:none;height:308px;perspective:1100px}
+#sleeve{position:absolute;left:26px;top:22px;width:238px;height:238px;border-radius:3px;box-shadow:14px 18px 34px #00000055,-2px 0 0 #ffffff33 inset;overflow:hidden;transform:rotateY(-7deg);transform-origin:left center}
+#sleeve::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffffff38 0%,transparent 34%,transparent 72%,#ffffff22 100%);pointer-events:none}
+#disc{position:absolute;left:150px;top:30px;width:222px;height:222px;border-radius:50%;box-shadow:10px 14px 28px #00000066;transition:left .9s var(--ease);will-change:transform}
+#disc.out{left:196px}
+#vinyl{position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,#0b0b0d 0 1.6px,#232327 1.6px 2.4px,#08080a 2.4px 4.2px,#1a1a1e 4.2px 5px);box-shadow:inset 0 0 0 2px #2e2e33,inset 0 0 0 5px #101013,inset 0 0 26px #000}
+#vinyl::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 205deg,transparent 0deg,#ffffff38 22deg,#ffffff08 44deg,transparent 70deg,transparent 176deg,#ffffff2b 205deg,transparent 240deg)}
+#vinyl::after{content:"";position:absolute;inset:1px;border-radius:50%;box-shadow:inset 2px 3px 4px #ffffff2e,inset -3px -4px 6px #000000aa;pointer-events:none}
+#label{position:absolute;inset:32.5%;border-radius:50%;color:#fff;font:600 9px/1.5 var(--mono);letter-spacing:.14em;text-align:center;box-shadow:0 0 0 1px #00000033 inset,0 1px 3px #00000055}
+#label span{position:absolute;left:8%;right:8%;top:24%}
+#label::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--paper);box-shadow:0 0 0 2px #00000044,inset 0 1px 2px #00000066}
+#arm{position:absolute;right:16px;top:8px;width:8px;height:196px;transform-origin:50% 14px;transform:rotate(24deg);transition:transform 1s var(--ease);z-index:6;filter:drop-shadow(3px 5px 4px #00000055)}
+#arm i{position:absolute;left:50%;top:0;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f4ead6,#8a7a5f 62%,#4c4132)}
+#arm b{position:absolute;left:50%;top:16px;width:5px;height:168px;margin-left:-2.5px;border-radius:3px;background:linear-gradient(90deg,#3a332a,#e8dcc2 45%,#574c3c)}
+#arm em{position:absolute;left:50%;bottom:-4px;width:15px;height:24px;margin-left:-7.5px;border-radius:3px;background:linear-gradient(135deg,#2c2620,#6d5f49);transform:rotate(18deg)}
+#stage.playing #arm{transform:rotate(3deg)}
+#tearstrip{position:absolute;left:26px;top:22px;width:238px;height:238px;z-index:7;pointer-events:none;overflow:hidden;transform:rotateY(-7deg);transform-origin:left center}
+#tearstrip i{position:absolute;left:-10%;right:-10%;top:46%;height:26px;background:linear-gradient(180deg,#ffffff00,#ffffff4d 30%,#ffffff14 70%,#ffffff00);border-top:1px dashed #ffffff88;border-bottom:1px dashed #ffffff55;transform:rotate(-4deg);opacity:0}
+#tearstrip.go i{animation:peel 1.1s var(--ease) forwards}
+@keyframes peel{0%{opacity:1;transform:rotate(-4deg) translateY(0)}55%{opacity:1}100%{opacity:0;transform:rotate(-16deg) translate(46px,120px)}}
+#bar{position:relative;z-index:9;flex:none;margin:0;background:#171310;color:#f2e7d3;padding:10px 18px 12px;display:flex;align-items:center;gap:14px}
+#play{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#f2e7d3;color:#171310;font-size:15px;box-shadow:0 4px 14px #00000066}
+#bar .mid{flex:1;min-width:0}
+#barTitle{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#progWrap{display:flex;align-items:center;gap:8px;margin-top:7px;font:500 10px var(--mono);opacity:.9}
+#prog{flex:1;height:3px;border-radius:2px;background:#ffffff2b;overflow:hidden}
+#progFill{height:100%;width:0%;background:#e8b25c;border-radius:2px}
+#plCapsule{flex:none;display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;background:#ffffff1c;font:600 11px var(--mono)}
+#plCapsule.pop{animation:pop .55s var(--ease)}
+@keyframes pop{35%{transform:scale(1.22)}}
+/* ===== 实体店唱片箱 ===== */
+#crate{position:relative;z-index:4;flex:1;min-height:0;background:linear-gradient(180deg,#3d2c1e,#2a1e13 70%);perspective:900px;overflow:hidden}
+#crate::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(93deg,transparent 0 46px,#00000022 46px 47px),linear-gradient(180deg,#00000055,transparent 26%);pointer-events:none}
+#binLabel{position:absolute;left:18px;top:10px;z-index:5;color:#e8d9bd;font:600 10px var(--mono);letter-spacing:.3em;opacity:.85}
+#bin{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory}
+#bin::-webkit-scrollbar{display:none}
+#track{display:flex;align-items:flex-end;height:100%;padding:40px calc(50% - 82px) 50px;transform:rotateX(7deg);transform-origin:50% 100%;transform-style:preserve-3d}
+.card{position:relative;flex:none;width:164px;height:186px;margin-left:-48px;scroll-snap-align:center;touch-action:pan-x;will-change:transform;cursor:pointer}
+.card:first-child{margin-left:0}
+.sleeveBox{position:absolute;left:0;right:0;top:0;height:164px;z-index:2;border-radius:3px;overflow:hidden;box-shadow:8px 12px 22px #00000088,-3px 0 0 #ffffff2e inset,3px 0 6px #00000044 inset;transform-origin:50% 100%}
+.sleeveBox::before{content:"";position:absolute;inset:0;z-index:3;background:linear-gradient(112deg,#ffffff30 0%,transparent 30%,transparent 74%,#ffffff1e 100%);pointer-events:none}
+.sleeveBox::after{content:"";position:absolute;inset:0;z-index:3;box-shadow:inset 0 0 0 1px #00000030,inset -14px 0 22px #00000030;pointer-events:none}
+.cover{position:absolute;inset:0}
+.cover svg{width:100%;height:100%;display:block}
+.cardName{position:absolute;left:2px;right:2px;bottom:0;text-align:center;color:#e8d9bd;font:600 10px var(--mono);letter-spacing:.12em;opacity:0;transition:opacity .35s;white-space:nowrap;overflow:hidden}
+.card.sel .cardName{opacity:.95}
+.frameBtn{position:absolute;z-index:8;bottom:26px;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff66;background:rgba(24,18,12,.42);backdrop-filter:blur(10px) saturate(160%);-webkit-backdrop-filter:blur(10px) saturate(160%);color:#fff;font-size:18px;display:grid;place-items:center;opacity:0;transform:scale(.6) translateY(8px);transition:all .45s var(--ease);box-shadow:0 6px 16px #00000066}
+.card.sel .frameBtn{opacity:1;transform:scale(1) translateY(0)}
+.btnLike{left:-12px}.btnAdd{right:-12px}
+.frameBtn:active{transform:scale(.86)}
+.btnLike.liked{color:#ff5c7a;border-color:#ff8fa5;background:rgba(80,16,30,.5)}
+.btnAdd.added{color:#ffd27a;border-color:#ffd27a}
+#crateFront{position:absolute;left:0;right:0;bottom:0;height:44px;z-index:6;background:linear-gradient(180deg,#5a4128,#3a2917);box-shadow:0 -8px 18px #00000077,inset 0 1px 0 #c9a86a88;pointer-events:none}
+#crateFront::after{content:"VIRELAI RECORDS · 试听前奏";position:absolute;inset:0;display:grid;place-items:center;color:#e8d9bd;font:600 10px var(--mono);letter-spacing:.34em}
+#hint{position:absolute;right:18px;top:10px;z-index:5;color:#e8d9bd;font:500 10px var(--mono);letter-spacing:.14em;opacity:.7}
+.flyer{position:fixed;left:0;top:0;z-index:80;pointer-events:auto;touch-action:none;will-change:transform}
+.flySleeve{position:absolute;inset:0;border-radius:3px;overflow:hidden;box-shadow:16px 22px 40px #00000088,-3px 0 0 #ffffff2e inset}
+.flySleeve::after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,#ffffff30,transparent 32%,transparent 74%,#ffffff1e)}
+.flyDisc{position:absolute;inset:3% auto auto 6%;width:94%;height:94%;border-radius:50%;box-shadow:10px 16px 30px #00000088;will-change:transform}
+.peekDisc{position:absolute;left:7px;top:2px;width:150px;height:150px;border-radius:50%;z-index:0;box-shadow:6px 10px 20px #00000088;will-change:transform}
+.realDisc{position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,#0b0b0d 0 1.6px,#232327 1.6px 2.4px,#08080a 2.4px 4.2px,#1a1a1e 4.2px 5px);box-shadow:inset 0 0 0 2px #2e2e33,inset 0 0 0 5px #101013,inset 0 0 26px #000}
+.realDisc::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 205deg,transparent 0deg,#ffffff3d 22deg,#ffffff08 44deg,transparent 70deg,transparent 176deg,#ffffff2e 205deg,transparent 240deg)}
+.realDisc::after{content:"";position:absolute;inset:1px;border-radius:50%;box-shadow:inset 2px 3px 4px #ffffff30,inset -3px -4px 6px #000000aa}
+.discLabel{position:absolute;inset:32.5%;border-radius:50%;color:#fff;font:600 9px/1.5 var(--mono);letter-spacing:.12em;text-align:center;box-shadow:inset 0 0 0 1px #00000033,0 1px 3px #00000055}
+.discLabel span{position:absolute;left:6%;right:6%;top:22%}
+.discLabel::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--paper);box-shadow:0 0 0 2px #00000044,inset 0 1px 2px #00000066}
+.particle{position:fixed;z-index:90;pointer-events:none;color:#ff5c7a;text-shadow:0 0 8px #ff5c7a99}
+#toast{position:fixed;left:50%;bottom:118px;transform:translate(-50%,16px);z-index:95;background:#171310e8;color:#f2e7d3;padding:9px 16px;border-radius:999px;font-size:12px;opacity:0;transition:all .4s var(--ease);pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ===== v9 实体专辑层次（Miller 实物图：外盒346/封套315封皮封底/写真书92P/12寸AB面/保护纸/歌词折页/仿菲林/海报） ===== */
+/* 舞台：外盒厚盒侧面+顶面，内封套与保护纸从盒口露出 */
+#boxSide{position:absolute;left:264px;top:30px;width:26px;height:230px;z-index:4;transform:skewY(-38deg);transform-origin:left top;background:linear-gradient(180deg,#00000038,#00000070),var(--field);box-shadow:inset -6px 0 10px #00000066,inset 2px 0 0 #ffffff40;transition:background 1.1s}
+#boxTop{position:absolute;left:26px;top:6px;width:238px;height:26px;z-index:4;transform:skewX(-52deg);transform-origin:left bottom;background:linear-gradient(90deg,#ffffff30,#00000030),var(--field);box-shadow:inset 0 -6px 10px #00000055;transition:background 1.1s}
+#innerSleeve{position:absolute;left:44px;top:12px;width:222px;height:222px;z-index:3;border-radius:2px;background:linear-gradient(135deg,#f4ecd9,#d9cbae);box-shadow:8px 12px 26px #00000055,inset 0 0 0 1px #00000022;transform:rotate(-2.4deg)}
+#innerSleeve::after{content:"封套 315 · 封皮 / 封底";position:absolute;left:12px;bottom:10px;font:600 9px var(--mono);letter-spacing:.18em;color:#6d5c40}
+#protectPaper{position:absolute;left:118px;top:20px;width:210px;height:210px;z-index:4;border-radius:2px;background:repeating-linear-gradient(0deg,#f7f1e2 0 3px,#efe6d2 3px 4px);box-shadow:6px 10px 22px #00000044;transform:rotate(3deg);opacity:.96}
+#protectPaper::after{content:"保护纸";position:absolute;right:10px;top:8px;font:600 9px var(--mono);letter-spacing:.2em;color:#8a7757}
+#sleeve{z-index:5}
+#specTag{position:absolute;left:34px;top:268px;z-index:8;color:var(--on);font:600 10px var(--mono);letter-spacing:.16em;text-shadow:0 1px 6px #00000088}
+/* 底部卡：厚外盒（右侧书脊厚度+顶边）+塑封 */
+.card{height:212px}
+.sleeveBox{height:164px;box-shadow:10px 14px 24px #00000088,-3px 0 0 #ffffff2e inset}
+.boxSpine{position:absolute;right:-15px;top:7px;width:15px;height:157px;z-index:1;transform:skewY(-42deg);transform-origin:left top;background:linear-gradient(180deg,#00000030,#00000066),var(--bc,#888);box-shadow:inset -4px 0 7px #00000066,inset 1px 0 0 #ffffff45}
+.boxTopEdge{position:absolute;left:8px;top:-13px;width:164px;height:13px;z-index:1;transform:skewX(-50deg);transform-origin:left bottom;background:linear-gradient(90deg,#ffffff2c,#00000034),var(--bc,#888);box-shadow:inset 0 -4px 7px #00000055}
+.shrink{position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(118deg,#ffffff42 0%,transparent 26%,#ffffff14 46%,transparent 62%,#ffffff30 88%,transparent 100%);box-shadow:inset 0 0 0 1px #ffffff30}
+.shrink::after{content:"";position:absolute;left:0;right:0;top:47%;height:1px;background:#ffffff55;box-shadow:0 1px 0 #00000018}
+.specMini{position:absolute;left:8px;bottom:7px;z-index:5;padding:3px 7px;border-radius:3px;background:#14100ccc;color:#f2e7d3;font:600 8.5px var(--mono);letter-spacing:.12em}
+/* 选中展开：盒内层次扇出（海报/写真书/歌词折页/菲林/小卡） */
+.layers{position:absolute;inset:0;z-index:0;pointer-events:none}
+.layer{position:absolute;left:14px;top:6px;width:136px;height:150px;border-radius:2px;opacity:0;transform:translateY(10px) rotate(0deg) scale(.94);transform-origin:50% 92%;transition:transform .62s cubic-bezier(.2,1.25,.3,1),opacity .4s;box-shadow:6px 10px 20px #00000077,inset 0 0 0 1px #00000026}
+.layer b{position:absolute;left:7px;bottom:6px;font:600 8.5px var(--mono);letter-spacing:.14em;color:#3d3222;background:#f7f1e2d9;padding:2px 5px;border-radius:2px}
+.card.sel .layer{opacity:1}
+.card.sel .lyPoster{transform:translate(-46px,-58px) rotate(-13deg) scale(1.02);transition-delay:.02s}
+.card.sel .lyBook{transform:translate(38px,-66px) rotate(10deg);transition-delay:.07s}
+.card.sel .lyLyric{transform:translate(-58px,-6px) rotate(-7deg) scale(.92);transition-delay:.12s}
+.card.sel .lyFilm{transform:translate(56px,-2px) rotate(6deg) scale(.9);transition-delay:.17s}
+.card.sel .lyCards{transform:translate(2px,-84px) rotate(-2deg) scale(.86);transition-delay:.22s}
+.lyPoster{background:linear-gradient(160deg,var(--bc),#14100c 130%)}
+.lyPoster::before{content:"";position:absolute;inset:12px;border:1px solid #ffffff55}
+.lyBook{background:linear-gradient(90deg,#00000030 0 8px,transparent 8px),linear-gradient(150deg,#f7f1e2,#e2d3b4)}
+.lyBook::before{content:"";position:absolute;left:16px;right:12px;top:14px;height:74px;background:var(--bc);opacity:.85;box-shadow:inset 0 0 0 1px #00000022}
+.lyBook::after{content:"92P";position:absolute;right:9px;top:96px;font:700 13px var(--mono);color:#6d5c40}
+.lyLyric{background:repeating-linear-gradient(90deg,#f7f1e2 0 42px,#e3d5ba 42px 44px)}
+.lyLyric::before{content:"";position:absolute;left:10px;right:10px;top:14px;bottom:26px;background:repeating-linear-gradient(180deg,#8a775766 0 2px,transparent 2px 11px)}
+.lyFilm{background:#171310}
+.lyFilm::before{content:"";position:absolute;left:8px;right:8px;top:8px;bottom:24px;background:repeating-linear-gradient(180deg,var(--bc) 0 30px,#171310 30px 38px);opacity:.92}
+.lyFilm::after{content:"";position:absolute;left:2px;top:6px;bottom:6px;width:4px;background:repeating-linear-gradient(180deg,#f2e7d3 0 5px,transparent 5px 11px);box-shadow:126px 0 0 #f2e7d3}
+.lyCards{background:transparent;box-shadow:none}
+.lyCards i{position:absolute;width:58px;height:86px;border-radius:4px;background:linear-gradient(160deg,var(--bc),#14100c 135%);box-shadow:5px 8px 16px #00000077,inset 0 0 0 1px #ffffff33}
+.lyCards i:nth-child(1){left:2px;top:26px;transform:rotate(-11deg)}
+.lyCards i:nth-child(2){left:40px;top:14px;transform:rotate(2deg)}
+.lyCards i:nth-child(3){left:78px;top:28px;transform:rotate(13deg)}
+.lyCards b{left:44px;bottom:-2px}
+#track{padding-top:104px}
+.frameBtn{bottom:34px}
+.cardName{bottom:6px}
+#contents{position:absolute;left:0;right:0;top:30px;z-index:5;display:flex;gap:5px;justify-content:center;flex-wrap:wrap;padding:0 12px;pointer-events:none}
+#contents span{padding:3px 8px;border-radius:999px;background:#14100c99;color:#e8d9bd;font:600 9px var(--mono);letter-spacing:.1em;border:1px solid #e8d9bd33}
+@media (max-height:720px){#boxSide{left:226px;height:194px}#boxTop{width:200px}#innerSleeve{width:188px;height:188px}#protectPaper{width:178px;height:178px;left:102px}#specTag{top:228px}}
+@media (orientation:landscape) and (max-height:500px){
+ #boxSide{left:146px;top:16px;height:114px;width:16px}#boxTop{width:120px;height:14px;top:2px}
+ #innerSleeve{width:112px;height:112px;left:34px;top:6px}#protectPaper{width:106px;height:106px;left:64px;top:8px}
+ #specTag{display:none}#contents{display:none}.card{height:132px}#track{padding-top:34px}
+ .layer{width:88px;height:96px}.card.sel .lyCards{transform:translate(0,-52px) scale(.7)}
+ .card.sel .lyPoster{transform:translate(-30px,-36px) rotate(-13deg) scale(.8)}
+ .card.sel .lyBook{transform:translate(24px,-40px) rotate(10deg) scale(.8)}
+}
+
+@media (max-height:720px){#stage{height:262px}#sleeve,#tearstrip{width:200px;height:200px}#disc{width:188px;height:188px;left:128px}#disc.out{left:166px}#title{font-size:32px}}
+@media (orientation:landscape) and (max-height:500px){
+ header{height:38px}#caption{padding:2px 22px}#artist{display:none}#title{font-size:24px;margin:2px 0}#meta{display:none}
+ #stage{height:132px}#field{clip-path:inset(0 0 44% 0)}#sleeve,#tearstrip{width:120px;height:120px;top:10px}#disc{width:112px;height:112px;left:86px;top:14px}#disc.out{left:114px}
+ #arm{height:108px}#bar{padding:6px 18px}#crate{min-height:92px}
+ .card{width:104px;height:120px;margin-left:-30px}.sleeveBox{height:104px}.peekDisc{width:94px;height:94px}
+ #track{padding:22px calc(50% - 52px) 38px}.frameBtn{width:34px;height:34px;bottom:20px}
+}
+
+/* v9 二轮修正：层次扇出不被邻卡/标签压住 */
+#contents{display:none}
+#protectPaper{left:196px;width:150px;opacity:.92}
+#innerSleeve::after{top:8px;bottom:auto}
+.card{width:148px;height:196px;margin-left:-34px}
+.sleeveBox{height:148px}
+.boxSpine{height:141px}.boxTopEdge{width:148px}
+.peekDisc{width:134px;height:134px}
+.specMini{top:7px;bottom:auto}
+.layer{left:15px;width:118px;height:132px}
+.card.sel .lyPoster{transform:translate(-72px,-40px) rotate(-14deg) scale(1.02)}
+.card.sel .lyBook{transform:translate(66px,-46px) rotate(11deg)}
+.card.sel .lyLyric{transform:translate(-78px,22px) rotate(-8deg) scale(.94)}
+.card.sel .lyFilm{transform:translate(80px,24px) rotate(7deg) scale(.92)}
+.card.sel .lyCards{transform:translate(0,-74px) rotate(-2deg) scale(.88)}
+#track{padding:86px calc(50% - 74px) 48px}
+.frameBtn{bottom:30px}
+
+/* v9 三轮：内容物从盒口抽到盒前扇开，保护纸退到盘后 */
+#disc{z-index:5}
+#protectPaper{z-index:4;left:214px;width:128px}
+.layers{z-index:6}
+.layer{width:104px;height:118px;left:22px;top:10px}
+.card.sel .lyPoster{transform:translate(-66px,-52px) rotate(-14deg) scale(.96)}
+.card.sel .lyBook{transform:translate(62px,-56px) rotate(11deg) scale(.96)}
+.card.sel .lyLyric{transform:translate(-74px,16px) rotate(-8deg) scale(.9)}
+.card.sel .lyFilm{transform:translate(76px,18px) rotate(7deg) scale(.88)}
+.card.sel .lyCards{transform:translate(0,-78px) rotate(-2deg) scale(.82)}
+@media (orientation:landscape) and (max-height:500px){
+ #protectPaper{left:118px;width:92px;height:92px;top:14px}
+ #innerSleeve{left:30px}
+ .card{width:104px;height:126px;margin-left:-26px}.sleeveBox{height:104px}
+ .boxSpine{height:98px}.boxTopEdge{width:104px}.peekDisc{width:94px;height:94px}
+ #track{padding:30px calc(50% - 52px) 38px}
+ .layer{width:76px;height:86px;left:14px}
+ .card.sel .lyPoster{transform:translate(-44px,-30px) rotate(-14deg) scale(.9)}
+ .card.sel .lyBook{transform:translate(42px,-32px) rotate(11deg) scale(.9)}
+ .card.sel .lyLyric{transform:translate(-48px,10px) rotate(-8deg) scale(.85)}
+ .card.sel .lyFilm{transform:translate(50px,12px) rotate(7deg) scale(.85)}
+ .card.sel .lyCards{transform:translate(0,-48px) scale(.72)}
+}
+
+/* v9 四轮：Miller 令喜欢/加歌单先别做，撤两钮与歌单胶囊；层次盒后上探 */
+.frameBtn{display:none!important}
+#plCapsule{display:none!important}
+.layers{z-index:0}
+.card.sel .lyPoster{transform:translate(-56px,-66px) rotate(-14deg) scale(.98)}
+.card.sel .lyBook{transform:translate(56px,-72px) rotate(11deg) scale(.98)}
+.card.sel .lyLyric{transform:translate(-70px,-16px) rotate(-8deg) scale(.92)}
+.card.sel .lyFilm{transform:translate(72px,-12px) rotate(7deg) scale(.9)}
+.card.sel .lyCards{transform:translate(0,-92px) rotate(-2deg) scale(.84)}
+@media (orientation:landscape) and (max-height:500px){
+ #hint{display:none}
+ .card.sel .lyPoster{transform:translate(-40px,-38px) rotate(-14deg) scale(.9)}
+ .card.sel .lyBook{transform:translate(40px,-40px) rotate(11deg) scale(.9)}
+ .card.sel .lyLyric{transform:translate(-46px,-6px) rotate(-8deg) scale(.85)}
+ .card.sel .lyFilm{transform:translate(48px,-4px) rotate(7deg) scale(.85)}
+ .card.sel .lyCards{transform:translate(0,-54px) scale(.72)}
+}
+
+/* v9 五轮：Miller 令播放台不遮专辑封面，布局错开 */
+#stage{height:292px}
+#sleeve,#tearstrip{width:224px;height:224px;top:16px;left:24px}
+#disc{width:210px;height:210px;top:22px;left:142px}
+#disc.out{left:178px}
+#boxSide{left:248px;top:24px;height:216px}
+#boxTop{left:24px;top:2px;width:224px}
+#innerSleeve{width:208px;height:208px;left:40px;top:8px}
+#protectPaper{left:204px;top:14px;width:120px;height:196px}
+#specTag{left:24px;top:250px}
+#bar{margin-top:6px;box-shadow:0 -10px 24px #00000033}
+.card{margin-left:-14px}
+@media (max-height:720px){
+ #stage{height:248px}
+ #sleeve,#tearstrip{width:192px;height:192px;top:12px}
+ #disc{width:180px;height:180px;left:122px;top:16px}#disc.out{left:152px}
+ #boxSide{left:216px;height:184px;top:18px}#boxTop{width:192px}
+ #innerSleeve{width:178px;height:178px;left:36px}
+ #protectPaper{left:176px;width:104px;height:168px}
+ #specTag{top:214px}
+}
+@media (orientation:landscape) and (max-height:500px){
+ #stage{height:126px}#sleeve,#tearstrip{width:112px;height:112px;top:8px;left:22px}
+ #disc{width:104px;height:104px;left:80px;top:12px}#disc.out{left:104px}
+ #boxSide{left:134px;top:14px;height:106px}#boxTop{left:22px;width:112px}
+ #innerSleeve{width:104px;height:104px;left:32px;top:4px}
+ #protectPaper{left:108px;width:84px;height:88px;top:10px}
+ .card{margin-left:-10px}
+}
+
+/* v9 六轮：矮视口收紧，层次上探不被箱口裁 */
+@media (max-height:720px){
+ #title{font-size:30px}#caption{padding-top:2px}
+ .card{width:128px;height:172px}.sleeveBox{height:128px}
+ .boxSpine{height:121px}.boxTopEdge{width:128px}.peekDisc{width:116px;height:116px}
+ #track{padding:64px calc(50% - 64px) 42px}
+ .layer{width:92px;height:104px;left:18px}
+}
+
+/* v9 七轮：上下同材质同光影——播放台厚盒书脊/顶边/塑封与下方专辑盒一致 */
+#boxSide{z-index:6;left:248px;top:23px;width:24px;height:217px;transform:skewY(-42deg);background:linear-gradient(180deg,#00000030,#00000066),var(--field);box-shadow:inset -5px 0 9px #00000066,inset 1px 0 0 #ffffff45,8px 14px 24px #00000055}
+#boxTop{z-index:6;transform:skewX(-50deg);background:linear-gradient(90deg,#ffffff2c,#00000034),var(--field)}
+#sleeve{box-shadow:10px 14px 24px #00000066,-3px 0 0 #ffffff2e inset}
+#sleeve .shrink{z-index:4}
+#sleeve .specMini{z-index:5}
+@media (max-height:720px){#boxSide{left:216px;top:19px;height:185px;width:20px}}
+@media (orientation:landscape) and (max-height:500px){#boxSide{left:134px;top:15px;height:105px;width:14px}}
+</style></head><body>
+<div id="app">
+ <div id="field"></div>
+ <header><div class="brand">VIRELAI</div><div class="views"><button>照片墙</button><button class="on">黑胶墙</button></div></header>
+ <section id="caption"><div id="artist"></div><div id="title"></div><div id="meta"></div></section>
+ <section id="stage">
+  <div id="boxTop"></div><div id="boxSide"></div>
+  <div id="innerSleeve"></div><div id="protectPaper"></div>
+  <div id="disc"><div id="vinyl"></div><div id="label"></div></div>
+  <div id="sleeve"></div>
+  <div id="tearstrip"><i></i></div>
+  <div id="arm"><i></i><b></b><em></em></div>
+  <div id="specTag">外盒 346 · 封套 315 · 12″黑胶 A/B面</div>
+ </section>
+ <section id="bar">
+  <button id="play">▶</button>
+  <div class="mid"><div id="barTitle"></div>
+   <div id="progWrap"><span id="tCur">0:00</span><div id="prog"><div id="progFill"></div></div><span>前奏 0:30</span></div>
+  </div>
+  <div id="plCapsule">♫ <span id="plCount">0</span></div>
+ </section>
+ <section id="crate">
+  <div id="binLabel">实体专辑 · ENTITY ALBUM</div><div id="contents"><span>外盒346</span><span>封套315</span><span>写真书92P</span><span>黑胶A/B</span><span>保护纸</span><span>歌词折页</span><span>仿菲林</span><span>海报</span><span>小卡</span></div><div id="hint">横滑翻唱片 · 上滑上台</div>
+  <div id="bin"><div id="track"></div></div>
+  <div id="crateFront"></div>
+ </section>
+ <div id="grain"></div>
+</div>
+<div id="toast"></div>
+<script>
+const ALBUMS=[
+{t:"回声山谷",a:"江一苇",y:2023,c:"#b85c38",c2:"#e8b25c",art:"mount"},
+{t:"午夜电台",a:"蓝调列车",y:2021,c:"#24365e",c2:"#7fb0d8",art:"moon"},
+{t:"纸飞机",a:"苏蔓",y:2024,c:"#d8c9a3",c2:"#b85c38",art:"plane"},
+{t:"深海信件",a:"何以舟",y:2022,c:"#14555a",c2:"#8fd8d2",art:"wave"},
+{t:"橙子汽水",a:"夏小满",y:2024,c:"#e07b2a",c2:"#ffe3a3",art:"sun"},
+{t:"雪原邮局",a:"白鹭",y:2020,c:"#a8bfd0",c2:"#f2f5f7",art:"snow"},
+{t:"霓虹巷口",a:"夜行者",y:2023,c:"#5b2a86",c2:"#ff5c9e",art:"neon"},
+{t:"麦田守望",a:"田野",y:2019,c:"#8a942e",c2:"#e8d98a",art:"field"},
+{t:"海岛日记",a:"林晚舟",y:2022,c:"#1f6f8b",c2:"#ffd27a",art:"island"},
+{t:"夜航西飞",a:"陈默",y:2021,c:"#2c2c34",c2:"#c8c8d8",art:"star"},
+{t:"春日迟迟",a:"桃夭",y:2024,c:"#c96f7b",c2:"#f7d9c4",art:"bloom"},
+{t:"雾桥",a:"江枫",y:2020,c:"#5f7267",c2:"#d8e2d4",art:"bridge"}];
+function artSVG(al){
+ const s={
+ mount:`<circle cx="128" cy="52" r="26" fill="${al.c2}"/><path d="M0 176 L62 78 L104 138 L138 92 L176 176Z" fill="#00000055"/><path d="M0 176 L46 104 L92 160 L126 116 L176 176Z" fill="#ffffff38"/>`,
+ moon:`<circle cx="122" cy="58" r="34" fill="${al.c2}"/><circle cx="108" cy="50" r="30" fill="${al.c}"/><path d="M0 150 Q44 128 88 148 T176 144 V176 H0Z" fill="#00000066"/>`,
+ plane:`<path d="M22 118 L150 40 L96 132 L78 96Z" fill="#ffffffd9"/><path d="M78 96 L150 40" stroke="${al.c2}" stroke-width="3"/><circle cx="42" cy="46" r="16" fill="${al.c2}"/>`,
+ wave:`<path d="M0 96 Q30 66 58 94 T116 92 T176 88 V176 H0Z" fill="#ffffff40"/><path d="M0 122 Q30 96 58 120 T116 118 T176 114 V176 H0Z" fill="#00000055"/><circle cx="134" cy="44" r="18" fill="${al.c2}"/>`,
+ sun:`<circle cx="88" cy="84" r="40" fill="${al.c2}"/><circle cx="88" cy="84" r="56" fill="none" stroke="#ffffff88" stroke-width="3" stroke-dasharray="4 9"/>`,
+ snow:`<path d="M0 140 L58 74 L104 126 L132 92 L176 140 V176 H0Z" fill="#ffffffcc"/><circle cx="40" cy="42" r="4" fill="#fff"/><circle cx="92" cy="30" r="5" fill="#fff"/><circle cx="140" cy="54" r="4" fill="#fff"/>`,
+ neon:`<rect x="34" y="34" width="108" height="108" fill="none" stroke="${al.c2}" stroke-width="5"/><rect x="56" y="56" width="64" height="64" fill="none" stroke="#7fe8ff" stroke-width="4"/>`,
+ field:`<circle cx="132" cy="44" r="22" fill="${al.c2}"/><path d="M0 118 Q88 92 176 118 V176 H0Z" fill="#00000044"/><path d="M20 176 L60 122 M62 176 L88 120 M104 176 L116 120 M146 176 L146 122" stroke="#ffffff66" stroke-width="3"/>`,
+ island:`<circle cx="88" cy="70" r="30" fill="${al.c2}"/><path d="M18 148 Q88 116 158 148 L146 164 H30Z" fill="#00000055"/><path d="M88 118 V84 M88 88 Q66 70 50 80 M88 88 Q110 70 126 80" stroke="#123" stroke-width="6" fill="none"/>`,
+ star:`<circle cx="126" cy="50" r="20" fill="${al.c2}"/><path d="M20 140 L70 70 L96 116 L124 84 L160 140Z" fill="#ffffff30"/><circle cx="42" cy="48" r="3" fill="#fff"/><circle cx="74" cy="34" r="2.5" fill="#fff"/>`,
+ bloom:`<circle cx="88" cy="82" r="20" fill="${al.c2}"/><circle cx="58" cy="64" r="17" fill="#ffffff88"/><circle cx="118" cy="64" r="17" fill="#ffffff88"/><circle cx="58" cy="102" r="17" fill="#ffffff66"/><circle cx="118" cy="102" r="17" fill="#ffffff66"/>`,
+ bridge:`<path d="M0 122 Q88 74 176 122" stroke="#ffffffcc" stroke-width="7" fill="none"/><path d="M24 112 V150 M64 96 V150 M112 96 V150 M152 112 V150" stroke="#ffffff88" stroke-width="5"/><rect y="148" width="176" height="28" fill="#00000044"/>`}[al.art];
+ return `<svg viewBox="0 0 176 176"><rect width="176" height="176" fill="${al.c}"/>${s}<text x="14" y="164" font-family="monospace" font-size="10" letter-spacing="2" fill="#ffffffcc">${al.y} · LP</text></svg>`;
+}
+const $=id=>document.getElementById(id);
+const bin=$("bin"),track=$("track");
+let sel=0,playing=false,prog=0,lastTs=0,spin=0,plCount=0;
+const liked=new Set(),added=new Set(),opened=new Set();
+ALBUMS.forEach((al,i)=>{
+ const card=document.createElement("div");card.className="card";card.dataset.i=i;
+ card.style.setProperty("--bc",al.c);
+ card.innerHTML=`<div class="layers">
+  <div class="layer lyPoster"><b>海报</b></div>
+  <div class="layer lyBook"><b>写真书</b></div>
+  <div class="layer lyLyric"><b>歌词折页</b></div>
+  <div class="layer lyFilm"><b>仿菲林胶片</b></div>
+  <div class="layer lyCards"><i></i><i></i><i></i><b>小卡</b></div>
+ </div>
+ <div class="peekDisc"><div class="realDisc"></div><div class="discLabel" style="background:${al.c}"><span>${al.t}</span></div></div>
+ <div class="boxTopEdge"></div><div class="boxSpine"></div>
+ <div class="sleeveBox"><div class="cover">${artSVG(al)}</div><div class="shrink"></div><div class="specMini">外盒346 · 封套315</div></div>
+ <button class="frameBtn btnLike" aria-label="喜欢">♡</button>
+ <button class="frameBtn btnAdd" aria-label="加入歌单">＋</button>
+ <div class="cardName">${al.t} · ${al.a}</div>`;
+ track.appendChild(card);
+});
+const cards=[...track.children];
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),1600)}
+function layout(){
+ const center=bin.scrollLeft+bin.clientWidth/2;
+ cards.forEach((card,i)=>{
+  const c=card.offsetLeft+card.offsetWidth/2;
+  const d=(c-center)/164; // -2..2
+  const ad=Math.min(Math.abs(d),2.2);
+  const lift=i===sel?16:0;
+  card.style.transform=`translateY(${-lift+ad*10}px) rotateY(${-d*26}deg) rotateZ(${d*2.2}deg) scale(${1.06-ad*.09})`;
+  card.style.zIndex=String(100-Math.round(ad*10)+(i===sel?20:0));
+  card.classList.toggle("sel",i===sel);
+ });
+}
+let scrollT;
+bin.addEventListener("scroll",()=>{
+ layout();
+ clearTimeout(scrollT);
+ scrollT=setTimeout(()=>{
+  const center=bin.scrollLeft+bin.clientWidth/2;
+  let best=0,bd=1e9;
+  cards.forEach((card,i)=>{const d=Math.abs(card.offsetLeft+card.offsetWidth/2-center);if(d<bd){bd=d;best=i}});
+  if(best!==sel){sel=best;layout()}
+ },90);
+},{passive:true});
+function setPlayer(i,announce=true){
+ const al=ALBUMS[i];
+ document.documentElement.style.setProperty("--field",al.c);
+ $("artist").textContent=al.a;$("title").textContent=al.t;
+ $("meta").textContent=`外盒346 · 写真书92P · ${al.y} · 前奏试听`;
+ $("barTitle").textContent=`${al.t} · ${al.a}`;
+ $("sleeve").innerHTML=`<div class="cover">${artSVG(al)}</div><div class="shrink"></div><div class="specMini">外盒346 · 封套315</div>`;
+ $("label").style.background=al.c;$("label").innerHTML=`<span>${al.t}</span>`;
+ if(announce)toast(`正在播放前奏 · ${al.t}`);
+}
+function startIntro(){
+ playing=true;prog=0;
+ $("stage").classList.add("playing");$("disc").classList.add("out");
+ $("play").textContent="❚❚";
+}
+
+/* ===== 手势跟随可打断弹簧飞台：真唱片本体 ===== */
+let flight=null;
+function discHTML(al){return `<div class="realDisc"></div><div class="discLabel" style="background:${al.c}"><span>${al.t}</span></div>`}
+function flyToStage(i,init={}){
+ if(flight)flight.el.remove();
+ const card=cards[i],box=card.querySelector(".sleeveBox");
+ const r=init.rect||box.getBoundingClientRect(),st=$("sleeve").getBoundingClientRect();
+ const el=document.createElement("div");el.className="flyer";
+ el.innerHTML=`<div class="flyDisc">${discHTML(ALBUMS[i])}</div><div class="flySleeve"><div class="cover">${artSVG(ALBUMS[i])}</div></div>`;
+ el.style.width=r.width+"px";el.style.height=r.height+"px";
+ document.body.appendChild(el);
+ box.style.opacity=".18";card.querySelector(".peekDisc").style.opacity="0";
+ const F={i,el,card,box,
+  x:r.left+r.width/2,y:r.top+r.height/2,vx:init.vx||0,vy:init.vy||0,
+  scale:1,vscale:0,rotY:-16,vrotY:0,rotZ:init.rotZ||-2,vrotZ:0,
+  disc:0,vdisc:0,spin:0,w:r.width,h:r.height,
+  tx:st.left+st.width/2,ty:st.top+st.height/2,tscale:st.width/r.width,
+  mode:"stage",grab:null,last:performance.now(),age:0};
+ flight=F;
+ const discEl=el.querySelector(".flyDisc");
+ el.addEventListener("pointerdown",e=>{
+  e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}
+  F.grab={dx:e.clientX-F.x,dy:e.clientY-F.y,lx:e.clientX,ly:e.clientY,lt:performance.now()};
+  F.vx=F.vy=0;
+ });
+ el.addEventListener("pointermove",e=>{
+  if(!F.grab)return;
+  const now=performance.now(),dt=Math.max(1,now-F.grab.lt)/1000;
+  F.vx=.65*F.vx+.35*((e.clientX-F.grab.lx)/dt);
+  F.vy=.65*F.vy+.35*((e.clientY-F.grab.ly)/dt);
+  F.grab.lx=e.clientX;F.grab.ly=e.clientY;F.grab.lt=now;
+  F.x=e.clientX-F.grab.dx;F.y=e.clientY-F.grab.dy;
+ });
+ const release=()=>{
+  if(!F.grab)return;F.grab=null;
+  const binTop=$("crate").getBoundingClientRect().top;
+  if(F.y>binTop+30&&F.vy>-260){ // 甩回唱片箱
+   const br=box.getBoundingClientRect();
+   F.mode="back";F.tx=br.left+br.width/2;F.ty=br.top+br.height/2;F.tscale=1;
+  }else{F.mode="stage";const s2=$("sleeve").getBoundingClientRect();F.tx=s2.left+s2.width/2;F.ty=s2.top+s2.height/2;F.tscale=s2.width/F.w}
+ };
+ el.addEventListener("pointerup",release);el.addEventListener("pointercancel",release);
+ function step(now){
+  if(flight!==F)return;
+  const dt=Math.min(.032,(now-F.last)/1000||.016);F.last=now;F.age+=dt;
+  if(!F.grab){
+   const spring=(pos,vel,target,k,c)=>{const a=k*(target-pos)-c*vel;return[pos+vel*dt,vel+a*dt]};
+   [F.x,F.vx]=spring(F.x,F.vx,F.tx,105,16.5);
+   [F.y,F.vy]=spring(F.y,F.vy,F.ty,105,16.5);
+   [F.scale,F.vscale]=spring(F.scale,F.vscale,F.tscale,120,18);
+   [F.rotY,F.vrotY]=spring(F.rotY,F.vrotY,F.mode==="stage"?-7:0,90,15);
+   [F.rotZ,F.vrotZ]=spring(F.rotZ,F.vrotZ,0,90,15);
+   [F.disc,F.vdisc]=spring(F.disc,F.vdisc,F.mode==="stage"?1:0,55,13);
+  }else{
+   F.disc=Math.min(1,F.disc+dt*1.6);
+  }
+  F.spin=(F.spin+dt*160*F.disc)%360;
+  el.style.transform=`translate(${F.x-F.w/2}px,${F.y-F.h/2}px) perspective(900px) rotateY(${F.rotY}deg) rotateZ(${F.rotZ}deg) scale(${F.scale})`;
+  discEl.style.transform=`translate(${F.disc*46}%,${-F.disc*7}%) rotate(${F.spin}deg)`;
+  const settled=!F.grab&&Math.hypot(F.tx-F.x,F.ty-F.y)<2.5&&Math.hypot(F.vx,F.vy)<46&&F.age>.45;
+  if(settled){
+   flight=null;el.remove();box.style.opacity="1";card.querySelector(".peekDisc").style.opacity="1";
+   if(F.mode==="stage"){
+    setPlayer(i);
+    if(!opened.has(i)){opened.add(i);const ts=$("tearstrip");ts.classList.remove("go");void ts.offsetWidth;ts.classList.add("go");setTimeout(startIntro,520)}
+    else startIntro();
+   }
+   return;
+  }
+  requestAnimationFrame(step);
+ }
+ requestAnimationFrame(step);
+ return F;
+}
+function pick(i,scrollFirst=true,init={}){
+ sel=i;layout();
+ if(scrollFirst)cards[i].scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"});
+ setTimeout(()=>flyToStage(i,init),scrollFirst?340:0);
+}
+cards.forEach((card,i)=>{
+
+ let sx=0,sy=0,moved=0,fired=false,dragY=0,velY=0,lastY=0,lastT=0,springRaf=0;
+ const peek=card.querySelector(".peekDisc"),boxEl=card.querySelector(".sleeveBox");
+ function applyDrag(){
+  const pull=Math.min(1,-dragY/130);
+  card.style.transform=`translateY(${dragY}px) rotateY(${-6*pull}deg) scale(${1+pull*.1})`;
+  card.style.zIndex=200;
+  peek.style.transform=`translate(${pull*44}px,${-pull*40}px) rotate(${pull*52}deg)`;
+ }
+ function springBack(){
+  cancelAnimationFrame(springRaf);
+  let last=performance.now();
+  const step=now=>{
+   const dt=Math.min(.032,(now-last)/1000||.016);last=now;
+   const a=150*(0-dragY)-17*velY;velY+=a*dt;dragY+=velY*dt;
+   applyDrag();
+   if(Math.abs(dragY)>.6||Math.abs(velY)>8){springRaf=requestAnimationFrame(step)}
+   else{dragY=0;velY=0;peek.style.transform="";layout()}
+  };
+  springRaf=requestAnimationFrame(step);
+ }
+ card.addEventListener("pointerdown",e=>{
+  if(e.target.closest(".frameBtn"))return;
+  cancelAnimationFrame(springRaf); // 打断回弹弹簧，手势接管
+  sx=e.clientX;sy=e.clientY;lastY=e.clientY;lastT=performance.now();moved=0;fired=false;velY=0;
+  try{card.setPointerCapture(e.pointerId)}catch(_){}
+ });
+ card.addEventListener("pointermove",e=>{
+  if(!sy)return;
+  const dx=e.clientX-sx,dy=e.clientY-sy;
+  moved=Math.max(moved,Math.hypot(dx,dy));
+  const now=performance.now(),dt=Math.max(1,now-lastT)/1000;
+  velY=.6*velY+.4*((e.clientY-lastY)/dt);lastY=e.clientY;lastT=now;
+  if(dy<0&&Math.abs(dy)>Math.abs(dx)*.9){ // 上滑跟随：唱片被抽出
+   dragY=dy*.92;applyDrag();
+  }
+ });
+ card.addEventListener("pointerup",e=>{
+  if(e.target.closest(".frameBtn")){sy=0;return}
+  const dy=e.clientY-sy;
+  if(dragY<-64||velY<-520){ // 上滑释放：带初速弹簧飞台
+   fired=true;
+   const r=boxEl.getBoundingClientRect();
+   const rect={left:r.left,top:r.top+dragY,width:r.width,height:r.height};
+   dragY=0;peek.style.transform="";layout();
+   pick(i,false,{rect,vx:0,vy:Math.max(-1400,velY),rotZ:-2});
+  }else if(moved<=12){ // 点选：先抽片抬起，再飞台
+   fired=true;
+   dragY=-30;velY=-260;applyDrag();
+   setTimeout(()=>{const r=boxEl.getBoundingClientRect();
+    const rect={left:r.left,top:r.top-30,width:r.width,height:r.height};
+    dragY=0;peek.style.transform="";layout();
+    pick(i,true,{rect,vy:-420,rotZ:1.5});
+   },190);
+  }else if(dragY<0){springBack()} // 没拉够：弹簧回箱，可再抓
+  sy=0;
+ });
+ card.addEventListener("click",e=>{e.preventDefault()});
+ card.querySelector(".btnLike").addEventListener("click",e=>{
+  e.stopPropagation();
+  const btn=e.currentTarget;
+  if(liked.has(i)){liked.delete(i);btn.classList.remove("liked");btn.textContent="♡";toast("已取消喜欢")}
+  else{liked.add(i);btn.classList.add("liked");btn.textContent="♥";burst(btn);toast("已喜欢")}
+ });
+ card.querySelector(".btnAdd").addEventListener("click",e=>{
+  e.stopPropagation();
+  const btn=e.currentTarget;
+  if(added.has(i)){added.delete(i);btn.classList.remove("added");btn.textContent="＋";plCount--;toast("已移出歌单")}
+  else{added.add(i);btn.classList.add("added");btn.textContent="✓";plCount++;flyToCapsule(card);toast("已加入歌单")}
+  $("plCount").textContent=plCount;
+ });
+});
+function burst(btn){
+ const r=btn.getBoundingClientRect();
+ for(let k=0;k<11;k++){
+  const p=document.createElement("div");p.className="particle";p.textContent="♥";
+  p.style.left=(r.left+r.width/2)+"px";p.style.top=(r.top+r.height/2)+"px";
+  p.style.fontSize=(10+Math.random()*10)+"px";document.body.appendChild(p);
+  const ang=Math.random()*Math.PI*2,dist=42+Math.random()*46;
+  p.animate([{transform:"translate(-50%,-50%) scale(.6)",opacity:1},
+   {transform:`translate(${Math.cos(ang)*dist-8}px,${Math.sin(ang)*dist-34}px) scale(1.15)`,opacity:0}],
+   {duration:760+Math.random()*260,easing:"cubic-bezier(.2,.8,.3,1)"}).onfinish=()=>p.remove();
+ }
+ btn.animate([{transform:"scale(1)"},{transform:"scale(1.34)"},{transform:"scale(.92)"},{transform:"scale(1)"}],{duration:520,easing:"ease-out"});
+}
+function flyToCapsule(card){
+ const r=card.querySelector(".sleeveBox").getBoundingClientRect(),c=$("plCapsule").getBoundingClientRect();
+ const fly=document.createElement("div");fly.className="flyer";
+ fly.innerHTML=`<div class="cover">${artSVG(ALBUMS[sel])}</div>`;
+ Object.assign(fly.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px",borderRadius:"6px"});
+ document.body.appendChild(fly);
+ fly.animate([
+  {transform:"scale(1) rotate(0deg)",opacity:1},
+  {transform:`translate(${(c.left+c.width/2)-(r.left+r.width/2)}px,${(c.top+c.height/2)-(r.top+r.height/2)}px) scale(.14) rotate(14deg)`,opacity:.7}
+ ],{duration:680,easing:"cubic-bezier(.3,.7,.3,1)"}).onfinish=()=>{
+  fly.remove();const cap=$("plCapsule");cap.classList.remove("pop");void cap.offsetWidth;cap.classList.add("pop");
+ };
+}
+$("play").addEventListener("click",()=>{
+ playing=!playing;
+ $("stage").classList.toggle("playing",playing);
+ $("disc").classList.toggle("out",playing||prog>0);
+ $("play").textContent=playing?"❚❚":"▶";
+});
+function tick(ts){
+ const dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;
+ if(playing){
+  prog+=dt;spin=(spin+dt*200)%360;
+  $("disc").style.transform=`rotate(${spin}deg)`;
+  if(prog>=30){prog=30;playing=false;$("play").textContent="▶";$("stage").classList.remove("playing");toast("前奏结束 · 上滑下一张")}
+ }
+ $("progFill").style.width=(prog/30*100)+"%";
+ $("tCur").textContent="0:"+String(Math.floor(prog)).padStart(2,"0");
+ requestAnimationFrame(tick);
+}
+setPlayer(0,false);
+requestAnimationFrame(()=>{cards[0].scrollIntoView({inline:"center",block:"nearest"});layout();requestAnimationFrame(tick)});
+addEventListener("resize",layout);
+window.__v9={pick,layout,flyToStage,get flight(){return flight},get sel(){return sel},get playing(){return playing},get prog(){return prog}};
+</script></body></html>
