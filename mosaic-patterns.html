@@ -1,0 +1,112 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>拼贴墙自有纹样</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#101014;color:#eee;font-family:-apple-system,"PingFang SC",sans-serif;min-height:100dvh}
+header{padding:calc(env(safe-area-inset-top) + 14px) 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.02em}
+.sub{font-size:12px;color:#9a9aa5;margin-top:3px}
+button{font:inherit;border:0;cursor:pointer}
+#shuffle{background:rgba(255,255,255,.12);color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;backdrop-filter:blur(12px)}
+#shuffle:active{transform:scale(.94)}
+nav{display:flex;gap:6px;padding:2px 16px 12px;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;padding:8px 13px;border-radius:999px;background:rgba(255,255,255,.08);color:#c9c9d2;font-size:13px;transition:all .25s}
+nav button.on{background:#fff;color:#111;font-weight:650}
+#stage{padding:0 12px calc(env(safe-area-inset-bottom) + 16px)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cell{display:flex;flex-direction:column;gap:7px}
+.cell .lab{font-size:12.5px;color:#c9c9d2;display:flex;justify-content:space-between;padding:0 2px}
+.cell .lab b{color:#fff;font-weight:650}
+.wall{position:relative;border-radius:18px;overflow:hidden;background:#17171c;aspect-ratio:390/560;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.wall.big{aspect-ratio:auto;height:min(68dvh,640px)}
+.tile{position:absolute;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 3px 10px rgba(0,0,0,.35);transition:transform .35s cubic-bezier(.2,.9,.25,1.2)}
+.tile:active{transform:scale(.96)}
+.tile i{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);filter:blur(1px)}
+.tile::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.22),transparent 42%,rgba(0,0,0,.22))}
+.note{font-size:12px;color:#8b8b96;line-height:1.55;padding:12px 4px 0}
+@media(orientation:landscape){.grid{grid-template-columns:repeat(4,1fr)}.wall{aspect-ratio:390/520}}
+</style></head><body>
+<header><div><h1>拼贴墙 · 自有纹样</h1><div class="sub">种子切分调比例 · 点纹样看大图</div></div>
+<button id="shuffle">换种子</button></header>
+<nav id="tabs"></nav>
+<div id="stage"></div>
+<script>
+// deterministic PRNG
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+const PALETTES=[["#e4572e","#f2a03d"],["#2e6f8e","#7fb3c8"],["#7b2d8b","#c86dd7"],["#1f7a5c","#57c785"],["#b03a48","#e88ca0"],["#28418c","#6f8fe8"],["#c99327","#eed27a"],["#333f50","#8fa3b8"],["#8c4a2f","#d99a6c"],["#175676","#4fb0c6"],["#5b7553","#a8c686"],["#94355e","#e56b9f"],["#205e63","#5fb4ad"],["#6d3b8e","#a678d8"],["#a63d2a","#e07a5f"],["#2f4858","#86bbd8"]];
+function cover(i,r){const p=PALETTES[i%PALETTES.length];const a=Math.floor(r()*360);
+ return `background:linear-gradient(${a}deg,${p[0]},${p[1]})`}
+// recursive seeded split of rect into n tiles; bias controls split direction/ratio
+function splitTiles(seed,n,bias){
+ const r=rng(seed);let rects=[{x:0,y:0,w:1,h:1}];
+ while(rects.length<n){
+  // pick rect to split: largest area weighted by bias.pick
+  let bi=0,bs=-1;
+  rects.forEach((t,i)=>{const s=t.w*t.h*(0.7+r()*0.6)*(bias.pick?bias.pick(t):1);if(s>bs){bs=s;bi=i}});
+  const t=rects.splice(bi,1)[0];
+  const vert=bias.vert!==undefined?(r()<bias.vert):(t.w>t.h?r()<0.72:r()<0.28);
+  const lo=bias.lo??0.32,hi=bias.hi??0.68;
+  const f=lo+r()*(hi-lo);
+  if(vert){rects.push({x:t.x,y:t.y,w:t.w*f,h:t.h},{x:t.x+t.w*f,y:t.y,w:t.w*(1-f),h:t.h})}
+  else{rects.push({x:t.x,y:t.y,w:t.w,h:t.h*f},{x:t.x,y:t.y+t.h*f,w:t.w,h:t.h*(1-f)})}
+ }
+ return rects;
+}
+const PATTERNS=[
+ {id:'now',name:'现版',desc:'均匀切分 12 片',gap:5,make:s=>splitTiles(s,12,{})},
+ {id:'hero',name:'A 大封面主导',desc:'一片占六成 · 小封面环绕',gap:6,make:s=>{
+   const r=rng(s+7);const heroW=0.58+r()*0.08,heroH=0.52+r()*0.1;
+   const tiles=[{x:0,y:0,w:heroW,h:heroH,hero:1}];
+   // right column stack
+   let y=0;const rn=3;for(let i=0;i<rn;i++){const h=i===rn-1?heroH-y:heroH*(0.26+r()*0.2);tiles.push({x:heroW,y,w:1-heroW,h});y+=h}
+   // bottom row
+   let x=0;const bn=4;for(let i=0;i<bn;i++){const w=i===bn-1?1-x:0.18+r()*0.16;tiles.push({x,y:heroH,w,h:1-heroH});x+=w}
+   return tiles}},
+ {id:'strip',name:'B 竖条节奏',desc:'竖条错高 · 书脊式律动',gap:5,make:s=>{
+   const r=rng(s+13);const tiles=[];let x=0;const cols=6;
+   for(let c=0;c<cols;c++){
+     const w=c===cols-1?1-x:0.11+r()*0.11;
+     const off=(c%2?0.05+r()*0.07:0); // staggered top
+     let y=off;const rows=2+Math.floor(r()*2);
+     const fr=Array.from({length:rows},()=>0.55+r());const fs=fr.reduce((a,b)=>a+b,0);
+     for(let i=0;i<rows;i++){const h=(1-off)*fr[i]/fs;
+       tiles.push({x,y,w,h});y+=h}
+     x+=w}
+   return tiles}},
+ {id:'breath',name:'C 错落留白',desc:'大间距 · 呼吸感错落',gap:16,make:s=>{
+   const r=rng(s+29);const base=splitTiles(s,9,{lo:0.38,hi:0.62});
+   return base.map(t=>{const shx=0.012+r()*0.02,shy=0.012+r()*0.02;
+     return{x:t.x+shx*(r()<.5?-1:1)*0.4,y:t.y+shy*(r()<.5?-1:1)*0.4,w:t.w,h:t.h}})}},
+];
+let seed=20261212,view='all';
+const tabs=document.getElementById('tabs'),stage=document.getElementById('stage');
+function wallHTML(p,big){
+ const tiles=p.make(seed);const r=rng(seed+101);const g=p.gap;
+ const inner=tiles.map((t,i)=>{
+  const cx=8+r()*70,cy=8+r()*70,cs=18+r()*46;
+  return `<div class="tile" style="left:calc(${t.x*100}% + ${g/2}px);top:calc(${t.y*100}% + ${g/2}px);width:calc(${t.w*100}% - ${g}px);height:calc(${t.h*100}% - ${g}px);${cover(i+seed%7,r)};border-radius:${p.id==='breath'?14:7}px"><i style="left:${cx}%;top:${cy}%;width:${cs}%;aspect-ratio:1"></i></div>`}).join('');
+ return `<div class="wall${big?' big':''}" data-id="${p.id}">${inner}</div>`;
+}
+function render(){
+ tabs.innerHTML=[{id:'all',name:'并排对比'},...PATTERNS].map(p=>
+  `<button data-v="${p.id}" class="${view===p.id?'on':''}">${p.name}</button>`).join('');
+ if(view==='all'){
+  stage.innerHTML=`<div class="grid">${PATTERNS.map(p=>
+   `<div class="cell"><div class="lab"><b>${p.name}</b><span>${p.desc}</span></div>${wallHTML(p)}</div>`).join('')}</div>
+   <div class="note">现版为 v1.10 已出包纹样；A/B/C 为同一种子切分算法调比例的自有纹样。点任意一面看大图，换种子看不同排布下是否成立。</div>`;
+ }else{
+  const p=PATTERNS.find(x=>x.id===view);
+  stage.innerHTML=`<div class="cell"><div class="lab"><b>${p.name}</b><span>${p.desc}</span></div>${wallHTML(p,true)}</div>
+   <div class="note">种子 ${seed}。换种子可验排布稳定性；选定后进下一包，算法参数按此款固化。</div>`;
+ }
+ tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
+ stage.querySelectorAll('.wall').forEach(w=>w.onclick=()=>{if(view==='all'){view=w.dataset.id;render()}});
+}
+document.getElementById('shuffle').onclick=()=>{seed=(seed*1103515245+12345)>>>0;render()};
+const q=new URLSearchParams(location.search);
+if(q.get('view'))view=q.get('view');
+if(q.get('seed'))seed=+q.get('seed');
+render();
+</script></body></html>
