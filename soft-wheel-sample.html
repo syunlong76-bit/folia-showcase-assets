@@ -6,8 +6,11 @@
      静态只在钮面不参与动画、无逐帧布局读取、单 rAF 弹簧可打断。
      v2（Miller 真机判挤兑/颜色不好看）：钮面改毛玻璃透封面色、钮径 50→46、
      双环半径拉开 112/196→124/208、角度步距加大，展开终态互不重叠。
-     v3 点击微交互与紧凑间距保留。v4（Miller 00:47）：八功能钮图标改回 v2 线性
-     样式（他要改样式的是圈出的右下主钮，非轮盘图标）；主钮滑杆重做精致立体。 -->
+     v3 点击微交互与紧凑间距保留。v4 图标回线性、主钮立体。
+     v5（Miller 01:15 参照 liquid-glass-button-group）：液态玻璃钮组——展开时
+     主钮与各钮间液颈融合（预渲染渐变桥，只动 transform/opacity）、按压
+     X/Y 独立错相果冻弹簧（omega17/z.42 与 12/z.34，研学账参数）、落点光晕
+     固定不跟指、rim 右亮左次+底部暖 caustic、图标极简细线。代码原创。 -->
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -61,12 +64,14 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#0b0
 .item{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;
  border:0;padding:0;border-radius:50%;cursor:pointer;display:grid;place-items:center;
  will-change:transform,opacity;opacity:0;pointer-events:none;contain:layout style;
- background:linear-gradient(rgba(18,18,28,.20),rgba(18,18,28,.20)),linear-gradient(165deg,rgba(255,255,255,.24),rgba(255,255,255,.07) 45%,rgba(15,15,25,.30));
- -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
- box-shadow:0 8px 22px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.55),
-  inset 0 0 0 1px rgba(255,255,255,.38)}
-.item .ic{width:23px;height:23px;pointer-events:none;overflow:visible;fill:none;
- stroke:rgba(255,255,255,.94);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;
+ background:linear-gradient(rgba(16,16,26,.15),rgba(16,16,26,.15)),linear-gradient(165deg,rgba(255,255,255,.26),rgba(255,255,255,.08) 48%,rgba(255,255,255,.14));
+ -webkit-backdrop-filter:blur(14px) saturate(190%) brightness(1.12);backdrop-filter:blur(14px) saturate(190%) brightness(1.12);
+ box-shadow:0 8px 22px rgba(0,0,0,.28),inset -1.6px 0 1px rgba(255,255,255,.70),
+  inset 1.2px 0 1px rgba(255,255,255,.38),inset 0 1px 0 rgba(255,255,255,.55),
+  inset 0 -7px 11px rgba(255,226,196,.20),inset 0 9px 13px rgba(20,16,8,.14),
+  inset 0 0 0 1px rgba(255,255,255,.34)}
+.item .ic{width:21px;height:21px;pointer-events:none;overflow:visible;fill:none;
+ stroke:rgba(255,255,255,.96);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;
  filter:drop-shadow(0 1px 2.5px rgba(0,0,0,.5))}
 .item .ic .part{transform-box:fill-box;transform-origin:center;will-change:transform}
 .item .ic .ln{fill:none;stroke:rgba(255,255,255,.92);stroke-width:1.7;
@@ -109,16 +114,25 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#0b0
 .item.play[data-i="6"] .ring{animation:aRing .8s ease-out}
 .item.play[data-i="7"] .back{animation:aFan .72s cubic-bezier(.3,1.4,.4,1);transform-origin:bottom left}
 .item.play[data-i="7"] .front{animation:aFront .72s cubic-bezier(.3,1.4,.4,1);transform-origin:bottom left}
+.bridge{position:absolute;left:50%;top:50%;height:15px;margin-top:-7.5px;border-radius:999px;
+ pointer-events:none;opacity:0;will-change:transform,opacity;transform-origin:0 50%;
+ background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.10) 45%,rgba(255,230,205,.16));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -5px 8px rgba(255,226,196,.18)}
+#glow{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+ pointer-events:none;opacity:0;will-change:transform,opacity;mix-blend-mode:screen;
+ background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,.14) 42%,transparent 68%)}
 .item.hot{background:linear-gradient(165deg,rgba(255,255,255,.44),rgba(255,255,255,.20) 55%,rgba(90,140,255,.28));
  box-shadow:0 10px 26px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.75),
   inset 0 0 0 1.5px rgba(255,255,255,.85)}
 #hub{position:absolute;inset:0;border:0;padding:0;border-radius:50%;cursor:pointer;
  display:grid;place-items:center;will-change:transform;contain:layout style;
- background:linear-gradient(rgba(18,18,28,.16),rgba(18,18,28,.16)),linear-gradient(165deg,rgba(255,255,255,.30),rgba(255,255,255,.12) 55%,rgba(20,20,30,.18));
- -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
- box-shadow:0 12px 30px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.60),
-  inset 0 0 0 1px rgba(255,255,255,.42)}
-#hub .ic{width:30px;height:30px;overflow:visible;pointer-events:none;will-change:transform;
+ background:linear-gradient(165deg,rgba(255,255,255,.32),rgba(255,255,255,.10) 52%,rgba(255,255,255,.16));
+ -webkit-backdrop-filter:blur(16px) saturate(190%) brightness(1.12);backdrop-filter:blur(16px) saturate(190%) brightness(1.12);
+ box-shadow:0 12px 30px rgba(0,0,0,.34),inset -1.8px 0 1px rgba(255,255,255,.75),
+  inset 1.2px 0 1px rgba(255,255,255,.40),inset 0 1px 0 rgba(255,255,255,.65),
+  inset 0 -8px 12px rgba(255,226,196,.22),inset 0 10px 14px rgba(20,16,8,.14),
+  inset 0 0 0 1px rgba(255,255,255,.38)}
+#hub .ic{width:26px;height:26px;overflow:visible;pointer-events:none;will-change:transform;
  filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);z-index:11;
  transform:translate(-50%,-8px);opacity:0;pointer-events:none;will-change:transform,opacity;
@@ -132,17 +146,9 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#0b0
 <div id="toast" role="status"></div>
 <div id="wheel">
  <div id="halo"></div>
- <div id="items"></div>
+ <div id="bridges"></div><div id="glow"></div><div id="items"></div>
  <button id="hub" aria-label="设置台" aria-expanded="false">
-  <svg class="ic" id="hubIc" viewBox="0 0 24 24"><defs>
-<linearGradient id="gTr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(0,0,0,.45)"/><stop offset=".45" stop-color="rgba(255,255,255,.28)"/><stop offset="1" stop-color="rgba(0,0,0,.35)"/></linearGradient>
-<radialGradient id="gBd" cx=".32" cy=".28" r=".95"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#d7e6f5"/><stop offset=".8" stop-color="#8fa8c4"/><stop offset="1" stop-color="#5d7592"/></radialGradient>
-<linearGradient id="gFill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient></defs>
-<g stroke-linecap="round"><path d="M3.6 6.4h16.8M3.6 12h16.8M3.6 17.6h16.8" stroke="url(#gTr)" stroke-width="2.7"/>
-<path d="M3.6 6.4h11M3.6 12h5.4M3.6 17.6h13.4" stroke="url(#gFill)" stroke-width="1.5"/></g>
-<g><circle cx="15.6" cy="6.4" r="3.05" fill="url(#gBd)" stroke="rgba(20,30,50,.45)" stroke-width=".7"/><circle cx="14.5" cy="5.3" r="1" fill="#fff"/>
-<circle cx="10" cy="12" r="3.05" fill="url(#gBd)" stroke="rgba(20,30,50,.45)" stroke-width=".7"/><circle cx="8.9" cy="10.9" r="1" fill="#fff"/>
-<circle cx="18" cy="17.6" r="3.05" fill="url(#gBd)" stroke="rgba(20,30,50,.45)" stroke-width=".7"/><circle cx="16.9" cy="16.5" r="1" fill="#fff"/></g></svg>
+  <svg class="ic" id="hubIc" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.96)" stroke-width="1.6" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/><circle cx="15.5" cy="6.5" r="2.3" fill="rgba(255,255,255,.18)"/><circle cx="8.5" cy="12" r="2.3" fill="rgba(255,255,255,.18)"/><circle cx="16.5" cy="17.5" r="2.3" fill="rgba(255,255,255,.18)"/></svg>
  </button>
 </div>
 <script>
@@ -162,6 +168,9 @@ const wheel=document.getElementById('wheel'),hub=document.getElementById('hub'),
  hubIc=document.getElementById('hubIc'),halo=document.getElementById('halo'),
  shade=document.getElementById('shade'),toast=document.getElementById('toast'),
  box=document.getElementById('items');
+const bridges=F.map(()=>{const d=document.createElement('div');d.className='bridge';
+ document.getElementById('bridges').appendChild(d);return d});
+const glow=document.getElementById('glow');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* 双环扇形：内环 4（r=94）外环 4（r=152），角度自正上向左展开（右下角扇面）。
    v3 收紧间距＋整体收小一档（Miller：太宽/占屏太多）：主钮 52、钮径 40
@@ -182,8 +191,10 @@ const items=F.map(([name,d],i)=>{const b=document.createElement('button');
 /* 每项一条弹簧 p（0 收起→1 展开，过冲即软弹），hot 为高亮放大弹簧。
    开 response .36 起逐项 +0.018 交错感，ζ.76 软回弹；关 ζ.92 不拖泥。
    改目标即改道、速度继承 —— 出现/消失中途反手不卡不跳。 */
-const S=F.map(()=>({p:0,v:0,h:0,hv:0,delay:0,pe:null,hotCls:null}));
+const S=F.map(()=>({p:0,v:0,h:0,hv:0,jx:1,jxv:0,jy:1,jyv:0,delay:0,pe:null,hotCls:null}));
+let glowP=0,glowV=0,glowXY={x:0,y:0},hubJx=1,hubJxv=0,hubJy=1,hubJyv=0;
 let open=false,latched=false,hot=-1,hubP=0,hubV=0,toastP=0,toastV=0,toastT=0;
+function springW(x,v,t,w,zeta,dt){v+=(w*w*(t-x)-2*zeta*w*v)*dt;return[x+v*dt,v]}
 function spring(x,v,t,resp,zeta,dt){const w=2*Math.PI/resp;
  v+=(w*w*(t-x)-2*zeta*w*v)*dt;return[x+v*dt,v]}
 function step(dt){
@@ -192,20 +203,35 @@ function step(dt){
   const resp=reduced?.18:(open?.36+i*.018:.30+(7-i)*.012);
   const zeta=reduced?1:(open?.76:.92);
   [s.p,s.v]=spring(s.p,s.v,open?1:0,resp,zeta,dt);
-  [s.h,s.hv]=spring(s.h,s.hv,i===hot?1:0,.28,.8,dt)}
+  [s.h,s.hv]=spring(s.h,s.hv,i===hot?1:0,.28,.8,dt);
+  const jt=i===hot?1.10:1; /* press 膨胀 1.08 档，hot 略过 */
+  [s.jx,s.jxv]=springW(s.jx,s.jxv,jt,17,.42,dt);
+  [s.jy,s.jyv]=springW(s.jy,s.jyv,i===hot?1.16:1,12,.34,dt)}
+ [hubJx,hubJxv]=springW(hubJx,hubJxv,pressing?1.08:1,17,.42,dt);
+ [hubJy,hubJyv]=springW(hubJy,hubJyv,pressing?1.13:1,12,.34,dt);
+ [glowP,glowV]=springW(glowP,glowV,hot>=0?1:0,9,.9,dt);
  [hubP,hubV]=spring(hubP,hubV,open?1:0,reduced?.18:.34,reduced?1:.72,dt);
  [toastP,toastV]=spring(toastP,toastV,toastT,.4,.9,dt)}
 function render(){
  for(let i=0;i<8;i++){const s=S[i],sl=slots[i];if(!sl)continue;
-  const sc=(.35+.65*s.p)*(1+.20*s.h);
+  const sc=(.35+.65*s.p)*(1+.10*s.h);
   items[i].style.transform=
-   `translate(${(sl.x*s.p).toFixed(2)}px,${(sl.y*s.p).toFixed(2)}px) scale(${sc.toFixed(3)})`;
+   `translate(${(sl.x*s.p).toFixed(2)}px,${(sl.y*s.p).toFixed(2)}px) scale(${(sc*s.jx).toFixed(3)},${(sc*s.jy).toFixed(3)})`;
+  /* 液颈：中途最粗、落位收细消失，融合感 */
+  const neck=Math.pow(Math.sin(Math.PI*Math.max(0,Math.min(1,s.p))),2);
+  const dist=Math.hypot(sl.x,sl.y),ang=Math.atan2(sl.y,sl.x)*180/Math.PI;
+  bridges[i].style.width=dist.toFixed(1)+'px';
+  bridges[i].style.transform=`rotate(${ang.toFixed(1)}deg) scale(${Math.max(.001,s.p).toFixed(3)},${(.25+.95*neck).toFixed(3)})`;
+  bridges[i].style.opacity=(neck*.5).toFixed(3);
   items[i].style.opacity=Math.max(0,Math.min(1,s.p*1.6)).toFixed(3);
   const pe=(open&&s.p>.55)?'auto':'none';
   if(s.pe!==pe){s.pe=pe;items[i].style.pointerEvents=pe}
   const hc=i===hot;
   if(s.hotCls!==hc){s.hotCls=hc;items[i].classList.toggle('hot',hc)}}
- hub.style.transform=`scale(${(1-.10*hubP).toFixed(3)})`;
+ hub.style.transform=`scale(${((1-.06*hubP)*hubJx).toFixed(3)},${((1-.06*hubP)*hubJy).toFixed(3)})`;
+ if(hot>=0&&slots[hot])glowXY={x:slots[hot].x*S[hot].p,y:slots[hot].y*S[hot].p};
+ glow.style.transform=`translate(${glowXY.x.toFixed(1)}px,${glowXY.y.toFixed(1)}px) scale(${(0.7+0.3*glowP).toFixed(3)})`;
+ glow.style.opacity=(glowP*.8).toFixed(3);
  hubIc.style.transform=`rotate(${(hubP*90).toFixed(1)}deg)`;
  halo.style.opacity=(hubP*.95).toFixed(3);
  halo.style.transform=`scale(${(.55+.45*hubP).toFixed(3)})`;
@@ -216,7 +242,7 @@ let last=performance.now(),running=false;
 function loop(now){let dt=Math.min(.033,(now-last)/1000);last=now;
  while(dt>0){const h=Math.min(dt,1/240);step(h);dt-=h}   /* 240Hz 子步，120Hz 屏不抖 */
  render();
- const busy=S.some(s=>Math.abs((open?1:0)-s.p)>.002||Math.abs(s.v)>.02)||
+ const busy=S.some(s=>Math.abs((open?1:0)-s.p)>.002||Math.abs(s.v)>.02||Math.abs(s.jxv)>.01||Math.abs(s.jyv)>.01)||Math.abs(hubJxv)>.01||Math.abs(glowV)>.01||
   Math.abs((open?1:0)-hubP)>.002||Math.abs(hubV)>.02||
   Math.abs(toastT-toastP)>.003||Math.abs(toastV)>.02;
  if(busy)requestAnimationFrame(loop);else{running=false;render()}}
@@ -275,6 +301,8 @@ if(q.has('test')){const log=[],run=ms=>{for(let t=0;t<ms;t+=1000/240)step(1/240)
  setOpen(true);log.push('interrupt v kept='+vMid+'->'+S[3].v.toFixed(2));run(900);
  log.push('reopen p3='+S[3].p.toFixed(2));
  setOpen(false);run(900);log.push('closed p3='+S[3].p.toFixed(2));
+ setOpen(true);hot=2;run(160);log.push('jelly jx='+S[2].jx.toFixed(3)+' jy='+S[2].jy.toFixed(3)+' glow='+glowP.toFixed(2));
+ run(700);log.push('jelly settled jx='+S[2].jx.toFixed(2));hot=-1;setOpen(false);run(700);
  const d=document.createElement('div');d.id='testout';d.textContent=log.join(' | ');
  d.style.cssText='position:fixed;left:8px;top:8px;z-index:99;background:#000;color:#0f0;font-size:13px;padding:6px';
  document.body.appendChild(d);document.title='TEST '+log.join(' | ')}
