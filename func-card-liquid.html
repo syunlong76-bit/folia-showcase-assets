@@ -1,0 +1,97 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>功能卡 · 液态玻璃</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#101018;color:#fff;overflow:hidden}
+.wall{position:fixed;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:31vh;gap:6px;padding:6px}
+.tile{border-radius:14px;position:relative;overflow:hidden}
+.tile::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 20% 0%,rgba(255,255,255,.35),transparent 55%)}
+.t1{background:linear-gradient(150deg,#f6c453,#d94f30 60%,#7a1f2b)}.t2{background:linear-gradient(160deg,#2b3a67,#10182e)}
+.t3{background:linear-gradient(140deg,#f2e6c9,#c9a86a)}.t4{background:linear-gradient(150deg,#173f35,#0b2019)}
+.t5{background:linear-gradient(150deg,#e8e3d8,#9aa3ad)}.t6{background:linear-gradient(150deg,#5b2a86,#1c1030)}
+.t7{background:linear-gradient(150deg,#0f4c81,#082a47)}.t8{background:linear-gradient(150deg,#f7d154,#e07b39)}
+.t9{background:linear-gradient(150deg,#334155,#0f172a)}
+.stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px}
+h1{font-size:15px;font-weight:600;letter-spacing:.14em;text-shadow:0 2px 14px rgba(0,0,0,.6);margin:0}
+.card{position:relative;width:min(352px,92vw);aspect-ratio:2/1;border-radius:34px;padding:14px;
+ background:linear-gradient(160deg,rgba(255,255,255,.20),rgba(255,255,255,.07) 45%,rgba(255,255,255,.13));
+ backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);
+ border:1px solid rgba(255,255,255,.38);
+ box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -14px 28px rgba(255,255,255,.08)}
+.grid{position:relative;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;height:100%;z-index:2}
+button{appearance:none;border:0;background:none;color:rgba(255,255,255,.82);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;min-height:44px}
+button svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;will-change:transform}
+button.on{color:#fff}
+#blob{position:absolute;left:0;top:0;z-index:1;border-radius:999px;pointer-events:none;will-change:transform,width,height;
+ background:linear-gradient(165deg,rgba(255,255,255,.42),rgba(255,255,255,.14) 55%,rgba(255,255,255,.26));
+ border:1px solid rgba(255,255,255,.55);
+ box-shadow:inset 0 1px 1px rgba(255,255,255,.85),inset 0 -10px 18px rgba(255,255,255,.14),0 8px 22px rgba(0,0,0,.28)}
+#blob::before{content:"";position:absolute;left:12%;right:34%;top:6%;height:34%;border-radius:999px;
+ background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,0));filter:blur(2px)}
+#blob::after{content:"";position:absolute;inset:-2px;border-radius:999px;
+ background:conic-gradient(from 210deg,transparent 0 62%,rgba(120,200,255,.45) 74%,rgba(255,170,220,.35) 84%,transparent 96%);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;padding:2px;opacity:.8}
+.hint{font-size:12px;color:rgba(255,255,255,.85);text-shadow:0 1px 8px rgba(0,0,0,.7)}
+a{color:#fff;font-size:12px}
+@media (prefers-reduced-motion:reduce){button svg{transition:none}}
+</style></head><body>
+<div class="wall"><div class="tile t1"></div><div class="tile t2"></div><div class="tile t3"></div><div class="tile t4"></div><div class="tile t5"></div><div class="tile t6"></div><div class="tile t7"></div><div class="tile t8"></div><div class="tile t9"></div></div>
+<div class="stage"><h1>液态玻璃 · 功能卡</h1>
+<div class="card" id="card"><div id="blob"></div><div class="grid" id="grid"></div></div>
+<div class="hint">点按或拖动胶囊 · <a href="func-card-v2.html">对比三款样式</a></div></div>
+<script>
+const icons=[
+'<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+'<path d="M12 5c-1.8-1.4-4.2-2-8-2v16c3.8 0 6.2.6 8 2 1.8-1.4 4.2-2 8-2V3c-3.8 0-6.2.6-8 2zm0 0v16"/>',
+'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+'<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+'<path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>',
+'<rect x="3" y="6" width="14" height="14" rx="2.5"/><path d="M7 6V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/><circle cx="8" cy="11" r="1.6"/><path d="m4 18 4.5-4 3 3L15 13l2 2"/>'];
+const grid=document.getElementById('grid'),card=document.getElementById('card'),blob=document.getElementById('blob');
+const btns=icons.map((d,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','功能'+(i+1));
+ b.innerHTML=`<svg viewBox="0 0 24 24">${d}</svg>`;grid.appendChild(b);return b});
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// spring state: x,y,w,h + velocities; response/zeta per ui-motion 3.2
+const S={x:0,y:0,w:60,h:60,vx:0,vy:0,vw:0,vh:0,tx:0,ty:0,tw:60,th:60,press:0,vp:0,tp:0};
+let sel=0,dragging=false;
+function cell(i){const c=card.getBoundingClientRect(),r=btns[i].getBoundingClientRect();
+ return{x:r.left-c.left+6,y:r.top-c.top+6,w:r.width-12,h:r.height-12}}
+function target(i,keepVel=true){sel=i;const t=cell(i);S.tx=t.x;S.ty=t.y;S.tw=t.w;S.th=t.h;
+ btns.forEach((b,j)=>b.classList.toggle('on',j===i))}
+function snap(i){target(i);Object.assign(S,{x:S.tx,y:S.ty,w:S.tw,h:S.th,vx:0,vy:0,vw:0,vh:0})}
+function step(dt){
+ const resp=reduced?0.16:0.42,zeta=reduced?1:0.78,w=2*Math.PI/resp,k=w*w,c=2*zeta*w;
+ for(const[a,v,t]of[['x','vx','tx'],['y','vy','ty'],['w','vw','tw'],['h','vh','th'],['press','vp','tp']]){
+  const acc=k*(S[t]-S[a])-c*S[v];S[v]+=acc*dt;S[a]+=S[v]*dt}
+ // liquid stretch: width swells with speed, height counter-squashes (volume-ish)
+ const speed=Math.hypot(S.vx,S.vy),stretch=reduced?0:Math.min(.34,speed/2600);
+ const ang=Math.atan2(S.vy,S.vx);
+ blob.style.width=S.w+'px';blob.style.height=S.h+'px';
+ blob.style.transform=`translate(${S.x}px,${S.y}px) rotate(${ang}rad) scale(${1+stretch+S.press*.06},${1-stretch*.55-S.press*.10}) rotate(${-ang}rad)`;
+ btns.forEach((b,i)=>{const t=cell(i),cx=t.x+t.w/2,cy=t.y+t.h/2,bx=S.x+S.w/2,by=S.y+S.h/2;
+  const d=Math.hypot(cx-bx,cy-by),near=Math.max(0,1-d/150);
+  b.firstChild.style.transform=`scale(${1+near*.16+(i===sel?S.press*.08:0)})`});
+}
+let last=performance.now();
+function loop(now){let dt=Math.min(.033,(now-last)/1000);last=now;
+ while(dt>0){const h=Math.min(dt,.008);step(h);dt-=h}requestAnimationFrame(loop)}
+const q0=new URLSearchParams(location.search);snap(0);
+if(!q0.has('freeze'))requestAnimationFrame(loop);
+addEventListener('resize',()=>snap(sel));
+function pick(e){const c=card.getBoundingClientRect(),px=e.clientX-c.left,py=e.clientY-c.top;
+ let best=0,bd=1e9;btns.forEach((b,i)=>{const t=cell(i),d=Math.hypot(px-(t.x+t.w/2),py-(t.y+t.h/2));if(d<bd){bd=d;best=i}});return best}
+card.addEventListener('pointerdown',e=>{dragging=true;card.setPointerCapture(e.pointerId);S.tp=1;target(pick(e))});
+card.addEventListener('pointermove',e=>{if(!dragging)return;const i=pick(e);if(i!==sel)target(i);
+ // capsule leans toward finger between cells
+ const c=card.getBoundingClientRect();S.tx+=(e.clientX-c.left-(S.tx+S.tw/2))*.12;
+ S.ty+=(e.clientY-c.top-(S.ty+S.th/2))*.12});
+const release=()=>{dragging=false;S.tp=0;target(sel)};
+card.addEventListener('pointerup',release);card.addEventListener('pointercancel',release);
+// screenshot hooks: ?sel=5&freeze=120 drives deterministic frames
+const q=new URLSearchParams(location.search);
+if(q.has('sel')){snap(0);const i=+q.get('sel');target(i);step(0);
+ if(q.has('freeze')){const n=+q.get('freeze');for(let f=0;f<n;f++)step(1/120)}}
+</script></body></html>
