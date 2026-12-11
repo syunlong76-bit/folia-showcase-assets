@@ -1,0 +1,200 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>功能卡 · 液态玻璃 v3</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#0b0b10;color:#fff;overflow:hidden}
+/* ---- 封面拼贴墙（抽象封面：色块+图形+光泽，真封面位） ---- */
+.wall{position:fixed;inset:-3%;display:grid;gap:6px;background:#08080b;
+ grid-template-columns:1.15fr .85fr 1fr .9fr;grid-template-rows:1.2fr .9fr 1.1fr .85fr 1fr}
+.wall i{display:block;border-radius:8px;position:relative;overflow:hidden}
+.wall i::before{content:"";position:absolute;border-radius:50%}
+.wall i::after{content:"";position:absolute;inset:0;
+ background:linear-gradient(165deg,rgba(255,255,255,.22),transparent 42%,rgba(0,0,0,.34))}
+.c1{background:radial-gradient(circle at 72% 28%,#f6c453,#c0392b 58%,#641e16)}
+.c1::before{width:46%;aspect-ratio:1;left:12%;top:16%;background:rgba(255,240,200,.85)}
+.c2{background:linear-gradient(200deg,#2e4057,#82a0bc 55%,#d9e4ec)}
+.c2::before{width:70%;aspect-ratio:1;right:-18%;bottom:-24%;background:rgba(16,32,52,.55)}
+.c3{background:radial-gradient(circle at 30% 72%,#f9e2ae,#e08e45 55%,#7a3b12)}
+.c4{background:linear-gradient(150deg,#123524,#2e7d5b 60%,#a8d5ba)}
+.c4::before{width:34%;aspect-ratio:1;left:16%;top:12%;background:rgba(240,255,244,.8)}
+.c5{background:radial-gradient(circle at 50% 38%,#e8e3d9,#9b8ea6 60%,#3d3654)}
+.c6{background:linear-gradient(210deg,#7b1e3b,#d64560 55%,#f2a7a7)}
+.c6::before{width:58%;aspect-ratio:1;left:-14%;bottom:-20%;background:rgba(60,8,28,.5)}
+.c7{background:radial-gradient(circle at 75% 75%,#ffe9a8,#e67e22 55%,#6e2c00)}
+.c8{background:linear-gradient(170deg,#0f2027,#2c5364 60%,#7fb3c8)}
+.c8::before{width:40%;aspect-ratio:1;right:12%;top:10%;background:rgba(220,245,255,.75)}
+.c9{background:radial-gradient(circle at 25% 25%,#f5f0e6,#c9b48a 55%,#6b543a)}
+.c10{background:linear-gradient(190deg,#301934,#7d3c98 60%,#d2b4de)}
+.c10::before{width:52%;aspect-ratio:1;left:24%;top:22%;background:rgba(20,6,36,.55)}
+.c11{background:linear-gradient(160deg,#fdfefe,#aeb6bf 55%,#2e4053)}
+.c12{background:linear-gradient(160deg,#641e16,#b03a2e 55%,#f5b7b1)}
+.c13{background:radial-gradient(circle at 40% 80%,#a9dfbf,#229954 60%,#145a32)}
+.c14{background:linear-gradient(200deg,#1a1a2e,#e94560 135%)}
+.c14::before{width:38%;aspect-ratio:1;right:14%;top:14%;background:rgba(255,220,230,.85)}
+.c15{background:radial-gradient(circle at 80% 40%,#fdebd0,#edbb99 55%,#935116)}
+.c16{background:linear-gradient(150deg,#154360,#2e86c1 60%,#aed6f1)}
+.c17{background:radial-gradient(circle at 30% 30%,#f9ebea,#d98880 60%,#7b241c)}
+.c17::before{width:64%;aspect-ratio:1;right:-20%;top:-16%;background:rgba(80,16,12,.45)}
+.c18{background:linear-gradient(180deg,#212f3d,#566573 60%,#d5d8dc)}
+.c19{background:radial-gradient(circle at 65% 65%,#fef9e7,#f7dc6f 55%,#9a7d0a)}
+.c20{background:linear-gradient(210deg,#0b5345,#148f77 60%,#76d7c4)}
+.c20::before{width:36%;aspect-ratio:1;left:14%;bottom:12%;background:rgba(230,255,248,.8)}
+.shade{position:fixed;inset:0;background:radial-gradient(90% 70% at 50% 46%,transparent 40%,rgba(0,0,0,.42));pointer-events:none}
+/* ---- 舞台 ---- */
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+ padding:calc(env(safe-area-inset-top,0px) + 16px) calc(env(safe-area-inset-right,0px) + 16px)
+         calc(env(safe-area-inset-bottom,0px) + 16px) calc(env(safe-area-inset-left,0px) + 16px)}
+/* ---- 功能卡：深色液态玻璃（参考实测：深灰半透明、背景色边缘渗入、无亮白高光带） ---- */
+.card{touch-action:none;-webkit-user-select:none;user-select:none;position:relative;
+ width:min(352px,92vw);aspect-ratio:1.92;border-radius:36px;
+ background:linear-gradient(165deg,rgba(32,32,40,.72),rgba(20,20,26,.78) 55%,rgba(28,28,36,.70));
+ backdrop-filter:blur(26px) saturate(1.75);-webkit-backdrop-filter:blur(26px) saturate(1.75);
+ box-shadow:0 26px 60px rgba(0,0,0,.50),
+  inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.07),
+  inset 1px 0 0 rgba(140,200,255,.10),inset -1px 0 0 rgba(255,180,220,.08),
+  inset 0 0 0 1px rgba(255,255,255,.10)}
+.grid{position:relative;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;
+ height:100%;padding:10px;z-index:2}
+button{position:relative;appearance:none;border:0;background:none;padding:0;cursor:pointer;
+ min-width:44px;min-height:44px;display:grid;place-items:center}
+button .ic{width:31px;height:31px;fill:none;stroke:rgba(255,255,255,.92);stroke-width:1.7;
+ stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px rgba(0,0,0,.45))}
+button .bluewrap{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;
+ clip-path:ellipse(0 0 at 50% 50%)}
+button .bluewrap .ic{stroke:#3a7df8;filter:none}
+/* ---- 胶囊透镜：仅比卡面亮约 +17 灰阶，顶一条细高光，无彩边 ---- */
+#blob{position:absolute;left:0;top:0;z-index:1;border-radius:999px;pointer-events:none;
+ will-change:transform;
+ background:linear-gradient(175deg,rgba(255,255,255,.13),rgba(255,255,255,.07) 45%,rgba(255,255,255,.10));
+ backdrop-filter:brightness(1.20) saturate(1.55) blur(1.5px);
+ -webkit-backdrop-filter:brightness(1.20) saturate(1.55) blur(1.5px);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.10),
+  inset 1px 0 0 rgba(160,210,255,.14),inset -1px 0 0 rgba(255,190,225,.10),
+  0 6px 18px rgba(0,0,0,.28)}
+#ver{position:fixed;right:calc(env(safe-area-inset-right,0px) + 12px);
+ bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:9;font-size:11px;opacity:.55}
+#ver a{color:#fff;text-decoration:none;margin-left:8px}
+@media (orientation:landscape){
+ .card{width:min(560px,86vw);aspect-ratio:3.3;border-radius:34px}
+ button .ic{width:29px;height:29px}
+}
+@media (prefers-reduced-motion:reduce){#blob{will-change:auto}}
+</style></head><body>
+<div class="wall" aria-hidden="true"></div><div class="shade"></div>
+<div class="stage"><div class="card" id="card"><div id="blob"></div><div class="grid" id="grid"></div></div></div>
+<nav id="ver"><a href="func-card-liquid.html">v1</a><a href="func-card-v2.html">v2</a></nav>
+<script>
+document.querySelector('.wall').innerHTML=
+ Array.from({length:20},(_,i)=>`<i class="c${i+1}"></i>`).join('');
+const icons=[
+'<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+'<path d="M12 5c-1.8-1.4-4.2-2-8-2v16c3.8 0 6.2.6 8 2 1.8-1.4 4.2-2 8-2V3c-3.8 0-6.2.6-8 2zm0 0v16"/>',
+'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+'<path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>',
+'<rect x="3" y="6" width="14" height="14" rx="2.5"/><path d="M7 6V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/><circle cx="8" cy="11" r="1.6"/><path d="m4 18 4.5-4 3 3L15 13l2 2"/>'];
+const card=document.getElementById('card'),blob=document.getElementById('blob'),grid=document.getElementById('grid');
+const btns=icons.map((d,i)=>{const b=document.createElement('button');
+ b.type='button';b.setAttribute('aria-label','功能'+(i+1));b.setAttribute('aria-pressed',i===0);
+ b.innerHTML=`<svg class="ic" viewBox="0 0 24 24">${d}</svg>`+
+  `<span class="bluewrap"><svg class="ic" viewBox="0 0 24 24">${d}</svg></span>`;
+ grid.appendChild(b);return b});
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* 实测参数（notes §1）：位置 response .50/ζ.82；宽拉长峰值 +2.9%；胀高 +6–10% 微颤；
+   变蓝=透镜椭圆空间裁剪；透镜放大 ≈1.16。 */
+const P=reduced?{resp:.18,zeta:1,pressResp:.18,pressZeta:1,bulge:0,stretch:0,mag:1}
+               :{resp:.50,zeta:.82,pressResp:.40,pressZeta:.68,bulge:.09,stretch:.03,mag:1.16};
+const S={cx:0,cy:0,vx:0,vy:0,tx:0,ty:0,press:0,vp:0,tp:0};
+let sel=0,dragging=false,downAt=null;
+function geom(){const c=card.getBoundingClientRect();
+ const cells=btns.map(b=>{const r=b.getBoundingClientRect();
+  return{cx:r.left-c.left+r.width/2,cy:r.top-c.top+r.height/2,w:r.width,h:r.height,
+         left:r.left-c.left,top:r.top-c.top}});
+ return{cardW:c.width,cardH:c.height,cells,
+        blobH:cells[0].h-22,blobW:Math.min(cells[0].w*1.10,(cells[0].h-22)*1.55)}}
+function target(i){sel=i;const g=geom();S.tx=g.cells[i].cx;S.ty=g.cells[i].cy;
+ btns.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
+function snap(i){target(i);S.cx=S.tx;S.cy=S.ty;S.vx=S.vy=0;S.press=S.vp=S.tp=0;render()}
+function spring(x,v,t,resp,zeta,dt){const w=2*Math.PI/resp;
+ v+=(w*w*(t-x)-2*zeta*w*v)*dt;return[x+v*dt,v]}
+function step(dt){ /* 半隐式欧拉子步，改目标即改道、速度继承 */
+ [S.cx,S.vx]=spring(S.cx,S.vx,S.tx,P.resp,P.zeta,dt);
+ [S.cy,S.vy]=spring(S.cy,S.vy,S.ty,P.resp,P.zeta,dt);
+ [S.press,S.vp]=spring(S.press,S.vp,S.tp,P.pressResp,P.pressZeta,dt)}
+function render(){const g=geom(),speed=Math.hypot(S.vx,S.vy);
+ const stretch=Math.min(P.stretch,speed*0.000065);
+ const sx=1+stretch-S.press*0.015;
+ const sy=1+S.press*P.bulge+Math.min(.04,speed*0.00005);
+ const ang=speed>1?Math.atan2(S.vy,S.vx):0;
+ blob.style.width=g.blobW+'px';blob.style.height=g.blobH+'px';
+ blob.style.transform=`translate(${S.cx-g.blobW/2}px,${S.cy-g.blobH/2}px)`+
+  ` rotate(${ang}rad) scale(${sx},${sy}) rotate(${-ang}rad)`;
+ const rx=g.blobW/2*sx,ry=g.blobH/2*sy,m=P.mag;
+ btns.forEach((b,i)=>{const cell=g.cells[i],wrap=b.querySelector('.bluewrap');
+  /* 蓝层裁剪椭圆 = 胶囊形状（相对本格坐标），边缘扫到哪蓝到哪 */
+  wrap.style.clipPath=`ellipse(${rx}px ${ry}px at ${S.cx-cell.left}px ${S.cy-cell.top}px)`;
+  /* 透镜放大：图标中心按 (icon-lens)*(m-1) 外移并放大 m */
+  wrap.firstChild.style.transform=`scale(${m})`})}
+let last=performance.now(),running=false;
+function loop(now){let dt=Math.min(.033,(now-last)/1000);last=now;
+ while(dt>0){const h=Math.min(dt,1/240);step(h);dt-=h}
+ render();
+ if(Math.abs(S.tx-S.cx)+Math.abs(S.ty-S.cy)>.05||Math.hypot(S.vx,S.vy)>2||
+    Math.abs(S.tp-S.press)>.002||Math.abs(S.vp)>.01)requestAnimationFrame(loop);
+ else{running=false;render()}}
+function kick(){if(!running){running=true;last=performance.now();requestAnimationFrame(loop)}}
+function pick(px,py){const g=geom();let best=0,bd=1e18;
+ g.cells.forEach((c,i)=>{const d=(px-c.cx)**2+(py-c.cy)**2;if(d<bd){bd=d;best=i}});return best}
+card.addEventListener('pointerdown',e=>{e.preventDefault();
+ try{card.setPointerCapture(e.pointerId)}catch(_){}
+ const c=card.getBoundingClientRect(),px=e.clientX-c.left,py=e.clientY-c.top;
+ downAt={x:px,y:py};dragging=false;S.tp=1;       /* 按压当帧先胀高 */
+ target(pick(px,py));kick()});
+card.addEventListener('pointermove',e=>{if(!downAt)return;
+ const c=card.getBoundingClientRect(),px=e.clientX-c.left,py=e.clientY-c.top;
+ if(Math.hypot(px-downAt.x,py-downAt.y)>7)dragging=true;
+ if(dragging){const g=geom();                     /* 拖动：透镜跟手指，钳制卡内 */
+  S.tx=Math.min(g.cardW-30,Math.max(30,px));
+  S.ty=Math.min(g.cardH-26,Math.max(26,py));
+  sel=pick(S.cx,S.cy);kick()}});
+function release(e){if(!downAt)return;const wasDrag=dragging;
+ downAt=null;dragging=false;S.tp=0;
+ if(wasDrag)target(pick(S.cx,S.cy));              /* 拖动松手落最近格 */
+ else if(e&&e.clientX!=null){const c=card.getBoundingClientRect();
+  target(pick(e.clientX-c.left,e.clientY-c.top))} /* 点按以松手格为准，不被当前位置打回 */
+ kick()}
+card.addEventListener('pointerup',release);
+card.addEventListener('pointercancel',release);
+addEventListener('resize',()=>snap(sel));
+snap(0);
+/* 截图/自验钩子：?from=0&to=5&freeze=120（ms，确定性步进）；&press=1 按压胀高 */
+const q=new URLSearchParams(location.search);
+if(q.has('to')){snap(+(q.get('from')||0));target(+q.get('to'));
+ if(q.has('press'))S.tp=1;
+ const ms=+(q.get('freeze')||0);
+ for(let t=0;t<ms;t+=1000/240)step(1/240);
+ render()}
+if(q.has('test')){ /* 程序化点按断言：真能切 + 中途改道继承速度 */
+ const c=card.getBoundingClientRect(),g=geom(),log=[];
+ const tap=i=>{const cell=g.cells[i];
+  card.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,
+   clientX:c.left+cell.cx,clientY:c.top+cell.cy}));
+  card.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,
+   clientX:c.left+cell.cx,clientY:c.top+cell.cy}))};
+ const run=ms=>{for(let t=0;t<ms;t+=1000/240)step(1/240);render()};
+ tap(5);run(900);
+ log.push('tap5 sel='+sel+' dist='+Math.hypot(S.cx-g.cells[5].cx,S.cy-g.cells[5].cy).toFixed(1));
+ tap(0);run(110);const vBefore=Math.hypot(S.vx,S.vy).toFixed(0);
+ tap(7);const vAfter=Math.hypot(S.vx,S.vy).toFixed(0);run(900);
+ log.push('interrupt v '+vBefore+'->'+vAfter+' sel='+sel+
+  ' dist='+Math.hypot(S.cx-g.cells[7].cx,S.cy-g.cells[7].cy).toFixed(1));
+ document.title='TEST '+log.join(' | ');
+ const d=document.createElement('div');d.id='testout';d.textContent=log.join(' | ');
+ d.style.cssText='position:fixed;left:8px;top:8px;z-index:99;background:#000;color:#0f0;font-size:13px;padding:6px';
+ document.body.appendChild(d)}
+window.__liquid={S,target,snap,step,render,get sel(){return sel}};
+</script></body></html>
