@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Virelai 黑胶封套墙样板</title>
+<title>Virelai 黑胶封套墙样板 v3 手撕拆封</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#0a0a0f;font-family:-apple-system,"PingFang SC",sans-serif;color:#fff}
@@ -22,6 +22,15 @@ html,body{height:100%;overflow:hidden;background:#0a0a0f;font-family:-apple-syst
  background:linear-gradient(90deg,transparent,rgba(0,0,0,.28) 55%,rgba(255,255,255,.20) 82%,rgba(0,0,0,.35))}
 .sleeve::after{content:"";position:absolute;left:0;right:0;bottom:0;height:7px;z-index:3;
  background:linear-gradient(180deg,transparent,rgba(0,0,0,.30) 60%,rgba(255,255,255,.14) 85%,rgba(0,0,0,.4))}
+/* 塑封膜:斜反光带+热封线,未拆封语义;拆过后光泽退去 */
+.wrapSheen{position:absolute;inset:0;z-index:4;pointer-events:none;mix-blend-mode:screen;
+ background:linear-gradient(115deg,transparent 18%,rgba(255,255,255,.20) 34%,rgba(255,255,255,.05) 44%,transparent 56%,rgba(255,255,255,.13) 72%,transparent 84%);
+ box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16),inset 0 0 22px rgba(255,255,255,.07)}
+.hype{position:absolute;right:10px;top:10px;z-index:6;width:30px;height:30px;border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#ffe9a8,#e8b93e 62%,#b8860b);
+ color:#4a3200;font-size:8.5px;font-weight:800;display:grid;place-items:center;text-align:center;line-height:1.05;
+ box-shadow:0 3px 9px rgba(0,0,0,.45),inset 0 1px 2px rgba(255,255,255,.7);transform:rotate(9deg)}
+.card.opened .wrapSheen{opacity:.25}.card.opened .hype{display:none}
 .opening{position:absolute;right:11px;top:3%;bottom:3%;width:1.5px;z-index:4;
  background:linear-gradient(180deg,transparent,rgba(0,0,0,.45) 12%,rgba(0,0,0,.45) 88%,transparent);
  box-shadow:1px 0 0 rgba(255,255,255,.14)}
@@ -32,21 +41,53 @@ html,body{height:100%;overflow:hidden;background:#0a0a0f;font-family:-apple-syst
 .meta span{font-size:11.5px;opacity:.82}
 .heart{position:absolute;right:10px;bottom:10px;z-index:5;width:26px;height:26px;border-radius:50%;
  background:rgba(0,0,0,.32);backdrop-filter:blur(6px);display:grid;place-items:center;font-size:12px}
-/* 拆片舞台:封套与唱片为独立共享元素,一条 rAF 弹簧时间轴驱动 */
+/* 拆封舞台 */
 #stage{position:fixed;inset:0;z-index:40;pointer-events:none}
-#dim{position:absolute;inset:0;background:rgba(5,5,9,.55);opacity:0;backdrop-filter:blur(3px)}
+#dim{position:absolute;inset:0;background:rgba(5,5,9,.58);opacity:0;backdrop-filter:blur(3px)}
 .fly{position:absolute;left:0;top:0;will-change:transform,opacity;transform-origin:0 0}
-.fly.shell{z-index:2;border-radius:6px;overflow:hidden;box-shadow:0 26px 60px rgba(0,0,0,.65)}
-.fly.shell svg{position:absolute;inset:0;width:100%;height:100%}
+.fly.shell{z-index:3;border-radius:6px;overflow:hidden;box-shadow:0 26px 60px rgba(0,0,0,.65)}
+.fly.shell>svg.cover{position:absolute;inset:0;width:100%;height:100%}
+.fly.shell .lip{position:absolute;right:0;top:0;bottom:0;width:9px;z-index:5;opacity:.55;transform-origin:100% 50%;
+ background:linear-gradient(90deg,transparent,rgba(0,0,0,.5) 62%,rgba(255,255,255,.28) 88%,rgba(0,0,0,.45))}
+.fly.shell svg.wrap{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;will-change:transform,opacity}
 .fly.disc{z-index:1;border-radius:50%;box-shadow:0 18px 44px rgba(0,0,0,.6)}
+/* 内袋:米白纸+圆窗露标 */
+.fly.inner{z-index:2;border-radius:4px;overflow:hidden;
+ background:linear-gradient(150deg,#f4ecda,#e7dcc2 58%,#d9cba6);
+ box-shadow:0 16px 38px rgba(0,0,0,.5),inset 0 0 0 1px rgba(120,95,50,.25)}
+.fly.inner::before{content:"";position:absolute;inset:0;opacity:.16;mix-blend-mode:multiply;
+ background:repeating-linear-gradient(0deg,#8a7648 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#8a7648 0 1px,transparent 1px 4px)}
+.fly.inner .win{position:absolute;inset:31%;border-radius:50%;
+ background:radial-gradient(circle,var(--lab,#c8553d) 0 58%,rgba(0,0,0,.28) 60%,transparent 63%);
+ box-shadow:inset 0 2px 9px rgba(0,0,0,.4),0 1px 0 rgba(255,255,255,.55)}
+.fly.inner::after{content:"";position:absolute;right:0;top:0;bottom:0;width:8px;
+ background:linear-gradient(90deg,transparent,rgba(90,70,35,.35))}
 .rotor{position:absolute;inset:0;border-radius:50%;will-change:transform;
  background:repeating-radial-gradient(circle,#15151a 0 2px,#26262f 2px 3px,#0e0e12 3px 5px)}
 .rotor .label{position:absolute;inset:33%;border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
 .rotor .label svg{width:100%;height:100%}
 .rotor .hole{position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#0a0a0f;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
-/* 沟纹反光固定光源,不随盘转(技能包§4) */
 .sheen{position:absolute;inset:0;border-radius:50%;pointer-events:none;
  background:conic-gradient(from 210deg,transparent 0 40deg,rgba(255,255,255,.20) 62deg,transparent 92deg,transparent 200deg,rgba(255,255,255,.12) 228deg,transparent 258deg)}
+/* 抽象指尖:柔边肤色渐变+指甲高光+接触阴影,不做卡通手 */
+#finger{position:absolute;left:0;top:0;width:37px;height:102px;z-index:8;opacity:0;pointer-events:none;
+ will-change:transform,opacity;transform-origin:50% 92%}
+#finger .body{position:absolute;inset:0;border-radius:50% 50% 46% 46%/26% 26% 20% 20%;
+ background:linear-gradient(96deg,#f3cda6 0%,#e7b285 30%,#d29a6b 58%,#b57a4e 84%,#96603a 100%);
+ box-shadow:inset -6px -6px 13px rgba(120,66,32,.5),inset 5px 2px 11px rgba(255,230,200,.6),inset 0 -16px 18px rgba(150,90,50,.35),0 16px 28px rgba(0,0,0,.45)}
+#finger .body::after{content:"";position:absolute;left:12%;right:12%;top:34%;height:7px;border-radius:50%;
+ background:radial-gradient(closest-side,rgba(140,84,44,.4),transparent);filter:blur(1.5px)}
+#finger .nail{position:absolute;left:50%;bottom:6px;width:16px;height:21px;margin-left:-8px;
+ border-radius:50% 50% 44% 44%/62% 62% 32% 32%;
+ background:linear-gradient(168deg,rgba(255,243,232,.97),rgba(240,200,172,.92) 55%,rgba(216,160,126,.94));
+ box-shadow:inset 0 -3px 5px rgba(160,100,64,.42),inset 0 2px 3px rgba(255,255,255,.9),0 1px 2px rgba(90,50,24,.35)}
+#finger .pad{position:absolute;left:50%;bottom:-3px;width:34px;height:20px;margin-left:-17px;border-radius:50%;
+ background:radial-gradient(closest-side,rgba(60,32,14,.42),transparent);filter:blur(3px)}
+#sndBtn{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:60;
+ width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.22);
+ background:rgba(18,18,26,.55);backdrop-filter:blur(10px);color:#fff;font-size:16px;cursor:pointer;
+ transition:transform .12s cubic-bezier(.23,1,.32,1)}
+#sndBtn:active{transform:scale(.9)}
 /* 播放台 */
 #dockWrap{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:50;
  display:flex;flex-direction:column;align-items:center;pointer-events:none}
@@ -75,7 +116,6 @@ html,body{height:100%;overflow:hidden;background:#0a0a0f;font-family:-apple-syst
  transition:transform .12s cubic-bezier(.23,1,.32,1)}
 .ctrl button:active{transform:scale(.9)}
 .ctrl .play{width:46px;height:46px;border-radius:50%;background:#fff;color:#111;font-size:17px}
-/* 收起细轨 */
 #bar{pointer-events:auto;width:190px;height:26px;position:relative;cursor:pointer;opacity:0;transform:translateY(16px);visibility:hidden;will-change:transform,opacity}
 #bar .track{position:absolute;left:0;right:0;top:11px;height:3.5px;border-radius:2px;background:rgba(255,255,255,.28)}
 #bar .fill{position:absolute;left:0;top:11px;height:3.5px;border-radius:2px;background:#fff;width:0}
@@ -86,7 +126,8 @@ html,body{height:100%;overflow:hidden;background:#0a0a0f;font-family:-apple-syst
 }
 </style></head><body>
 <div id="wall"><div id="plane"></div></div>
-<div id="stage"><div id="dim"></div></div>
+<div id="stage"><div id="dim"></div><div id="finger"><div class="pad"></div><div class="body"></div><div class="nail"></div></div></div>
+<button id="sndBtn" aria-label="撕膜音效开关"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="#fff" stroke="none"/><g class="sndWaves" opacity="0"><path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/></g><g class="sndMute"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g></svg></button>
 <div id="dockWrap">
  <div id="dock"><div class="glow"></div>
   <div id="dockDisc"><div class="rotor" id="dockRotor"><div class="label" id="dockLabel"></div><div class="hole"></div></div><div class="sheen"></div></div>
@@ -119,7 +160,38 @@ function coverSVG(s,id){const g='g'+id;let inner='';
  if(s.kind==='hill')inner=`<circle cx="315" cy="88" r="34" fill="rgba(255,250,220,.95)"/><path d="M0 250 Q120 175 230 240 T400 225 L400 400 L0 400Z" fill="rgba(46,90,52,.5)"/><path d="M0 315 Q150 245 280 305 T400 300 L400 400 L0 400Z" fill="rgba(30,66,40,.68)"/><path d="M70 400 Q150 320 210 400Z" fill="rgba(20,48,30,.8)"/>`;
  if(s.kind==='sea')inner=`<circle cx="200" cy="150" r="46" fill="rgba(240,248,255,.9)"/><rect y="235" width="400" height="165" fill="rgba(8,24,48,.5)"/>${[0,1,2,3,4].map(i=>`<path d="M0 ${258+i*28} Q60 ${246+i*28} 120 ${258+i*28} T240 ${258+i*28} T400 ${258+i*28}" stroke="rgba(255,255,255,${.34-i*.05})" stroke-width="3" fill="none"/>`).join('')}`;
  if(s.kind==='city')inner=`<circle cx="322" cy="76" r="27" fill="rgba(245,240,255,.92)"/>${[[18,190,58],[86,140,66],[162,215,52],[224,120,70],[304,180,60],[356,235,44]].map(([x,y,w])=>`<rect x="${x}" y="${y}" width="${w}" height="${400-y}" fill="rgba(10,8,26,.72)"/>`).join('')}${Array.from({length:42},(_,i)=>`<rect x="${24+(i*37)%356}" y="${150+(i*53)%215}" width="6" height="8" fill="rgba(255,214,140,${.45+(i%4)*.14})"/>`).join('')}`;
- return `<svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.sky[0]}"/><stop offset=".58" stop-color="${s.sky[1]}"/><stop offset="1" stop-color="${s.sky[2]}"/></linearGradient></defs><rect width="400" height="400" fill="url(#${g})"/>${inner}</svg>`}
+ return `<svg class="cover" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.sky[0]}"/><stop offset=".58" stop-color="${s.sky[1]}"/><stop offset="1" stop-color="${s.sky[2]}"/></linearGradient></defs><rect width="400" height="400" fill="url(#${g})"/>${inner}</svg>`}
+/* 塑封膜 SVG:斜反光带/热封线/齿孔撕条/拉头;撕开由 renderTear 逐帧改路径 */
+const STRIP_Y1=15,STRIP_Y2=23;
+function wrapSVG(uid){return `<svg class="wrap" viewBox="0 0 100 100" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="sh${uid}" x1="0" y1="0" x2="1" y2="1">
+   <stop offset=".16" stop-color="#fff" stop-opacity="0"/><stop offset=".34" stop-color="#fff" stop-opacity=".34"/>
+   <stop offset=".45" stop-color="#fff" stop-opacity=".06"/><stop offset=".58" stop-color="#fff" stop-opacity="0"/>
+   <stop offset=".74" stop-color="#fff" stop-opacity=".20"/><stop offset=".86" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <clipPath id="tc${uid}"><rect class="tearClip" x="0" y="0" width="100" height="100"/></clipPath>
+ </defs>
+ <g class="filmMain">
+  <rect width="100" height="100" fill="url(#sh${uid})"/>
+  <rect x="1.2" y="1.2" width="97.6" height="97.6" fill="none" stroke="rgba(255,255,255,.30)" stroke-width=".7"/>
+  <rect x="2.6" y="2.6" width="94.8" height="94.8" fill="none" stroke="rgba(0,0,0,.16)" stroke-width=".5"/>
+  <g class="wrinkles" opacity="0" stroke="rgba(255,255,255,.5)" stroke-width=".45" fill="none">
+   <path d="M8 34 Q38 30 66 38 T98 34"/><path d="M4 58 Q34 64 62 56 T96 62"/>
+   <path d="M14 82 Q44 76 78 84"/><path d="M88 30 Q80 52 90 76"/></g>
+ </g>
+ <path class="filmTop" fill="rgba(255,255,255,.24)" stroke="rgba(255,255,255,.65)" stroke-width=".5"/>
+ <path class="ribbon" fill="rgba(255,255,255,.34)" stroke="rgba(255,255,255,.8)" stroke-width=".5"/>
+ <g clip-path="url(#tc${uid})">
+  <rect x="0" y="${STRIP_Y1}" width="100" height="${STRIP_Y2-STRIP_Y1}" fill="rgba(255,255,255,.12)"/>
+  <line x1="0" y1="${STRIP_Y1}" x2="100" y2="${STRIP_Y1}" stroke="rgba(255,255,255,.75)" stroke-width=".8" stroke-dasharray="1.7 1.3"/>
+  <line x1="0" y1="${STRIP_Y2}" x2="100" y2="${STRIP_Y2}" stroke="rgba(255,255,255,.75)" stroke-width=".8" stroke-dasharray="1.7 1.3"/>
+  <line x1="0" y1="${STRIP_Y1+.9}" x2="100" y2="${STRIP_Y1+.9}" stroke="rgba(0,0,0,.22)" stroke-width=".5" stroke-dasharray="1.7 1.3"/>
+ </g>
+ <g class="tab"><rect x="91" y="${STRIP_Y1-1.6}" width="9" height="${STRIP_Y2-STRIP_Y1+3.2}" rx="1.8"
+   fill="rgba(255,255,255,.30)" stroke="rgba(255,255,255,.75)" stroke-width=".6"/>
+  <path d="M93.4 ${STRIP_Y1+1.4} v5.2 M95.6 ${STRIP_Y1+1.4} v5.2 M97.8 ${STRIP_Y1+1.4} v5.2" stroke="rgba(255,255,255,.8)" stroke-width=".7"/></g>
+</svg>`}
 const plane=document.getElementById('plane');
 const cols=[{x:14,w:196},{x:222,w:168},{x:402,w:216},{x:630,w:178},{x:820,w:204},{x:1036,w:172},{x:1220,w:190}];
 const colY=cols.map((c,i)=>10+((i*67)%90));
@@ -128,6 +200,7 @@ SCENES.concat(SCENES).forEach((s,i)=>{
  const el=document.createElement('div');el.className='card';el.dataset.idx=i%SCENES.length;
  el.style.cssText=`left:${c.x}px;top:${colY[i%cols.length]}px;width:${c.w}px;height:${h}px;--lab:${s.lab}`;
  el.innerHTML=`<div class="peek"></div><div class="sleeve">${coverSVG(s,'c'+i)}<div class="paper"></div><div class="opening"></div>
+  <div class="wrapSheen"></div><div class="hype">180<br>GRAM</div>
   <div class="meta"><b>${s.t}</b><span>专辑 · ${s.a}</span></div><div class="heart">♡</div></div>`;
  plane.appendChild(el);colY[i%cols.length]+=h+14;});
 let px=-4,py=-16,down=null,moved=0;
@@ -140,9 +213,10 @@ wall.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.
  py=Math.min(30,Math.max(-(1250-innerHeight+30),down.py+dy));applyPan()});
 wall.addEventListener('pointerup',e=>{const wasDrag=moved>7;down=null;
  if(wasDrag)return;const card=e.target.closest('.card');if(card)playIndex(+card.dataset.idx,card)});
-/* ===== 弹簧引擎(ui-motion §1/§2):response+ζ,半隐式欧拉,改目标继承速度 ===== */
+/* ===== 弹簧引擎(ui-motion §1/§2) ===== */
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const smooth=u=>u*u*(3-2*u);
 class Spring{
  constructor(x,response,zeta,eps){this.x=x;this.v=0;this.t=x;this.from=x;this.eps=eps||0.6;this.set(response,zeta)}
  set(r,z){if(RM)r*=0.4;const w=2*Math.PI/r;this.k=w*w;this.c=2*z*w}
@@ -153,15 +227,17 @@ class Spring{
  get done(){return Math.abs(this.x-this.t)<this.eps&&Math.abs(this.v)<this.eps*14}
  snap(){this.x=this.t;this.v=0}}
 const $=id=>document.getElementById(id);
-const stage=$('stage'),dimEl=$('dim');
+const stage=$('stage'),dimEl=$('dim'),fingerEl=$('finger');
 let cur=-1,playing=false,pos=0,dockOpen=false;
 let seq=null;const returning=[];
-const dimS=new Spring(0,0.4,1,0.01);
+const tornSet=new Set(); /* 膜只撕一次:已拆封的歌再点直接抽片 */
+const dimS=new Spring(0,0.5,1,0.01);
 const dockY=new Spring(230,0.42,0.9),dockO=new Spring(0,0.4,1,0.01);
 const barY=new Spring(16,0.4,0.9),barO=new Spring(0,0.4,1,0.01);
 const armS=new Spring(-32,0.5,0.8,0.2);let armTimer=0;
-let motorAngle=0,motorVel=0,motorOn=false; /* 电机模型:33⅓rpm=200°/s,缓入0.9s/滑行停转 */
-const timing={start:0,land:0,total:0,redirects:0};
+let motorAngle=0,motorVel=0,motorOn=false;
+const timing={start:0,land:0,total:0,redirects:0,phases:{}};
+let frameDts=[];
 function fmt(s){return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
 function renderProg(){if(cur<0)return;const r=pos/SCENES[cur].dur;
  $('pFill').style.width=(r*100)+'%';$('bFill').style.width=(r*100)+'%';
@@ -175,104 +251,202 @@ function setPlaying(p,delayArm){playing=p;$('btnPlay').textContent=p?'❚❚':'�
  clearTimeout(armTimer);
  if(p){armTimer=setTimeout(()=>armS.to(6,0.5,0.8),delayArm?150:60)}
  else armS.to(-32,0.5,0.8)}
-function makeShell(s,size,uid){const el=document.createElement('div');el.className='fly shell';
+/* ===== 撕膜音效:WebAudio 合成噪声,默认关 ===== */
+let soundOn=false,actx=null,noiseGain=null,lastCrackle=0;
+function initAudio(){if(actx)return;actx=new (window.AudioContext||window.webkitAudioContext)();
+ const len=actx.sampleRate*1.2,buf=actx.createBuffer(1,len,actx.sampleRate),d=buf.getChannelData(0);
+ for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+ const src=actx.createBufferSource();src.buffer=buf;src.loop=true;
+ const bp=actx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=4600;bp.Q.value=0.7;
+ noiseGain=actx.createGain();noiseGain.gain.value=0;
+ src.connect(bp).connect(noiseGain).connect(actx.destination);src.start()}
+function tearSound(vel,p){if(!soundOn||!actx)return;
+ const g=clamp(Math.abs(vel)*0.55,0,0.13);
+ noiseGain.gain.setTargetAtTime(g,actx.currentTime,0.03);
+ if(p-lastCrackle>0.045&&Math.abs(vel)>0.25){lastCrackle=p;
+  noiseGain.gain.setValueAtTime(Math.min(0.2,g+0.09),actx.currentTime);
+  noiseGain.gain.setTargetAtTime(g,actx.currentTime+0.012,0.02)}}
+function thock(){if(!soundOn||!actx)return;const t=actx.currentTime;
+ const o=actx.createOscillator(),g=actx.createGain();o.type='sine';
+ o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(70,t+0.12);
+ g.gain.setValueAtTime(0.16,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.14);
+ o.connect(g).connect(actx.destination);o.start(t);o.stop(t+0.15)}
+$('sndBtn').onclick=()=>{soundOn=!soundOn;document.querySelector('#sndBtn .sndWaves').setAttribute('opacity',soundOn?1:0);document.querySelector('#sndBtn .sndMute').setAttribute('opacity',soundOn?0:1);
+ if(soundOn){initAudio();actx.resume()}else if(noiseGain)noiseGain.gain.value=0};
+let uidSeq=0;
+function makeShell(s,size,uid,needsTear){const el=document.createElement('div');el.className='fly shell';
  el.style.width=size+'px';el.style.height=size+'px';
- el.innerHTML=`${coverSVG(s,'sh'+uid)}<div class="paper"></div><div class="opening"></div>
-  <div class="meta"><b>${s.t}</b><span>专辑 · ${s.a}</span></div>`;
+ el.innerHTML=`${coverSVG(s,'sh'+uid)}<div class="paper"></div><div class="opening"></div><div class="lip"></div>
+  <div class="meta"><b>${s.t}</b><span>专辑 · ${s.a}</span></div>${needsTear?wrapSVG(uid):'<div class="wrapSheen"></div>'}`;
  stage.appendChild(el);return el}
+function makeInner(s,size){const el=document.createElement('div');el.className='fly inner';
+ el.style.width=size+'px';el.style.height=size+'px';el.style.setProperty('--lab',s.lab);
+ el.innerHTML='<div class="win"></div>';stage.appendChild(el);return el}
 function makeDisc(s,size,uid){const el=document.createElement('div');el.className='fly disc';
  el.style.width=size+'px';el.style.height=size+'px';
  el.innerHTML=`<div class="rotor"><div class="label">${coverSVG(s,'di'+uid)}</div><div class="hole"></div></div><div class="sheen"></div>`;
  stage.appendChild(el);return el}
-let uidSeq=0;
 function cardRect(card,size,cx,cy){let r=card?card.getBoundingClientRect():null;
  if(!r||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)
   r={left:cx,top:cy+140,width:size,height:size};
  return r}
-/* 旧片共享元素回程:从当前 presentation 值改道,速度继承 */
+/* 撕口锯齿:种子抖动,逐帧同形不闪 */
+const JIT=Array.from({length:25},(_,i)=>Math.sin(i*12.9898)*43758.5453%1);
+function renderTear(q,p){
+ const w=q.shellEl.querySelector('svg.wrap');if(!w)return;
+ const tx=100-p*96; /* 撕口自右向左 */
+ w.querySelector('.tearClip').setAttribute('width',Math.max(tx,0));
+ /* 顶膜翻卷:撕开部分上卷,卷曲量随 p 增,左缘锯齿 */
+ const curl=p*10;let top=`M${tx} 0 L100 ${-curl} L100 ${STRIP_Y1-curl*0.55}`;
+ for(let i=6;i>=0;i--){const y=STRIP_Y1*i/6;
+  top+=` L${(tx+JIT[i]*1.5+Math.sin(i*1.7)*0.7).toFixed(1)} ${(y-curl*(i/6)*0.4).toFixed(1)}`}
+ top+=' Z';
+ const ft=w.querySelector('.filmTop');ft.setAttribute('d',top);
+ ft.setAttribute('opacity',p>0.02?0.95:0);
+ /* 膜带 ribbon:从撕口卷曲飘向右上,波浪收窄 */
+ const len=16+p*30,wy=STRIP_Y1+4;
+ let rib='';const N=9,pts=[];
+ for(let i=0;i<=N;i++){const u=i/N;
+  pts.push([tx+u*len,wy-Math.sin(u*2.9)*4.6*p-u*u*15*p,5.2*(1-u*0.66)])}
+ rib=pts.map((pt,i)=>(i?'L':'M')+pt[0].toFixed(1)+' '+(pt[1]-pt[2]).toFixed(1)).join(' ');
+ rib+=' '+pts.slice().reverse().map(pt=>'L'+pt[0].toFixed(1)+' '+(pt[1]+pt[2]).toFixed(1)).join(' ')+' Z';
+ const rb=w.querySelector('.ribbon');rb.setAttribute('d',rib);
+ rb.setAttribute('opacity',p>0.015?1:0);
+ /* 主膜光泽退+皱纹浮现:撕掉的封面变哑光 */
+ w.querySelector('.filmMain').setAttribute('opacity',(1-p*0.72).toFixed(2));
+ w.querySelector('.wrinkles').setAttribute('opacity',(p*0.85).toFixed(2));
+ const tab=w.querySelector('.tab');
+ tab.setAttribute('transform',`translate(${(tx-95.5).toFixed(1)} ${(-p*3).toFixed(1)}) rotate(${(-p*16).toFixed(1)} 95.5 19)`);
+ tab.setAttribute('opacity',p>0.985?0:1);
+ /* 指尖跟随撕口:捏拉头,顿挫微颤,指腹微压 */
+ const sh=q.shell,sx=sh.x.x,sy=sh.y.x,sc=sh.sx.x;
+ const fx=sx+(tx/100)*q.size*sc,fy=sy+(STRIP_Y1/100)*q.size*sh.sy.x;
+ const tremor=(p>0.14&&p<0.3)?Math.sin(performance.now()/26)*1.1:0;
+ const press=1-Math.min(Math.abs(q.tearVel||0)*0.05,0.07);
+ fingerEl.style.transform=`translate(${(fx-11).toFixed(1)}px,${(fy-88+tremor).toFixed(1)}px) rotate(${26-p*11}deg) scale(1,${press.toFixed(3)})`;
+ fingerEl.style.opacity=q.fingerO!=null?q.fingerO:1}
+/* 阻力曲线:慢咬口—顿挫—顺势快撕 */
+function tearEase(t){t=clamp(t,0,1);
+ if(t<0.28)return 0.15*smooth(t/0.28);
+ if(t<0.46)return 0.15+0.06*((t-0.28)/0.18)+Math.sin(t*110)*0.0035;
+ const u=(t-0.46)/0.54;return clamp(0.21+0.79*(smooth(u)*0.35+Math.pow(u,1.55)*0.65),0,1)}
 function sendHome(item){
- const {discEl,disc,card,shellEl,shell}=item;
+ const {discEl,disc,card,shellEl,shell,innerEl,inner}=item;
  const r=card?card.getBoundingClientRect():null;
  const onScreen=r&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;
  if(onScreen){
   const peekW=r.width*0.92;
-  disc.x.to(r.left+r.width*0.08-20,0.5,0.88);
-  disc.y.to(r.top+r.height*0.04,0.5,0.88);
-  disc.sc.to(peekW/disc.size,0.5,0.88);
-  disc.rot.to(Math.round(disc.rot.x/360)*360,0.5,0.88);
+  disc.x.to(r.left+r.width*0.08-20,0.55,0.88);
+  disc.y.to(r.top+r.height*0.04,0.55,0.88);
+  disc.sc.to(peekW/disc.size,0.55,0.88);
+  disc.rot.to(Math.round(disc.rot.x/360)*360,0.55,0.88);
  }else{disc.o.to(0,0.3,1)}
  if(shellEl&&shell){
-  if(onScreen){shell.x.to(r.left,0.45,0.9);shell.y.to(r.top,0.45,0.9);
-   shell.sx.to(r.width/shell.size,0.45,0.9);shell.sy.to(r.height/shell.size,0.45,0.9);
-   shell.rot.to(0,0.45,0.9)}
-  shell.o.to(0,0.4,1)}
- const ret={discEl,disc,shellEl,shell,born:performance.now()};
+  if(onScreen){shell.x.to(r.left,0.5,0.9);shell.y.to(r.top,0.5,0.9);
+   shell.sx.to(r.width/shell.size,0.5,0.9);shell.sy.to(r.height/shell.size,0.5,0.9);
+   shell.rot.to(0,0.5,0.9)}
+  shell.o.to(0,0.45,1)}
+ if(innerEl&&inner){inner.o.to(0,0.3,1)}
+ fingerEl.style.opacity=0;
+ const ret={discEl,disc,shellEl,shell,innerEl,inner,born:performance.now()};
  returning.push(ret);return ret}
 function playIndex(idx,cardEl){
- const s=SCENES[idx],size=Math.min(innerWidth*.56,232),ds=size*0.88;
- const cx=innerWidth/2-size/2,cy=innerHeight*.30-size/2;
+ const s=SCENES[idx],size=Math.min(innerWidth*.58,innerHeight*.60,238),ds=size*0.88;
+ const cx=innerWidth/2-size/2,cy=innerHeight*.29-size/2;
  let gate=null;
  if(seq){gate=sendHome(seq);seq=null;timing.redirects++}
- else if(cur>=0&&cur!==idx||cur===idx&&dockOpen){
-  /* 台上旧片起飞回原封套 */
+ else if(cur>=0){
   const oldCard=document.querySelector(`.card[data-idx="${cur}"]`);
   const dr=$('dockDisc').getBoundingClientRect();
   const discEl=makeDisc(SCENES[cur],ds,++uidSeq);
-  const disc={size:ds,x:new Spring(dr.left,0.5,0.88),y:new Spring(dr.top-dockY.x,0.5,0.88),
-   sc:new Spring(150/ds,0.5,0.88,0.003),rot:new Spring(motorAngle,0.5,0.88,0.3),o:new Spring(1,0.4,1,0.01)};
+  const disc={size:ds,x:new Spring(dr.left,0.55,0.88),y:new Spring(dr.top-dockY.x,0.55,0.88),
+   sc:new Spring(150/ds,0.55,0.88,0.003),rot:new Spring(motorAngle,0.55,0.88,0.3),o:new Spring(1,0.4,1,0.01)};
   $('dockDisc').style.opacity=0;motorOn=false;armS.to(-32,0.5,0.8);
-  gate=sendHome({discEl,disc,card:oldCard,shellEl:null,shell:null});timing.redirects++}
+  gate=sendHome({discEl,disc,card:oldCard,shellEl:null,shell:null,innerEl:null,inner:null});timing.redirects++}
+ const needsTear=!tornSet.has(idx)&&!RM;
  const r=cardRect(cardEl,size,cx,cy);
- const shellEl=makeShell(s,size,++uidSeq),discEl=makeDisc(s,ds,++uidSeq);
- const shell={size,x:new Spring(r.left,0.68,0.9),y:new Spring(r.top,0.68,0.9),
-  sx:new Spring(r.width/size,0.68,0.9,0.003),sy:new Spring(r.height/size,0.68,0.9,0.003),
-  rot:new Spring(0,0.68,0.9,0.2),o:new Spring(1,0.4,1,0.01)};
- const disc={size:ds,x:new Spring(r.left+r.width*0.06,0.68,0.9),y:new Spring(r.top+r.height*0.06,0.68,0.9),
-  sc:new Spring((r.width*0.88)/ds,0.68,0.9,0.003),rot:new Spring(0,0.68,0.9,0.3),o:new Spring(1,0.4,1,0.01)};
- /* 段1 放大居中 ζ.9(唱片随封套同驱) §8原参response.45/.5/.55积分总长仅0.78s,
-   等比放大response至.68/.75/.84使总长1.12s落入1.1-1.3s,ζ与65%/70%触发不变 */
+ const shellEl=makeShell(s,size,++uidSeq,needsTear);
+ const innerEl=makeInner(s,ds),discEl=makeDisc(s,ds,++uidSeq);
+ const shell={size,x:new Spring(r.left,1.05,0.92),y:new Spring(r.top,1.05,0.92),
+  sx:new Spring(r.width/size,1.05,0.92,0.003),sy:new Spring(r.height/size,1.05,0.92,0.003),
+  rot:new Spring(0,1.05,0.92,0.2),o:new Spring(1,0.4,1,0.01)};
+ const inner={size:ds,x:new Spring(r.left+r.width*0.06,1.05,0.92),y:new Spring(r.top+r.height*0.06,1.05,0.92),
+  sc:new Spring((r.width*0.88)/ds,1.05,0.92,0.003),rot:new Spring(0,1.05,0.92,0.2),o:new Spring(1,0.4,1,0.01)};
+ const disc={size:ds,x:new Spring(r.left+r.width*0.06,1.05,0.92),y:new Spring(r.top+r.height*0.06,1.05,0.92),
+  sc:new Spring((r.width*0.88)/ds,1.05,0.92,0.003),rot:new Spring(0,1.05,0.92,0.3),o:new Spring(1,0.4,1,0.01)};
+ /* 段1 呈现:慢弹簧放大居中,塑封反光在场 */
  shell.x.to(cx);shell.y.to(cy);shell.sx.to(1);shell.sy.to(1);shell.rot.to(-2);
+ inner.x.to(cx+size*0.06);inner.y.to(cy+size*0.06);inner.sc.to(1);
  disc.x.to(cx+size*0.06);disc.y.to(cy+size*0.06);disc.sc.to(1);
- dimS.to(1,0.4,1);
- seq={idx,card:cardEl,size,ds,cx,cy,shellEl,discEl,shell,disc,phase:'zoom',gate,
-  zoomFrom:{x:shell.x.from,y:shell.y.from}};
- timing.start=performance.now();timing.land=0;
+ dimS.to(1,0.55,1);
+ seq={idx,card:cardEl,size,ds,cx,cy,shellEl,innerEl,discEl,shell,inner,disc,
+  phase:'zoom',t:0,gate,needsTear,tearP:0,tearVel:0,dragTear:null,filmT:-1,fingerO:0,innerBack:false};
+ timing.start=performance.now();timing.land=0;timing.phases={zoom:0};frameDts=[];
+ if(needsTear)renderTear(seq,0);
  renderSeq(seq)}
-function startSlide(q){q.phase='slide';
- /* 段2 滑出 response .75/ζ.85,封套反相让位同进度 */
- q.disc.x.to(q.cx+q.size*0.06+q.size*0.44,0.75,0.85);
- q.disc.rot.to(RM?0:38,0.75,0.85);
- q.shell.x.to(q.cx-52,0.75,0.85);q.shell.rot.to(-5,0.75,0.85)}
-function startFly(q){q.phase='fly';const s=SCENES[q.idx];
+function startTear(q){q.phase='tear';q.t=0;timing.phases.tear=performance.now()-timing.start;
+ stage.style.pointerEvents='auto'}
+function startExtract(q){q.phase='extract';q.t=0;timing.phases.extract=performance.now()-timing.start;
+ stage.style.pointerEvents='none';
+ /* 段4 开口抽片:内袋与盘同抽,封套反相让位,唇边张开 */
+ q.disc.x.to(q.cx+q.size*0.06+q.size*0.52,1.18,0.88);
+ q.disc.rot.to(RM?0:26,1.18,0.88);
+ q.inner.x.to(q.cx+q.size*0.06+q.size*0.30,1.18,0.88);
+ q.inner.rot.to(RM?0:4,1.18,0.88);
+ q.shell.x.to(q.cx-54,1.18,0.88);q.shell.rot.to(-5,1.18,0.88)}
+function startFly(q){q.phase='fly';timing.phases.fly=performance.now()-timing.start;
+ const s=SCENES[q.idx];
  cur=q.idx;pos=0;$('dTitle').textContent=s.t;$('dArtist').textContent=s.a;
  $('dock').style.setProperty('--glow',s.glow);renderProg();
- showDock(true);dimS.to(0,0.45,1);
- q.shell.x.to(q.cx-66,0.45,0.9);q.shell.rot.to(-9,0.45,0.9);q.shell.o.to(0,0.4,1);
- /* 段3 飞台 response .84/ζ.88,落点为台面盘位终值(扣除台当前位移) */
+ showDock(true);dimS.to(0,0.5,1);
+ q.shell.x.to(q.cx-70,0.55,0.9);q.shell.rot.to(-9,0.55,0.9);q.shell.o.to(0,0.45,1);
+ q.inner.o.to(0,0.35,1);
+ /* 段5 划入播放台:弧线感靠 rot 继续转+慢弹簧 */
  const dr=$('dockDisc').getBoundingClientRect();
- q.disc.x.to(dr.left,0.84,0.88);q.disc.y.to(dr.top-dockY.x,0.84,0.88);
- q.disc.sc.to(150/q.ds,0.84,0.88);q.disc.rot.to(RM?0:140,0.84,0.88)}
+ q.disc.x.to(dr.left,0.95,0.88);q.disc.y.to(dr.top-dockY.x,0.95,0.88);
+ q.disc.sc.to(150/q.ds,0.95,0.88);q.disc.rot.to(RM?0:150,0.95,0.88)}
 function land(q){const s=SCENES[q.idx];
  $('dockLabel').innerHTML=coverSVG(s,'dock'+(++uidSeq));
  $('dockDisc').style.opacity=1;motorAngle=q.disc.rot.x;
- q.discEl.remove();q.shellEl.remove();seq=null;
+ q.discEl.remove();q.shellEl.remove();q.innerEl.remove();seq=null;
+ fingerEl.style.opacity=0;stage.style.pointerEvents='none';
+ if(noiseGain)noiseGain.gain.value=0;
  timing.land=performance.now();timing.total=timing.land-timing.start;
  document.body.dataset.landMs=Math.round(timing.total);
- setPlaying(true,true) /* 电机缓入0.9s + 唱臂晚150ms落针 */}
-function renderSeq(q){const sh=q.shell,di=q.disc;
- if(sh&&q.shellEl){q.shellEl.style.transform=`translate(${sh.x.x}px,${sh.y.x}px) rotate(${sh.rot.x}deg) scale(${sh.sx.x},${sh.sy.x})`;
- q.shellEl.style.opacity=sh.o.x}
+ if(frameDts.length>10){const sorted=frameDts.slice().sort((a,b)=>a-b);
+  document.body.dataset.fpsP95=sorted[Math.floor(sorted.length*0.95)].toFixed(1)}
+ thock();setPlaying(true,true)}
+function renderSeq(q){
+ if(q.shell&&q.shellEl){const sh=q.shell;
+  q.shellEl.style.transform=`translate(${sh.x.x}px,${sh.y.x}px) rotate(${sh.rot.x}deg) scale(${sh.sx.x},${sh.sy.x})`;
+  q.shellEl.style.opacity=sh.o.x}
+ if(q.inner&&q.innerEl){const inn=q.inner;
+  q.innerEl.style.transform=`translate(${inn.x.x}px,${inn.y.x}px) rotate(${inn.rot.x}deg) scale(${inn.sc.x})`;
+  q.innerEl.style.opacity=inn.o.x}
+ const di=q.disc;
  q.discEl.style.transform=`translate(${di.x.x}px,${di.y.x}px) scale(${di.sc.x})`;
  q.discEl.style.opacity=di.o.x;
  q.discEl.querySelector('.rotor').style.transform=`rotate(${di.rot.x}deg)`}
-function renderRet(ret){renderSeq({shellEl:ret.shellEl,discEl:ret.discEl,shell:ret.shell,disc:ret.disc})}
-function stepItem(item,dt){const all=[item.disc.x,item.disc.y,item.disc.sc,item.disc.rot,item.disc.o];
+function stepItem(item,dt){
+ const all=[item.disc.x,item.disc.y,item.disc.sc,item.disc.rot,item.disc.o];
  if(item.shell)all.push(item.shell.x,item.shell.y,item.shell.sx,item.shell.sy,item.shell.rot,item.shell.o);
+ if(item.inner)all.push(item.inner.x,item.inner.y,item.inner.sc,item.inner.rot,item.inner.o);
  all.forEach(sp=>sp.step(dt))}
+/* 撕膜拖动跟随:横拖 1:1 映射撕进度,松手自动续撕 */
+stage.addEventListener('pointerdown',e=>{if(seq&&seq.phase==='tear'){
+ seq.dragTear={x:e.clientX,p:seq.tearP};stage.setPointerCapture(e.pointerId)}});
+stage.addEventListener('pointermove',e=>{if(seq&&seq.dragTear){
+ const dx=seq.dragTear.x-e.clientX;
+ seq.tearP=clamp(seq.dragTear.p+dx/(seq.size*0.82),0,1)}});
+stage.addEventListener('pointerup',()=>{if(seq&&seq.dragTear){
+ /* 松手按当前进度反查时间轴续撕 */
+ let lo=0,hi=1;for(let i=0;i<24;i++){const mid=(lo+hi)/2;
+  if(tearEase(mid)<seq.tearP)lo=mid;else hi=mid}
+ seq.t=((lo+hi)/2)*1.25;seq.dragTear=null}});
 let lastT=performance.now();
-function frame(now){const dt=clamp((now-lastT)/1000,0,0.033);lastT=now;
+function frame(now){const dtRaw=(now-lastT)/1000,dt=clamp(dtRaw,0,0.033);lastT=now;
+ if(seq&&dtRaw<0.1)frameDts.push(dtRaw*1000);
  if(playing&&cur>=0&&!seq){pos+=dt;if(pos>=SCENES[cur].dur)next(1);renderProg()}
- /* 电机:缓入 τ≈0.3(约0.9s达95%),停转滑行 τ≈0.7 */
  const target=motorOn?200:0,tau=motorOn?0.3:0.7;
  motorVel+=(target-motorVel)*(1-Math.exp(-dt/tau));motorAngle+=motorVel*dt;
  $('dockRotor').style.transform=`rotate(${motorAngle%360}deg)`;
@@ -285,16 +459,44 @@ function frame(now){const dt=clamp((now-lastT)/1000,0,0.033);lastT=now;
  $('arm').style.transform=`rotate(${armS.x}deg)`;
  for(let i=returning.length-1;i>=0;i--){const ret=returning[i];stepItem(ret,dt);
   if(ret.disc.x.prog>0.82)ret.disc.o.to(0,0.3,1);
-  renderRet(ret);
-  if((ret.disc.x.done&&ret.disc.o.x<0.05)||now-ret.born>2600){
-   ret.discEl.remove();if(ret.shellEl)ret.shellEl.remove();returning.splice(i,1)}}
- if(seq){const q=seq;stepItem(q,dt);
+  renderSeq(ret);
+  if((ret.disc.x.done&&ret.disc.o.x<0.05)||now-ret.born>3000){
+   ret.discEl.remove();if(ret.shellEl)ret.shellEl.remove();
+   if(ret.innerEl)ret.innerEl.remove();returning.splice(i,1)}}
+ if(seq){const q=seq;q.t+=dt;stepItem(q,dt);
   if(q.phase==='zoom'){
    const zp=Math.max(q.shell.x.prog,q.shell.y.prog,q.shell.sx.prog);
    const gateOk=!q.gate||q.gate.disc.x.prog>0.7||!returning.includes(q.gate);
-   if(zp>=0.65&&gateOk)startSlide(q) /* 放大65%滑出起步,重叠不串行 */}
-  else if(q.phase==='slide'){
-   if(q.disc.x.prog>=0.70)startFly(q) /* 滑出70%飞台起步 */}
+   if(q.needsTear)renderTear(q,0);
+   if(zp>=0.86&&gateOk&&q.t>0.5){q.needsTear?startTear(q):startExtract(q)}}
+  else if(q.phase==='tear'){
+   const prev=q.tearP;
+   if(!q.dragTear)q.tearP=tearEase(q.t/1.25);
+   q.tearVel=dt>0?(q.tearP-prev)/dt:0;
+   q.fingerO=clamp(q.fingerO+dt*3.2,0,1);
+   renderTear(q,q.tearP);tearSound(q.tearVel,q.tearP);
+   if(q.tearP>=0.999){q.tearP=1;renderTear(q,1);
+    tornSet.add(q.idx);
+    document.querySelectorAll(`.card[data-idx="${q.idx}"]`).forEach(c=>c.classList.add('opened'));
+    q.phase='filmoff';q.t=0;timing.phases.filmoff=performance.now()-timing.start}}
+  else if(q.phase==='filmoff'){
+   /* 段3 膜滑落飘走+指尖抬起退场,与抽片重叠不断气 */
+   const u=clamp(q.t/0.55,0,1),e=smooth(u);
+   const w=q.shellEl.querySelector('svg.wrap');
+   if(w){w.style.transform=`translate(${e*16}px,${e*34}px) rotate(${e*5}deg)`;
+    w.style.opacity=1-e}
+   q.fingerO=clamp(1-u*1.6,0,1);renderTear(q,1);
+   if(q.t>0.22)startExtract(q)}
+  else if(q.phase==='extract'){
+   const lip=q.shellEl.querySelector('.lip');
+   if(lip){const e=q.disc.x.prog;lip.style.transform=`scaleX(${1+e*1.7})`;lip.style.opacity=0.55+e*0.4}
+   if(q.disc.x.prog>0.55&&!q.discRise){q.discRise=true;
+    /* 盘从内袋口向上滑出,手指只碰盘边 */
+    q.disc.y.to(q.cy+q.size*0.06-q.size*0.20,0.85,0.88)}
+   if(q.disc.x.prog>0.72&&!q.innerBack){q.innerBack=true;
+    /* 盘从内袋口滑出后,内袋退回封套 */
+    q.inner.x.to(q.cx+q.size*0.02,0.7,0.9);q.inner.rot.to(0,0.7,0.9);q.inner.o.to(0,0.55,1)}
+   if(q.disc.x.prog>=0.82)startFly(q)}
   else if(q.phase==='fly'){
    if(q.disc.x.prog>=0.985&&q.disc.y.prog>=0.985&&Math.abs(q.disc.x.v)<26)land(q)}
   if(seq===q)renderSeq(q)}
@@ -315,33 +517,45 @@ function seek(e){const r=$('prog').getBoundingClientRect();
 $('prog').addEventListener('pointerdown',e=>{seeking=true;$('prog').setPointerCapture(e.pointerId);seek(e)});
 $('prog').addEventListener('pointermove',e=>{if(seeking)seek(e)});
 $('prog').addEventListener('pointerup',()=>seeking=false);
-window.__vinyl={playIndex,next,timing,get seq(){return seq},get cur(){return cur}};
+window.__vinyl={playIndex,next,timing,tornSet,get seq(){return seq},get cur(){return cur}};
 addEventListener('error',e=>{document.body.dataset.err=e.message});
-/* 截图/验证钩子 */
+/* 截图/验证钩子:静态仪式姿态 */
 const params=new URLSearchParams(location.search),frameP=params.get('frame');
+function staticPose(p,extractP){
+ const s=SCENES[0],size=Math.min(innerWidth*.58,innerHeight*.60,238),ds=size*0.88;
+ const cx=innerWidth/2-size/2,cy=innerHeight*.29-size/2;dimS.t=1;dimS.x=1;dimEl.style.opacity=1;
+ const shellEl=makeShell(s,size,901,true),innerEl=makeInner(s,ds),discEl=makeDisc(s,ds,902);
+ const shX=extractP?cx-54:cx;
+ const shell={size,x:new Spring(shX,0.5,0.9),y:new Spring(cy,0.5,0.9),
+  sx:new Spring(1,0.5,0.9,0.003),sy:new Spring(1,0.5,0.9,0.003),
+  rot:new Spring(extractP?-5:-2,0.5,0.9,0.2),o:new Spring(1,0.4,1,0.01)};
+ const slide=extractP||0;
+ const inner={size:ds,x:new Spring(cx+size*0.06+size*0.30*slide,0.5,0.9),y:new Spring(cy+size*0.06,0.5,0.9),
+  sc:new Spring(1,0.5,0.9,0.003),rot:new Spring(4*slide,0.5,0.9,0.2),
+  o:new Spring(extractP?0.92:1,0.4,1,0.01)};
+ const disc={size:ds,x:new Spring(cx+size*0.06+size*0.52*slide,0.5,0.9),y:new Spring(cy+size*0.06-size*0.20*Math.max(0,slide-0.3),0.5,0.9),
+  sc:new Spring(1,0.5,0.9,0.003),rot:new Spring(26*slide,0.5,0.9,0.3),o:new Spring(1,0.4,1,0.01)};
+ const q={idx:0,size,ds,cx,cy,shellEl,innerEl,discEl,shell,inner,disc,tearP:p,tearVel:0.6,fingerO:extractP?0:1};
+ renderSeq(q);renderTear(q,p);
+ if(p>=1){const w=shellEl.querySelector('svg.wrap');
+  w.style.transform='translate(9px,19px) rotate(2.8deg)';w.style.opacity=0.45;
+  if(!extractP)fingerEl.style.opacity=0.35}
+ const lip=shellEl.querySelector('.lip');
+ if(lip&&extractP){lip.style.transform=`scaleX(${1+extractP*1.7})`;lip.style.opacity=0.55+extractP*0.4}}
+if(frameP==='sealed')staticPose(0,0);
+if(frameP==='tear1')staticPose(0.17,0);
+if(frameP==='tear2')staticPose(0.55,0);
+if(frameP==='tear3')staticPose(1,0);
+if(frameP==='extract')staticPose(1,0.8);
 if(frameP==='dock'||frameP==='bar'){cur=0;pos=64;$('dTitle').textContent=SCENES[0].t;
  $('dArtist').textContent=SCENES[0].a;$('dockLabel').innerHTML=coverSVG(SCENES[0],'dd');
  renderProg();dockY.snap();showDock(frameP==='dock');
  if(frameP==='dock'){dockY.x=0;dockY.snap();dockO.x=1;dockO.snap()}
  else{barY.x=0;barY.snap();barO.x=1;barO.snap();dockY.x=230;dockY.snap()}
  setPlaying(true)}
-if(frameP==='center'||frameP==='out'||frameP==='redirect'){
- const s=SCENES[0],size=Math.min(innerWidth*.56,232),ds=size*0.88;
- const cx=innerWidth/2-size/2,cy=innerHeight*.30-size/2;dimS.x=1;dimS.snap();
- const shellEl=makeShell(s,size,901),discEl=makeDisc(s,ds,902);
- const shell={size,x:new Spring(cx-52,0.5,0.85),y:new Spring(cy,0.5,0.85),
-  sx:new Spring(1,0.5,0.85,0.003),sy:new Spring(1,0.5,0.85,0.003),
-  rot:new Spring(-5,0.5,0.85,0.2),o:new Spring(1,0.4,1,0.01)};
- const disc={size:ds,x:new Spring(cx+size*0.06+size*0.44,0.5,0.85),y:new Spring(cy+size*0.06,0.5,0.85),
-  sc:new Spring(1,0.5,0.85,0.003),rot:new Spring(38,0.5,0.85,0.3),o:new Spring(1,0.4,1,0.01)};
- if(frameP==='center'){shell.x.x=cx;shell.rot.x=-2;disc.x.x=cx+size*0.06;disc.rot.x=0}
- renderSeq({shellEl,discEl,shell,disc});
- if(frameP==='redirect'){ /* 改道帧:旧片飞回左上原封套,新片滑出中 */
-  const old=SCENES[2],oEl=makeDisc(old,ds,903);
-  const od={size:ds,x:new Spring(30,0.5,0.88),y:new Spring(96,0.5,0.88),
-   sc:new Spring(0.78,0.5,0.88,0.003),rot:new Spring(96,0.5,0.88,0.3),o:new Spring(0.92,0.4,1,0.01)};
-  renderSeq({shellEl:null,discEl:oEl,shell:null,disc:od})}}
 if(params.get('test')==='seq'){setTimeout(()=>playIndex(0,visibleCard(0)),80)}
+if(params.get('test')==='again'){tornSet.add(0);
+ setTimeout(()=>playIndex(0,visibleCard(0)),80)}
 if(params.get('test')==='redirect'){setTimeout(()=>{playIndex(0,visibleCard(0));
- setTimeout(()=>playIndex(2,visibleCard(2)),420)},80)}
+ setTimeout(()=>playIndex(2,visibleCard(2)),1500)},80)}
 </script></body></html>
