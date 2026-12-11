@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Virelai 商店版 · 控制台样板</title>
+<style>
+:root{
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --top: max(58px, calc(var(--sat) + 10px));
+  --spring: cubic-bezier(.32,.72,0,1);
+  --spring-soft: cubic-bezier(.25,.9,.3,1);
+  --glass: rgba(18,18,28,.55);
+  --glass-brd: rgba(255,255,255,.14);
+  --ink: #f4f4f8;
+  --ink-dim: rgba(244,244,248,.62);
+  --grad: linear-gradient(135deg,#2b3a8f,#6d3fd4 60%,#9b4dca);
+}
+@media (orientation:landscape){ :root{ --top: max(14px, calc(var(--sat) + 8px)); } }
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0b0b12}
+body{font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;color:var(--ink);
+  -webkit-user-select:none;user-select:none;touch-action:none}
+
+/* ---------- 墙 ---------- */
+#stage{position:fixed;inset:0;overflow:hidden}
+#wall{position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);will-change:transform}
+#grid{display:grid;gap:9px;padding:9px;height:100%}
+#grid.view-collage,#grid.view-poster{grid-auto-flow:dense}
+.tile{border-radius:14px;overflow:hidden;position:relative;
+  box-shadow:0 10px 28px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.08)}
+.tile svg{position:absolute;inset:0;width:100%;height:100%}
+.tile.playing::after{content:"";position:absolute;inset:0;border-radius:14px;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.85);animation:breathe 2.6s var(--spring-soft) infinite}
+@keyframes breathe{0%,100%{opacity:.45}50%{opacity:1}}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:3;
+  background:radial-gradient(120% 90% at 50% 42%,transparent 55%,rgba(5,5,12,.55) 100%)}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .9s var(--spring)}
+#fx.on{opacity:1}
+
+/* ---------- 通用铬层 ---------- */
+.glass{background:var(--glass);backdrop-filter:blur(22px) saturate(1.5);
+  -webkit-backdrop-filter:blur(22px) saturate(1.5);
+  border:1px solid var(--glass-brd);
+  box-shadow:0 14px 40px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.12)}
+.icbtn{width:46px;height:46px;border:none;background:transparent;color:var(--ink);
+  display:grid;place-items:center;border-radius:50%;cursor:pointer;flex:none;
+  transition:transform .35s var(--spring),background .35s var(--spring)}
+.icbtn:active{transform:scale(.88);background:rgba(255,255,255,.12)}
+.icbtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round}
+.icbtn.active{color:#c9b8ff}
+.mark{width:30px;height:30px;border-radius:9px;background:var(--grad);flex:none;
+  display:grid;place-items:center;box-shadow:0 4px 14px rgba(90,60,200,.5)}
+.mark svg{width:17px;height:17px;fill:#fff}
+
+/* ---------- 方案切换器（非界面一部分） ---------- */
+#switcher{position:fixed;z-index:60;right:14px;bottom:calc(var(--sab) + 122px);
+  display:flex;gap:2px;padding:3px;border-radius:99px;
+  background:rgba(10,10,18,.42);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.1)}
+#switcher button{width:30px;height:26px;border:none;border-radius:99px;background:transparent;
+  color:rgba(255,255,255,.55);font-size:12px;font-weight:600;cursor:pointer;
+  transition:all .4s var(--spring)}
+#switcher button.on{background:rgba(255,255,255,.92);color:#14141f}
+
+/* ---------- A 隐退式 ---------- */
+#consoleA{position:fixed;z-index:20;left:50%;top:var(--top);
+  transform:translate(-50%,-18px) scale(.94);opacity:0;pointer-events:none;
+  display:flex;align-items:center;gap:2px;padding:5px 8px;border-radius:99px;
+  transition:transform .55s var(--spring),opacity .45s var(--spring)}
+body[data-scheme="A"].chrome-on #consoleA{transform:translate(-50%,0) scale(1);opacity:1;pointer-events:auto}
+#consoleA .sep{width:1px;height:24px;background:rgba(255,255,255,.16);margin:0 3px}
+
+/* ---------- B 胶囊悬浮式 ---------- */
+#consoleB{position:fixed;z-index:20;left:50%;top:var(--top);
+  transform:translate(-50%,-18px) scale(.94);opacity:0;pointer-events:none;
+  border-radius:28px;padding:5px 8px;
+  transition:transform .55s var(--spring),opacity .45s var(--spring),border-radius .55s var(--spring)}
+body[data-scheme="B"] #consoleB{transform:translate(-50%,0) scale(1);opacity:1;pointer-events:auto}
+body[data-scheme="B"].panning #consoleB{transform:translate(-50%,0) scale(.93);opacity:.78}
+#consoleB .row{display:flex;align-items:center;gap:2px}
+#consoleB .mark{margin:0 5px 0 3px}
+#expandB{max-height:0;opacity:0;overflow:hidden;
+  transition:max-height .6s var(--spring),opacity .45s var(--spring)}
+#consoleB.open #expandB{max-height:230px;opacity:1}
+#expandB .inner{padding:8px 6px 10px;border-top:1px solid rgba(255,255,255,.1);margin-top:5px}
+
+/* ---------- C 缝式重做 ---------- */
+#seamC{position:fixed;z-index:20;left:50%;top:calc(var(--top) - 6px);
+  height:calc(100dvh - var(--top) - var(--sab) - 92px);max-height:1200px;
+  width:36px;margin-left:-18px;border-radius:99px;
+  transform:translateY(-14px);opacity:0;pointer-events:none;overflow:hidden;
+  transition:width .6s var(--spring),margin-left .6s var(--spring),max-height .65s var(--spring),
+    border-radius .6s var(--spring),transform .55s var(--spring),opacity .45s var(--spring)}
+body[data-scheme="C"] #seamC{transform:translateY(0);opacity:1;pointer-events:auto}
+#seamC::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;
+  background:linear-gradient(180deg,transparent,#7a5cff 18%,#b45cd6 55%,#7a5cff 82%,transparent);
+  opacity:.9;transition:opacity .4s var(--spring)}
+#seamC.open{width:232px;margin-left:-116px;border-radius:30px;max-height:472px}
+#seamC.open::before{opacity:0}
+#seamC .spine{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  padding:14px 0;gap:14px;transition:opacity .35s var(--spring)}
+#seamC.open .spine{opacity:0;pointer-events:none}
+#seamC .dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.55)}
+#seamC .panel{position:absolute;inset:0;padding:18px 16px;opacity:0;pointer-events:none;overflow-y:auto;scrollbar-width:none;
+  transform:translateX(10px);transition:opacity .45s var(--spring) .08s,transform .55s var(--spring) .08s;
+  display:flex;flex-direction:column;gap:4px}
+#seamC.open .panel{opacity:1;pointer-events:auto;transform:none}
+#seamC .panel .head{display:flex;align-items:center;gap:10px;padding:2px 4px 12px}
+#seamC .panel .head b{font-size:16px;font-weight:600;letter-spacing:.02em}
+
+/* ---------- 展开层共用行 ---------- */
+.seg{display:flex;background:rgba(255,255,255,.1);border-radius:12px;padding:3px;gap:2px}
+.seg button{flex:1;height:34px;border:none;border-radius:9px;background:transparent;
+  color:var(--ink-dim);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;
+  transition:all .4s var(--spring)}
+.seg button.on{background:rgba(255,255,255,.92);color:#14141f;font-weight:600}
+.entry{display:flex;align-items:center;gap:12px;width:100%;padding:10px 8px;border:none;
+  background:transparent;color:var(--ink);font-size:15px;border-radius:14px;cursor:pointer;
+  text-align:left;white-space:nowrap;transition:background .3s var(--spring),transform .35s var(--spring)}
+.entry:active{background:rgba(255,255,255,.1);transform:scale(.98)}
+.entry svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round;flex:none}
+.entry .sub{margin-left:auto;font-size:12px;color:var(--ink-dim)}
+.entry .chev{margin-left:auto;color:var(--ink-dim);font-size:16px}
+
+/* ---------- 迷你播放器 ---------- */
+#mini{position:fixed;z-index:20;left:50%;bottom:calc(var(--sab) + 16px);
+  transform:translate(-50%,24px) scale(.95);opacity:0;pointer-events:none;
+  width:min(360px,calc(100vw - 32px));border-radius:26px;padding:9px 10px 12px;
+  transition:transform .6s var(--spring),opacity .5s var(--spring)}
+body[data-scheme="B"] #mini,body[data-scheme="C"] #mini,
+body[data-scheme="A"].chrome-on #mini{transform:translate(-50%,0) scale(1);opacity:1;pointer-events:auto}
+#mini .row{display:flex;align-items:center;gap:11px}
+#miniCover{width:46px;height:46px;border-radius:12px;flex:none;position:relative;overflow:hidden;
+  box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#miniCover svg{position:absolute;inset:0;width:100%;height:100%}
+#mini .meta{flex:1;min-width:0}
+#mini .t{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini .a{font-size:12px;color:var(--ink-dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini .icbtn{width:44px;height:44px}
+#mini .icbtn svg{width:24px;height:24px}
+#prog{height:3px;border-radius:99px;background:rgba(255,255,255,.16);margin:10px 4px 0;overflow:hidden}
+#progFill{height:100%;width:0%;border-radius:99px;background:var(--grad)}
+#hairline{position:fixed;z-index:19;left:0;bottom:0;height:2px;width:0%;
+  background:var(--grad);opacity:0;transition:opacity .5s var(--spring)}
+body[data-scheme="A"]:not(.chrome-on) #hairline{opacity:.85}
+
+/* ---------- 底弹层 ---------- */
+#backdrop{position:fixed;inset:0;z-index:30;background:rgba(6,6,12,.42);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;transition:opacity .5s var(--spring)}
+#backdrop.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;z-index:31;left:0;right:0;margin:0 auto;bottom:0;width:min(430px,100vw);
+  transform:translateY(105%);border-radius:30px 30px 0 0;
+  padding:10px 18px calc(var(--sab) + 22px);
+  transition:transform .62s var(--spring)}
+.sheet.on{transform:translateY(0)}
+.sheet .grab{width:40px;height:5px;border-radius:99px;background:rgba(255,255,255,.3);
+  margin:2px auto 14px}
+.sheet h3{font-size:17px;font-weight:600;margin:0 2px 14px}
+.sheet .note{font-size:12px;color:var(--ink-dim);margin:12px 2px 0;line-height:1.6}
+#searchBox{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.1);
+  border-radius:14px;padding:0 14px;height:46px}
+#searchBox svg{width:19px;height:19px;fill:none;stroke:var(--ink-dim);stroke-width:1.8;stroke-linecap:round}
+#searchInput{flex:1;background:none;border:none;outline:none;color:var(--ink);font-size:16px}
+#searchInput::placeholder{color:var(--ink-dim)}
+.result{display:flex;align-items:center;gap:12px;width:100%;padding:9px 6px;border:none;
+  background:transparent;color:var(--ink);border-radius:14px;cursor:pointer;text-align:left;
+  transition:background .3s var(--spring)}
+.result:active{background:rgba(255,255,255,.1)}
+.result .rc{width:42px;height:42px;border-radius:10px;flex:none;position:relative;overflow:hidden}
+.result .rc svg{position:absolute;inset:0;width:100%;height:100%}
+.result .rt{font-size:14px;font-weight:500}
+.result .ra{font-size:12px;color:var(--ink-dim);margin-top:1px}
+.fxgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.fxcell{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);
+  border-radius:16px;padding:14px 6px 11px;color:var(--ink);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;
+  transition:all .4s var(--spring)}
+.fxcell:active{transform:scale(.94)}
+.fxcell .orb{width:34px;height:34px;border-radius:50%}
+.fxcell.on{border-color:rgba(190,160,255,.9);background:rgba(120,90,255,.18);
+  box-shadow:0 0 0 1px rgba(190,160,255,.6),0 8px 22px rgba(90,60,200,.35)}
+.switch{margin-left:auto;width:50px;height:30px;border-radius:99px;flex:none;position:relative;
+  background:rgba(255,255,255,.2);transition:background .4s var(--spring);cursor:pointer}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:transform .45s var(--spring)}
+.switch.on{background:#6d4bd8}
+.switch.on::after{transform:translateX(20px)}
+.librow{display:flex;align-items:center;gap:13px;width:100%;padding:14px 10px;border:none;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);
+  color:var(--ink);border-radius:18px;cursor:pointer;text-align:left;margin-bottom:10px;
+  transition:all .35s var(--spring)}
+.librow:active{transform:scale(.98)}
+.librow svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round;flex:none}
+.librow .lt{font-size:15px;font-weight:500}
+.librow .ls{font-size:12px;color:var(--ink-dim);margin-top:2px}
+.librow .st{margin-left:auto;font-size:12px;color:#b9a5ff;font-weight:600;flex:none}
+@media (orientation:landscape){
+  #mini{width:min(340px,60vw)}
+  #seamC{height:calc(100dvh - var(--top) - var(--sab) - 84px)}
+  #seamC.open{max-height:calc(100dvh - var(--top) - var(--sab) - 84px)}
+  #seamC .panel{padding:12px 16px;gap:0}
+  #seamC .panel .head{padding-bottom:6px}
+  .entry{padding:7px 8px}
+  .sheet{max-height:92vh;overflow-y:auto}
+}
+</style>
+</head>
+<body data-scheme="A">
+<div id="stage"><div id="wall"><div id="grid" class="view-wall"></div></div></div>
+<div id="fx"></div>
+<div id="vignette"></div>
+<div id="hairline"></div>
+
+<nav id="switcher" aria-label="方案切换">
+  <button data-s="A" class="on">A</button><button data-s="B">B</button><button data-s="C">C</button>
+</nav>
+
+<!-- A 隐退式 -->
+<div id="consoleA" class="glass"></div>
+
+<!-- B 胶囊悬浮式 -->
+<div id="consoleB" class="glass">
+  <div class="row" id="rowB"></div>
+  <div id="expandB"><div class="inner" id="expandBInner"></div></div>
+</div>
+
+<!-- C 缝式重做 -->
+<div id="seamC" class="glass">
+  <div class="spine" id="spineC"></div>
+  <div class="panel" id="panelC"></div>
+</div>
+
+<!-- 迷你播放器 -->
+<div id="mini" class="glass">
+  <div class="row">
+    <div id="miniCover"></div>
+    <div class="meta"><div class="t" id="miniTitle">—</div><div class="a" id="miniArtist">—</div></div>
+    <button class="icbtn" id="btnPlay" aria-label="播放暂停"></button>
+    <button class="icbtn" id="btnNext" aria-label="下一首"></button>
+  </div>
+  <div id="prog"><div id="progFill"></div></div>
+</div>
+
+<div id="backdrop"></div>
+<section class="sheet glass" id="sheet-search">
+  <div class="grab"></div>
+  <div id="searchBox"></div>
+  <div id="searchResults" style="margin-top:10px"></div>
+</section>
+<section class="sheet glass" id="sheet-effects">
+  <div class="grab"></div><h3>歌词特效</h3>
+  <div class="fxgrid" id="fxGrid"></div>
+</section>
+<section class="sheet glass" id="sheet-library">
+  <div class="grab"></div><h3>资料库</h3>
+  <div id="libRows"></div>
+</section>
+<section class="sheet glass" id="sheet-settings">
+  <div class="grab"></div><h3>设置</h3>
+  <div id="setRows"></div>
+</section>
+<section class="sheet glass" id="sheet-view">
+  <div class="grab"></div><h3>墙面视图</h3>
+  <div class="seg" id="viewSegSheet"></div>
+</section>
+<input type="file" id="filePick" accept="audio/*" multiple hidden>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const ICON={
+ search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/>',
+ gear:'<path d="M4 7h9M17.5 7H20M4 12h3M11.5 12H20M4 17h11M19.5 17H20"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="12" r="2.3"/><circle cx="17" cy="17" r="2.3"/>',
+ spark:'<path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+ grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+ folder:'<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.8 13.8L12 16l2.2-2.2"/>',
+ library:'<path d="M9 18.5V6l10-2v11.5"/><circle cx="6.5" cy="18.5" r="2.8"/><circle cx="16.5" cy="15.5" r="2.8"/>',
+ dots:'<circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+ play:'<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+ pause:'<rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="currentColor" stroke="none"/>',
+ next:'<path d="M6 5.5v13l9-6.5z" fill="currentColor" stroke="none"/><rect x="16.5" y="5" width="3" height="14" rx="1.2" fill="currentColor" stroke="none"/>',
+ note:'<path d="M9 18.5V5.5L19 3.8v12.7"/><circle cx="6.4" cy="18.5" r="2.9"/><circle cx="16.4" cy="16.5" r="2.9"/>'
+};
+const svg=(p)=>`<svg viewBox="0 0 24 24">${p}</svg>`;
+const MARK=`<span class="mark"><svg viewBox="0 0 24 24">${ICON.note.replaceAll('currentColor','#fff')}</svg></span>`;
+
+/* ---------- 占位封面：渐变＋抽象图形，无文字 ---------- */
+const PALETTES=[
+ ['#1d2a6b','#6d3fd4','#e8b4f0'],['#0e3a4a','#1f8a8a','#bfe8d8'],['#4a1e2e','#c44b6d','#f6c9a0'],
+ ['#233018','#7a9a3d','#e6efc0'],['#2e2a4a','#5a6fd6','#c3d4ff'],['#3d2b12','#c98a2d','#f7e3b0'],
+ ['#12263a','#2d7ac9','#a8dcf5'],['#33183d','#9b4dca','#f0c8f5'],['#402020','#d66a4b','#ffd9b0'],
+ ['#17352b','#3da97c','#c8f0d8'],['#26262e','#8a8fa8','#e8eaf2'],['#3a1430','#d64b9b','#ffc8e2']];
+function motif(kind,c){
+ const a=c[2],b=c[1];
+ switch(kind%8){
+  case 0:return `<circle cx="70" cy="34" r="19" fill="${a}" opacity=".9"/><path d="M0 78 Q30 58 55 74 T100 70 V100 H0Z" fill="${b}" opacity=".55"/>`;
+  case 1:return `<circle cx="50" cy="52" r="30" fill="none" stroke="${a}" stroke-width="3" opacity=".85"/><circle cx="50" cy="52" r="17" fill="none" stroke="${a}" stroke-width="2" opacity=".55"/><circle cx="50" cy="52" r="5" fill="${a}"/>`;
+  case 2:return [0,1,2,3,4].map(i=>`<rect x="${14+i*16}" y="${62-i*9}" width="8" height="${30+i*9}" rx="4" fill="${a}" opacity="${.45+i*.13}"/>`).join('');
+  case 3:return `<path d="M-5 82 L34 34 L56 62 L72 42 L105 82Z" fill="${b}" opacity=".6"/><circle cx="78" cy="26" r="10" fill="${a}"/>`;
+  case 4:return [0,1,2,3].map(i=>`<path d="M0 ${34+i*16} Q25 ${24+i*16} 50 ${34+i*16} T100 ${34+i*16}" fill="none" stroke="${a}" stroke-width="3" opacity="${.9-i*.2}"/>`).join('');
+  case 5:return `<path d="M50 12 L88 86 H12Z" fill="none" stroke="${a}" stroke-width="3" opacity=".85"/><circle cx="50" cy="62" r="9" fill="${a}"/>`;
+  case 6:return Array.from({length:16},(_,i)=>`<circle cx="${20+(i%4)*20}" cy="${20+Math.floor(i/4)*20}" r="${3+((i*7)%5)}" fill="${a}" opacity=".75"/>`).join('');
+  default:return `<path d="M0 100 L100 0 V100Z" fill="${b}" opacity=".5"/><circle cx="30" cy="30" r="13" fill="${a}" opacity=".9"/>`;
+ }
+}
+function coverSVG(i){
+ const c=PALETTES[i%PALETTES.length], id='g'+i+'_'+Math.random().toString(36).slice(2,7);
+ return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
+  <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs>
+  <rect width="100" height="100" fill="url(#${id})"/>${motif(i,c)}</svg>`;
+}
+const TITLES=['夜航星图','雾中站台','夏日留声','山外山','蓝调时刻','纸飞机','海边信件','冬日壁炉',
+ '城市光晕','雨后天青','慢半拍','月台广播','森林电台','旧唱片店','云端漫步','黄昏邮局',
+ '银河便利店','风的形状','安静的海','午夜电台','花开半夏','远山回声','星尘旅人','微光合唱'];
+const ARTISTS=['林晚舟','The Paper Boats','苏青','山外人','Nora Vale','陈默','海岛电台','顾南桥'];
+const TRACKS=TITLES.map((t,i)=>({title:t,artist:ARTISTS[i%ARTISTS.length],cover:i}));
+
+const grid=$('#grid'); let tiles=[];
+function buildWall(){
+ grid.innerHTML=''; tiles=[];
+ const poster=grid.className.includes('poster');
+ const tile=poster?Math.round(Math.min(innerWidth,innerHeight)*.42)
+                  :Math.round(Math.min(innerWidth,innerHeight)*.315);
+ const cols=Math.ceil(innerWidth/tile)+3, rows=Math.ceil(innerHeight/tile)+3;
+ grid.style.gridTemplateColumns=`repeat(${cols},${tile}px)`;
+ grid.style.gridAutoRows=tile+'px';
+ const wallEl=$('#wall');
+ wallEl.style.width=(cols*(tile+9)+9)+'px';
+ wallEl.style.height=(rows*(tile+9)+9)+'px';
+ const n=cols*rows+cols;
+ for(let i=0;i<n;i++){
+  const d=document.createElement('div'); d.className='tile'; d.innerHTML=coverSVG(i);
+  const v=grid.className;
+  if(v.includes('collage')){ if(i%7===0){d.style.gridColumn='span 2';d.style.gridRow='span 2';}
+    else if(i%5===0){d.style.gridRow='span 2';} }
+  if(v.includes('poster')){ if(i%6===0){d.style.gridColumn='span 2';d.style.gridRow='span 3';}
+    else if(i%6===3){d.style.gridRow='span 2';} }
+  d.addEventListener('click',e=>{ if(moved>8)return; playTrack(i%TRACKS.length); pokeChrome(); });
+  grid.appendChild(d); tiles.push(d);
+ }
+ markPlaying();
+}
+
+/* ---------- 墙面平移：跟手＋惯性＋橡皮筋＋闲置漂移 ---------- */
+const wall=$('#wall');
+let px=0,py=0,vx=0,vy=0,dragging=false,moved=0,lastX=0,lastY=0,lastT=0,idleSince=performance.now();
+function bounds(){const r=wall.getBoundingClientRect();
+ return {x:Math.max(0,(r.width-innerWidth)/2-30),y:Math.max(0,(r.height-innerHeight)/2-30)};}
+function renderWall(t){
+ let dx=0,dy=0;
+ if(!dragging && performance.now()-idleSince>2600 && !document.body.classList.contains('chrome-on')){
+  dx=Math.sin(t/9000)*7; dy=Math.cos(t/11000)*5; }
+ wall.style.transform=`translate(calc(-50% + ${px+dx}px), calc(-50% + ${py+dy}px))`;
+}
+function physics(t){
+ if(!dragging){
+  px+=vx; py+=vy; vx*=.94; vy*=.94;
+  const b=bounds();
+  if(px>b.x)px+=(b.x-px)*.12; if(px<-b.x)px+=(-b.x-px)*.12;
+  if(py>b.y)py+=(b.y-py)*.12; if(py<-b.y)py+=(-b.y-py)*.12;
+ }
+ renderWall(t); requestAnimationFrame(physics);
+}
+const stage=$('#stage');
+stage.addEventListener('pointerdown',e=>{
+ dragging=true;moved=0;lastX=e.clientX;lastY=e.clientY;lastT=performance.now();vx=vy=0;
+ document.body.classList.add('panning'); stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove',e=>{
+ if(!dragging)return;
+ const dx=e.clientX-lastX,dy=e.clientY-lastY,now=performance.now(),dt=Math.max(1,now-lastT);
+ moved+=Math.abs(dx)+Math.abs(dy);
+ const b=bounds(),overX=Math.abs(px)>b.x?.35:1,overY=Math.abs(py)>b.y?.35:1;
+ px+=dx*overX; py+=dy*overY;
+ vx=dx/dt*16; vy=dy/dt*16;
+ lastX=e.clientX;lastY=e.clientY;lastT=now; idleSince=now;
+});
+function endDrag(e){
+ if(!dragging)return; dragging=false;
+ document.body.classList.remove('panning'); idleSince=performance.now();
+ if(moved<=8 && e.target.closest('#stage')) toggleChromeA();
+}
+stage.addEventListener('pointerup',endDrag);
+stage.addEventListener('pointercancel',endDrag);
+
+/* ---------- 方案与铬层隐退 ---------- */
+let hideTimer=null;
+function pokeChrome(){
+ if(document.body.dataset.scheme!=='A')return;
+ document.body.classList.add('chrome-on');
+ clearTimeout(hideTimer);
+ hideTimer=setTimeout(()=>{ if(!$('.sheet.on')) document.body.classList.remove('chrome-on'); },3000);
+}
+function toggleChromeA(){
+ if(document.body.dataset.scheme!=='A')return;
+ if(document.body.classList.contains('chrome-on') && !$('.sheet.on')){
+  document.body.classList.remove('chrome-on'); clearTimeout(hideTimer);
+ } else pokeChrome();
+}
+function setScheme(s){
+ document.body.dataset.scheme=s;
+ $$('#switcher button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+ $('#consoleB').classList.remove('open'); $('#seamC').classList.remove('open');
+ closeSheets();
+ if(s==='A'){ document.body.classList.remove('chrome-on'); pokeChrome(); }
+ else document.body.classList.remove('chrome-on');
+}
+$$('#switcher button').forEach(b=>b.addEventListener('click',()=>setScheme(b.dataset.s)));
+
+/* ---------- 入口构建 ---------- */
+function icBtn(icon,label,fn){const b=document.createElement('button');
+ b.className='icbtn';b.setAttribute('aria-label',label);b.innerHTML=svg(ICON[icon]);
+ b.addEventListener('click',e=>{e.stopPropagation();fn(b);pokeChrome();});return b;}
+function entry(icon,label,sub,fn){const b=document.createElement('button');
+ b.className='entry';b.innerHTML=`${svg(ICON[icon])}<span>${label}</span>`+
+  (sub?`<span class="sub">${sub}</span>`:'<span class="chev">›</span>');
+ b.addEventListener('click',e=>{e.stopPropagation();fn(b);pokeChrome();});return b;}
+const VIEWS=[['wall','歌单墙'],['collage','拼贴'],['poster','海报']];
+function viewSeg(){
+ const seg=document.createElement('div');seg.className='seg';
+ VIEWS.forEach(([v,label])=>{const b=document.createElement('button');
+  b.textContent=label;b.dataset.view=v;
+  b.classList.toggle('on',grid.className.includes(v));
+  b.addEventListener('click',e=>{e.stopPropagation();setView(v);pokeChrome();});
+  seg.appendChild(b);});
+ return seg;
+}
+function setView(v){
+ grid.className='view-'+v; buildWall();
+ $$('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+}
+function secondaryEntries(container){
+ container.append(
+  entry('folder','本地导入','',()=>openSheet('library')),
+  entry('library','Apple Music','已连接',()=>openSheet('library')),
+  entry('gear','设置','',()=>openSheet('settings')));
+}
+/* A */
+(()=>{const c=$('#consoleA');
+ c.append(icBtn('search','搜索',()=>openSheet('search')),
+  icBtn('grid','视图',()=>openSheet('view')),
+  icBtn('spark','特效',()=>openSheet('effects')));
+ const sep=document.createElement('span');sep.className='sep';c.append(sep);
+ c.append(icBtn('library','资料库',()=>openSheet('library')),
+  icBtn('gear','设置',()=>openSheet('settings')));
+})();
+/* B */
+(()=>{const row=$('#rowB'),box=$('#consoleB');
+ row.insertAdjacentHTML('beforeend',MARK);
+ row.append(icBtn('search','搜索',()=>openSheet('search')),
+  icBtn('grid','视图',()=>{box.classList.toggle('open');}),
+  icBtn('spark','特效',()=>openSheet('effects')),
+  icBtn('dots','更多',()=>{box.classList.toggle('open');}));
+ const inner=$('#expandBInner'); inner.append(viewSeg());
+ const wrap=document.createElement('div');wrap.style.marginTop='6px';
+ secondaryEntries(wrap); inner.append(wrap);
+})();
+/* C */
+(()=>{const spine=$('#spineC'),panel=$('#panelC'),seam=$('#seamC');
+ spine.insertAdjacentHTML('beforeend',MARK+'<span class="dot"></span><span class="dot"></span><span class="dot"></span>');
+ panel.insertAdjacentHTML('beforeend',
+  `<div class="head">${MARK}<b>Virelai</b></div>`);
+ panel.append(entry('search','搜索','',()=>openSheet('search')));
+ const segWrap=document.createElement('div');segWrap.style.padding='8px 2px';
+ segWrap.append(viewSeg()); panel.append(segWrap);
+ panel.append(entry('spark','歌词特效','',()=>openSheet('effects')));
+ secondaryEntries(panel);
+ let sx=0,sy=0,sw=0,dragC=false;
+ seam.addEventListener('pointerdown',e=>{
+  if(e.target.closest('button'))return;
+  dragC=true;sx=e.clientX;sy=e.clientY;sw=seam.offsetWidth;
+  seam.style.transition='none'; seam.setPointerCapture(e.pointerId);});
+ seam.addEventListener('pointermove',e=>{
+  if(!dragC)return;
+  const dx=e.clientX-sx;
+  let w=sw+(seam.classList.contains('open')?-Math.abs(dx)*1.4:Math.abs(dx)*1.4);
+  w=Math.max(36,Math.min(232,w));
+  seam.style.width=w+'px'; seam.style.marginLeft=(-w/2)+'px';});
+ seam.addEventListener('pointerup',e=>{
+  if(!dragC)return; dragC=false; seam.style.transition='';
+  const dist=Math.hypot(e.clientX-sx,e.clientY-sy);
+  const open=dist<8 ? !seam.classList.contains('open') : seam.offsetWidth>120;
+  seam.classList.toggle('open',open);
+  seam.style.width=''; seam.style.marginLeft='';});
+})();
+
+/* ---------- 底弹层 ---------- */
+function openSheet(name){
+ closeSheets(true);
+ $('#sheet-'+name).classList.add('on'); $('#backdrop').classList.add('on');
+ $('#consoleB').classList.remove('open');
+ if(name==='search') setTimeout(()=>$('#searchInput').focus(),450);
+ pokeChrome();
+}
+function closeSheets(keepBackdrop){
+ $$('.sheet').forEach(s=>s.classList.remove('on'));
+ if(!keepBackdrop)$('#backdrop').classList.remove('on');
+}
+$('#backdrop').addEventListener('click',()=>{closeSheets();pokeChrome();});
+$$('.sheet').forEach(sh=>{
+ let sy=0,drag=false;
+ sh.addEventListener('pointerdown',e=>{ if(e.target.closest('button,input,.switch'))return;
+  drag=true;sy=e.clientY;sh.style.transition='none';});
+ sh.addEventListener('pointermove',e=>{ if(!drag)return;
+  const dy=Math.max(0,e.clientY-sy);
+  sh.style.transform=`translateY(${dy}px)`;});
+ sh.addEventListener('pointerup',e=>{ if(!drag)return;drag=false;sh.style.transition='';
+  sh.style.transform='';
+  if(e.clientY-sy>90)closeSheets(); pokeChrome();});
+});
+
+/* 搜索 */
+$('#searchBox').innerHTML=svg(ICON.search)+
+ '<input id="searchInput" placeholder="搜索歌曲、艺人" autocomplete="off">';
+function renderSearch(q){
+ const box=$('#searchResults');box.innerHTML='';
+ TRACKS.filter(t=>!q||t.title.includes(q)||t.artist.toLowerCase().includes(q.toLowerCase()))
+  .slice(0,5).forEach(t=>{
+   const b=document.createElement('button');b.className='result';
+   b.innerHTML=`<span class="rc">${coverSVG(t.cover)}</span>
+     <span><span class="rt">${t.title}</span><div class="ra">${t.artist}</div></span>`;
+   b.addEventListener('click',()=>{playTrack(TRACKS.indexOf(t));closeSheets();pokeChrome();});
+   box.append(b);});
+ if(!box.children.length)box.innerHTML='<p class="note">没有找到，换个词试试。</p>';
+}
+$('#searchInput').addEventListener('input',e=>renderSearch(e.target.value.trim()));
+renderSearch('');
+
+/* 特效 */
+const EFFECTS=[['凝彩','radial-gradient(circle at 30% 30%,#ffd9a0,#d66a4b)','rgba(214,120,60,.16)'],
+ ['绘光','radial-gradient(circle at 30% 30%,#c3d4ff,#5a6fd6)','rgba(90,111,214,.16)'],
+ ['花火','radial-gradient(circle at 30% 30%,#ffe9a8,#e04b6d)','spark'],
+ ['雾笺','radial-gradient(circle at 30% 30%,#f2f2f5,#9aa0b5)','mist'],
+ ['莫奈','radial-gradient(circle at 30% 30%,#bfe8d8,#3da97c)','rgba(61,169,124,.15)'],
+ ['时计','radial-gradient(circle at 30% 30%,#f7e3b0,#c98a2d)','rgba(201,138,45,.15)'],
+ ['町景','radial-gradient(circle at 30% 30%,#ffc8e2,#9b4dca)','rgba(155,77,202,.16)'],
+ ['镜台','radial-gradient(circle at 30% 30%,#a8dcf5,#2d7ac9)','rgba(45,122,201,.16)'],
+ ['圣诞小镇','radial-gradient(circle at 30% 30%,#ffd9b0,#2e6b4f)','snow']];
+let curFx=-1;
+EFFECTS.forEach(([name,orb],i)=>{
+ const b=document.createElement('button');b.className='fxcell';
+ b.innerHTML=`<span class="orb" style="background:${orb}"></span>${name}`;
+ b.addEventListener('click',()=>{applyFx(curFx===i?-1:i);pokeChrome();});
+ $('#fxGrid').append(b);
+});
+function applyFx(i){
+ curFx=i;
+ $$('#fxGrid .fxcell').forEach((c,j)=>c.classList.toggle('on',j===i));
+ const fx=$('#fx'); fx.innerHTML=''; fx.classList.toggle('on',i>=0);
+ if(i<0)return;
+ const kind=EFFECTS[i][2];
+ if(kind==='spark'||kind==='snow'){
+  for(let k=0;k<42;k++){const s=document.createElement('span');
+   const sz=kind==='snow'?3+Math.random()*4:2+Math.random()*3;
+   s.style.cssText=`position:absolute;left:${Math.random()*100}%;top:${Math.random()*100}%;
+    width:${sz}px;height:${sz}px;border-radius:50%;
+    background:${kind==='snow'?'rgba(255,255,255,.9)':'rgba(255,214,140,.95)'};
+    box-shadow:0 0 ${sz*3}px ${kind==='snow'?'rgba(255,255,255,.6)':'rgba(255,180,80,.8)'};
+    animation:tw ${1.6+Math.random()*2.2}s ease-in-out ${Math.random()*2}s infinite alternate`;
+   fx.append(s);}
+  fx.insertAdjacentHTML('beforeend',
+   '<style>@keyframes tw{from{opacity:.15;transform:translateY(6px)}to{opacity:1;transform:translateY(-10px)}}</style>');
+ }else if(kind==='mist'){
+  fx.style.background='linear-gradient(180deg,rgba(240,242,248,.20),rgba(240,242,248,.04) 45%,rgba(240,242,248,.16))';
+ }else fx.style.background=kind;
+ if(kind==='spark'||kind==='snow')fx.style.background='transparent';
+}
+
+/* 资料库 */
+let localCount=0,amConnected=true;
+function renderLibrary(){
+ const box=$('#libRows');box.innerHTML='';
+ const mk=(icon,t,s,st,fn)=>{const b=document.createElement('button');b.className='librow';
+  b.innerHTML=`${svg(ICON[icon])}<span><span class="lt">${t}</span><div class="ls">${s}</div></span>
+   <span class="st">${st}</span>`;
+  b.addEventListener('click',fn);box.append(b);};
+ mk('folder','本地导入',localCount?`已导入 ${localCount} 首`:'从文件导入你自己的音乐',
+  localCount?'继续导入':'导入',()=>$('#filePick').click());
+ mk('library','Apple Music 资料库',amConnected?'歌单与专辑同步到墙面':'连接后把资料库搬上墙',
+  amConnected?'已连接':'连接',()=>{amConnected=!amConnected;renderLibrary();pokeChrome();});
+}
+$('#filePick').addEventListener('change',e=>{
+ localCount+=e.target.files.length; renderLibrary(); pokeChrome();});
+renderLibrary();
+
+/* 设置 */
+[['歌词特效',true],['特效联动封面与宠物',true],['深色外观',true],['播放时隐藏控制台',true]]
+ .forEach(([label,on])=>{
+  const b=document.createElement('button');b.className='entry';
+  b.innerHTML=`<span>${label}</span><span class="switch${on?' on':''}"></span>`;
+  b.addEventListener('click',()=>{b.querySelector('.switch').classList.toggle('on');pokeChrome();});
+  $('#setRows').append(b);
+ });
+
+/* 视图弹层（A 用） */
+$('#viewSegSheet').replaceWith(viewSeg());
+
+/* ---------- 迷你播放器 ---------- */
+let cur=0,playing=false,prog=0.32;
+function markPlaying(){tiles.forEach((t,i)=>t.classList.toggle('playing',playing&&i%TRACKS.length===cur));}
+function playTrack(i){
+ cur=i; playing=true;
+ $('#miniTitle').textContent=TRACKS[i].title;
+ $('#miniArtist').textContent=TRACKS[i].artist;
+ $('#miniCover').innerHTML=coverSVG(TRACKS[i].cover);
+ $('#btnPlay').innerHTML=svg(ICON.pause);
+ prog=0; markPlaying();
+}
+$('#btnPlay').innerHTML=svg(ICON.play);
+$('#btnNext').innerHTML=svg(ICON.next);
+$('#btnPlay').addEventListener('click',()=>{
+ if(!$('#miniTitle').textContent||$('#miniTitle').textContent==='—'){playTrack(0);return;}
+ playing=!playing;
+ $('#btnPlay').innerHTML=svg(playing?ICON.pause:ICON.play);
+ markPlaying(); pokeChrome();});
+$('#btnNext').addEventListener('click',()=>{playTrack((cur+1)%TRACKS.length);pokeChrome();});
+setInterval(()=>{
+ if(playing){prog+=1/240; if(prog>=1)playTrack((cur+1)%TRACKS.length);}
+ $('#progFill').style.width=(prog*100)+'%';
+ $('#hairline').style.width=(prog*100)+'%';
+},1000);
+$('#miniTitle').textContent=TRACKS[0].title;
+$('#miniArtist').textContent=TRACKS[0].artist;
+$('#miniCover').innerHTML=coverSVG(0);
+
+/* ---------- 初始化与截图参数 ---------- */
+buildWall();
+requestAnimationFrame(physics);
+const q=new URLSearchParams(location.search);
+setScheme(q.get('s')||'A');
+if(q.get('view'))setView(q.get('view'));
+if(q.get('play')==='1')playTrack(3);
+if(q.get('chrome')==='1'){document.body.classList.add('chrome-on');clearTimeout(hideTimer);}
+if(q.get('chrome')==='0'){document.body.classList.remove('chrome-on');clearTimeout(hideTimer);}
+if(q.get('expand')==='1'){ $('#consoleB').classList.add('open'); $('#seamC').classList.add('open'); }
+if(q.get('sheet'))openSheet(q.get('sheet'));
+if(q.get('fx'))applyFx(+q.get('fx'));
+let rszT=null;
+addEventListener('resize',()=>{clearTimeout(rszT);rszT=setTimeout(()=>{
+ buildWall();const b=bounds();
+ px=Math.max(-b.x,Math.min(b.x,px)); py=Math.max(-b.y,Math.min(b.y,py));},160);});
+</script>
+</body>
+</html>
