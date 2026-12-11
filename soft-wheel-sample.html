@@ -13,7 +13,9 @@
      固定不跟指、rim 右亮左次+底部暖 caustic、图标极简细线。代码原创。
      v6（Miller 01:17 极简清透）：与液态播放台同标准——清透白玻璃、
      backdrop 去饱和 saturate(.42) 不彩虹、深墨细线图标、克制留白、
-     rim 高光中性无暖染色、hot 中性白环。 -->
+     rim 高光中性无暖染色、hot 中性白环。
+     v8（Miller 01:54）：主钮继续缩小 52→44 移右上角（底部干涉播放台），
+     扇形改向左下展开。 -->
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -56,12 +58,12 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#e8e
 .c20::before{width:36%;aspect-ratio:1;left:14%;bottom:12%;background:rgba(230,255,248,.8)}
 .shade{position:fixed;inset:0;background:radial-gradient(90% 70% at 50% 46%,transparent 40%,rgba(60,60,70,.14));
  pointer-events:none;opacity:.55;will-change:opacity}
-/* ---- 软轮盘：只占右下角一小块 ---- */
+/* ---- 软轮盘：只占右上角一小块（底部留给播放台） ---- */
 #wheel{position:fixed;z-index:10;touch-action:none;-webkit-user-select:none;user-select:none;
- right:calc(env(safe-area-inset-right,0px) + 18px);
- bottom:calc(env(safe-area-inset-bottom,0px) + 20px);width:52px;height:52px}
+ right:calc(env(safe-area-inset-right,0px) + 16px);
+ top:calc(env(safe-area-inset-top,0px) + 14px);width:44px;height:44px}
 /* 扇面底光：预渲染径向渐变，只动 opacity/scale，不用 backdrop-filter */
-#halo{position:absolute;right:-190px;bottom:-190px;width:440px;height:440px;border-radius:50%;
+#halo{position:absolute;right:-198px;top:-198px;width:440px;height:440px;border-radius:50%;
  pointer-events:none;opacity:0;will-change:transform,opacity;
  background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.34) 0 30%,rgba(255,255,255,.16) 50%,transparent 68%)}
 .item{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;
@@ -137,9 +139,9 @@ body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#e8e
   inset -1.8px 0 1px rgba(255,255,255,.88),
   inset 1.2px 0 1px rgba(255,255,255,.44),inset 0 1px 0 rgba(255,255,255,.95),
   inset 0 -8px 12px rgba(255,255,255,.24),inset 0 0 0 1px rgba(255,255,255,.14)}
-#hub .ic{width:26px;height:26px;overflow:visible;pointer-events:none;will-change:transform}
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);z-index:11;
- transform:translate(-50%,-8px);opacity:0;pointer-events:none;will-change:transform,opacity;
+#hub .ic{width:22px;height:22px;overflow:visible;pointer-events:none;will-change:transform}
+#toast{position:fixed;left:18px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:11;
+ transform:translateY(-8px);opacity:0;pointer-events:none;will-change:transform,opacity;
  background:linear-gradient(180deg,rgba(255,255,255,.58),rgba(255,255,255,.34));border:1px solid rgba(255,255,255,.60);border-radius:999px;color:#1b1b1e;padding:8px 16px;font-size:14px;
  -webkit-backdrop-filter:blur(16px) saturate(.42) brightness(1.07);backdrop-filter:blur(16px) saturate(.42) brightness(1.07);
  box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 12px 30px rgba(35,35,45,.16)}
@@ -175,16 +177,16 @@ const bridges=F.map(()=>{const d=document.createElement('div');d.className='brid
  document.getElementById('bridges').appendChild(d);return d});
 const glow=document.getElementById('glow');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-/* 双环扇形：内环 4（r=94）外环 4（r=152），角度自正上向左展开（右下角扇面）。
-   v3 收紧间距＋整体收小一档（Miller：太宽/占屏太多）：主钮 52、钮径 40
+/* 双环扇形：内环 4（r=94）外环 4（r=152），角度自正下向左展开（右上角扇面）。
+   v8 主钮 44 移右上角、钮径 40
    （hot 放大 1.2 后 48）、内环弦长≈49、跨环最近≈62，留呼吸不重叠、不散。
    几何只在 resize 时算一次并缓存，动画帧内零布局读取（治卡核心之一）。 */
 let slots=[];
 function layout(){const land=innerWidth>innerHeight;
  const r1=land?80:94,r2=land?128:152;
  slots=F.map((_,i)=>{const ring=i<4?0:1,k=i%4;
-  const deg=ring? 16+k*28 : 4+k*30;          /* 自正上起算向左，双环错角 */
-  const a=(-90-deg)*Math.PI/180, r=ring?r2:r1;
+  const deg=ring? 14+k*24 : 2+k*28;          /* 自正下起算向左，双环错角，顶不出屏 */
+  const a=(90+deg)*Math.PI/180, r=ring?r2:r1;
   return{x:Math.cos(a)*r,y:Math.sin(a)*r}});
  render()}
 const items=F.map(([name,d],i)=>{const b=document.createElement('button');
@@ -240,7 +242,7 @@ function render(){
  halo.style.transform=`scale(${(.55+.45*hubP).toFixed(3)})`;
  shade.style.opacity=(.55+.45*hubP).toFixed(3);
  toast.style.opacity=Math.max(0,Math.min(1,toastP)).toFixed(3);
- toast.style.transform=`translate(-50%,${(-8+8*toastP).toFixed(1)}px)`}
+ toast.style.transform=`translateY(${(-8+8*toastP).toFixed(1)}px)`}
 let last=performance.now(),running=false;
 function loop(now){let dt=Math.min(.033,(now-last)/1000);last=now;
  while(dt>0){const h=Math.min(dt,1/240);step(h);dt-=h}   /* 240Hz 子步，120Hz 屏不抖 */
