@@ -1,0 +1,218 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>设置台 · 软轮盘样板</title>
+<!-- 原创实现：只学 LeiBox soft-action-wheel 的交互方式（小钮按住扇形弹出），
+     代码/视觉自有。治卡：图层预合成、动画只动 transform/opacity、无 backdrop-filter
+     参与运动、无逐帧布局读取、单 rAF 弹簧可打断。 -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#0b0b10;color:#fff;overflow:hidden}
+/* 封面拼贴墙（抽象封面占位，真封面位） */
+.wall{position:fixed;inset:-3%;display:grid;gap:6px;background:#08080b;
+ grid-template-columns:1.15fr .85fr 1fr .9fr;grid-template-rows:1.2fr .9fr 1.1fr .85fr 1fr}
+.wall i{display:block;border-radius:8px;position:relative;overflow:hidden}
+.wall i::before{content:"";position:absolute;border-radius:50%}
+.wall i::after{content:"";position:absolute;inset:0;
+ background:linear-gradient(165deg,rgba(255,255,255,.22),transparent 42%,rgba(0,0,0,.34))}
+.c1{background:radial-gradient(circle at 72% 28%,#f6c453,#c0392b 58%,#641e16)}
+.c1::before{width:46%;aspect-ratio:1;left:12%;top:16%;background:rgba(255,240,200,.85)}
+.c2{background:linear-gradient(200deg,#2e4057,#82a0bc 55%,#d9e4ec)}
+.c2::before{width:70%;aspect-ratio:1;right:-18%;bottom:-24%;background:rgba(16,32,52,.55)}
+.c3{background:radial-gradient(circle at 30% 72%,#f9e2ae,#e08e45 55%,#7a3b12)}
+.c4{background:linear-gradient(150deg,#123524,#2e7d5b 60%,#a8d5ba)}
+.c4::before{width:34%;aspect-ratio:1;left:16%;top:12%;background:rgba(240,255,244,.8)}
+.c5{background:radial-gradient(circle at 50% 38%,#e8e3d9,#9b8ea6 60%,#3d3654)}
+.c6{background:linear-gradient(210deg,#7b1e3b,#d64560 55%,#f2a7a7)}
+.c6::before{width:58%;aspect-ratio:1;left:-14%;bottom:-20%;background:rgba(60,8,28,.5)}
+.c7{background:radial-gradient(circle at 75% 75%,#ffe9a8,#e67e22 55%,#6e2c00)}
+.c8{background:linear-gradient(170deg,#0f2027,#2c5364 60%,#7fb3c8)}
+.c8::before{width:40%;aspect-ratio:1;right:12%;top:10%;background:rgba(220,245,255,.75)}
+.c9{background:radial-gradient(circle at 25% 25%,#f5f0e6,#c9b48a 55%,#6b543a)}
+.c10{background:linear-gradient(190deg,#301934,#7d3c98 60%,#d2b4de)}
+.c10::before{width:52%;aspect-ratio:1;left:24%;top:22%;background:rgba(20,6,36,.55)}
+.c11{background:linear-gradient(160deg,#fdfefe,#aeb6bf 55%,#2e4053)}
+.c12{background:linear-gradient(160deg,#641e16,#b03a2e 55%,#f5b7b1)}
+.c13{background:radial-gradient(circle at 40% 80%,#a9dfbf,#229954 60%,#145a32)}
+.c14{background:linear-gradient(200deg,#1a1a2e,#e94560 135%)}
+.c14::before{width:38%;aspect-ratio:1;right:14%;top:14%;background:rgba(255,220,230,.85)}
+.c15{background:radial-gradient(circle at 80% 40%,#fdebd0,#edbb99 55%,#935116)}
+.c16{background:linear-gradient(150deg,#154360,#2e86c1 60%,#aed6f1)}
+.c17{background:radial-gradient(circle at 30% 30%,#f9ebea,#d98880 60%,#7b241c)}
+.c17::before{width:64%;aspect-ratio:1;right:-20%;top:-16%;background:rgba(80,16,12,.45)}
+.c18{background:linear-gradient(180deg,#212f3d,#566573 60%,#d5d8dc)}
+.c19{background:radial-gradient(circle at 65% 65%,#fef9e7,#f7dc6f 55%,#9a7d0a)}
+.c20{background:linear-gradient(210deg,#0b5345,#148f77 60%,#76d7c4)}
+.c20::before{width:36%;aspect-ratio:1;left:14%;bottom:12%;background:rgba(230,255,248,.8)}
+.shade{position:fixed;inset:0;background:radial-gradient(90% 70% at 50% 46%,transparent 40%,rgba(0,0,0,.42));
+ pointer-events:none;opacity:.55;will-change:opacity}
+/* ---- 软轮盘：只占右下角一小块 ---- */
+#wheel{position:fixed;z-index:10;touch-action:none;-webkit-user-select:none;user-select:none;
+ right:calc(env(safe-area-inset-right,0px) + 18px);
+ bottom:calc(env(safe-area-inset-bottom,0px) + 22px);width:60px;height:60px}
+/* 扇面底光：预渲染径向渐变，只动 opacity/scale，不用 backdrop-filter */
+#halo{position:absolute;right:-190px;bottom:-190px;width:440px;height:440px;border-radius:50%;
+ pointer-events:none;opacity:0;will-change:transform,opacity;
+ background:radial-gradient(circle at 50% 50%,rgba(10,10,16,.52) 0 34%,rgba(10,10,16,.30) 52%,transparent 70%)}
+.item{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;
+ border:0;padding:0;border-radius:50%;cursor:pointer;display:grid;place-items:center;
+ will-change:transform,opacity;opacity:0;pointer-events:none;contain:layout style;
+ background:linear-gradient(165deg,rgba(58,58,70,.94),rgba(30,30,40,.96) 60%,rgba(44,44,56,.94));
+ box-shadow:0 10px 26px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.30),
+  inset 0 0 0 1px rgba(255,255,255,.12)}
+.item .ic{width:25px;height:25px;fill:none;stroke:rgba(255,255,255,.94);stroke-width:1.7;
+ stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.item.hot{background:linear-gradient(165deg,#4a7dd6,#2f5fc0 60%,#3a6fd0)}
+#hub{position:absolute;inset:0;border:0;padding:0;border-radius:50%;cursor:pointer;
+ display:grid;place-items:center;will-change:transform;contain:layout style;
+ background:linear-gradient(165deg,rgba(64,64,78,.96),rgba(32,32,44,.97) 60%,rgba(48,48,62,.96));
+ box-shadow:0 14px 34px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.34),
+  inset 0 0 0 1px rgba(255,255,255,.14)}
+#hub .ic{width:27px;height:27px;fill:none;stroke:#fff;stroke-width:1.8;
+ stroke-linecap:round;stroke-linejoin:round;pointer-events:none;will-change:transform}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);z-index:11;
+ transform:translate(-50%,-8px);opacity:0;pointer-events:none;will-change:transform,opacity;
+ background:rgba(24,24,32,.92);border-radius:999px;padding:8px 16px;font-size:14px;
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 10px 26px rgba(0,0,0,.4)}
+@media (prefers-reduced-motion:reduce){.item,#hub,#halo,.shade{will-change:auto}}
+</style></head><body>
+<div class="wall" aria-hidden="true"></div><div class="shade" id="shade"></div>
+<div id="toast" role="status"></div>
+<div id="wheel">
+ <div id="halo"></div>
+ <div id="items"></div>
+ <button id="hub" aria-label="设置台" aria-expanded="false">
+  <svg class="ic" id="hubIc" viewBox="0 0 24 24"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="17" r="2.2"/></svg>
+ </button>
+</div>
+<script>
+document.querySelector('.wall').innerHTML=
+ Array.from({length:20},(_,i)=>`<i class="c${i+1}"></i>`).join('');
+/* 八功能（与功能卡同集）：本地/日记/搜索/设置/队列/更多/控制台/视图 */
+const F=[
+ ['本地','<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>'],
+ ['日记','<path d="M12 5c-1.8-1.4-4.2-2-8-2v16c3.8 0 6.2.6 8 2 1.8-1.4 4.2-2 8-2V3c-3.8 0-6.2.6-8 2zm0 0v16"/>'],
+ ['搜索','<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'],
+ ['设置','<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>'],
+ ['队列','<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>'],
+ ['更多','<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'],
+ ['控制台','<path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>'],
+ ['视图','<rect x="3" y="6" width="14" height="14" rx="2.5"/><path d="M7 6V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/><circle cx="8" cy="11" r="1.6"/><path d="m4 18 4.5-4 3 3L15 13l2 2"/>']];
+const wheel=document.getElementById('wheel'),hub=document.getElementById('hub'),
+ hubIc=document.getElementById('hubIc'),halo=document.getElementById('halo'),
+ shade=document.getElementById('shade'),toast=document.getElementById('toast'),
+ box=document.getElementById('items');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* 双环扇形：内环 4（r=96）外环 4（r=170），角度自正上向左展开（右下角扇面）。
+   几何只在 resize 时算一次并缓存，动画帧内零布局读取（治卡核心之一）。 */
+let slots=[];
+function layout(){const land=innerWidth>innerHeight;
+ const r1=land?92:112,r2=land?158:196;
+ slots=F.map((_,i)=>{const ring=i<4?0:1,k=i%4;
+  const deg=ring? 22+k*25 : 10+k*25;            /* 自正上起算向左，双环错角 */
+  const a=(-90-deg)*Math.PI/180, r=ring?r2:r1;
+  return{x:Math.cos(a)*r,y:Math.sin(a)*r}});
+ render()}
+const items=F.map(([name,d],i)=>{const b=document.createElement('button');
+ b.className='item';b.type='button';b.setAttribute('aria-label',name);
+ b.innerHTML=`<svg class="ic" viewBox="0 0 24 24">${d}</svg>`;
+ box.appendChild(b);return b});
+/* 每项一条弹簧 p（0 收起→1 展开，过冲即软弹），hot 为高亮放大弹簧。
+   开 response .36 起逐项 +0.018 交错感，ζ.76 软回弹；关 ζ.92 不拖泥。
+   改目标即改道、速度继承 —— 出现/消失中途反手不卡不跳。 */
+const S=F.map(()=>({p:0,v:0,h:0,hv:0,delay:0,pe:null,hotCls:null}));
+let open=false,latched=false,hot=-1,hubP=0,hubV=0,toastP=0,toastV=0,toastT=0;
+function spring(x,v,t,resp,zeta,dt){const w=2*Math.PI/resp;
+ v+=(w*w*(t-x)-2*zeta*w*v)*dt;return[x+v*dt,v]}
+function step(dt){
+ for(let i=0;i<8;i++){const s=S[i];
+  if(s.delay>0){s.delay-=dt;if(s.delay>0){[s.h,s.hv]=spring(s.h,s.hv,i===hot?1:0,.28,.8,dt);continue}}
+  const resp=reduced?.18:(open?.36+i*.018:.30+(7-i)*.012);
+  const zeta=reduced?1:(open?.76:.92);
+  [s.p,s.v]=spring(s.p,s.v,open?1:0,resp,zeta,dt);
+  [s.h,s.hv]=spring(s.h,s.hv,i===hot?1:0,.28,.8,dt)}
+ [hubP,hubV]=spring(hubP,hubV,open?1:0,reduced?.18:.34,reduced?1:.72,dt);
+ [toastP,toastV]=spring(toastP,toastV,toastT,.4,.9,dt)}
+function render(){
+ for(let i=0;i<8;i++){const s=S[i],sl=slots[i];if(!sl)continue;
+  const sc=(.35+.65*s.p)*(1+.20*s.h);
+  items[i].style.transform=
+   `translate(${(sl.x*s.p).toFixed(2)}px,${(sl.y*s.p).toFixed(2)}px) scale(${sc.toFixed(3)})`;
+  items[i].style.opacity=Math.max(0,Math.min(1,s.p*1.6)).toFixed(3);
+  const pe=(open&&s.p>.55)?'auto':'none';
+  if(s.pe!==pe){s.pe=pe;items[i].style.pointerEvents=pe}
+  const hc=i===hot;
+  if(s.hotCls!==hc){s.hotCls=hc;items[i].classList.toggle('hot',hc)}}
+ hub.style.transform=`scale(${(1-.10*hubP).toFixed(3)})`;
+ hubIc.style.transform=`rotate(${(hubP*90).toFixed(1)}deg)`;
+ halo.style.opacity=(hubP*.95).toFixed(3);
+ halo.style.transform=`scale(${(.55+.45*hubP).toFixed(3)})`;
+ shade.style.opacity=(.55+.45*hubP).toFixed(3);
+ toast.style.opacity=Math.max(0,Math.min(1,toastP)).toFixed(3);
+ toast.style.transform=`translate(-50%,${(-8+8*toastP).toFixed(1)}px)`}
+let last=performance.now(),running=false;
+function loop(now){let dt=Math.min(.033,(now-last)/1000);last=now;
+ while(dt>0){const h=Math.min(dt,1/240);step(h);dt-=h}   /* 240Hz 子步，120Hz 屏不抖 */
+ render();
+ const busy=S.some(s=>Math.abs((open?1:0)-s.p)>.002||Math.abs(s.v)>.02)||
+  Math.abs((open?1:0)-hubP)>.002||Math.abs(hubV)>.02||
+  Math.abs(toastT-toastP)>.003||Math.abs(toastV)>.02;
+ if(busy)requestAnimationFrame(loop);else{running=false;render()}}
+const FROZEN=location.search.includes('freeze');
+function kick(){if(FROZEN)return;if(!running){running=true;last=performance.now();requestAnimationFrame(loop)}}
+function setOpen(v){const moving=S.some(s=>Math.abs(s.v)>.02);
+ S.forEach((s,i)=>s.delay=(moving||!v)?0:i*.015); /* 原版错峰15ms，中途反向取消延迟 */
+ open=v;hub.setAttribute('aria-expanded',v);if(!v)hot=-1;kick()}
+let downAt=0,downXY=null,moved=false,pressing=false;
+function hubCenter(){const r=hub.getBoundingClientRect();   /* 仅手势起止读一次 */
+ return{x:r.left+r.width/2,y:r.top+r.height/2}}
+function pickAt(cx,cy){const c=hubCenter();let best=-1,bd=1e18;
+ slots.forEach((sl,i)=>{const d=(cx-(c.x+sl.x))**2+(cy-(c.y+sl.y))**2;
+  if(d<bd){bd=d;best=i}});
+ return bd<52*52?best:-1}
+wheel.addEventListener('pointerdown',e=>{e.preventDefault();
+ try{wheel.setPointerCapture(e.pointerId)}catch(_){}
+ downAt=performance.now();downXY={x:e.clientX,y:e.clientY};moved=false;pressing=true;
+ if(!latched)setOpen(true);kick()});
+wheel.addEventListener('pointermove',e=>{if(!pressing)return;
+ if(downXY&&Math.hypot(e.clientX-downXY.x,e.clientY-downXY.y)>9)moved=true;
+ if(open){const i=pickAt(e.clientX,e.clientY);
+  if(i!==hot){hot=i;kick()}}});
+function pick(i){toast.textContent=F[i][0];toastT=1;kick();
+ clearTimeout(pick._t);pick._t=setTimeout(()=>{toastT=0;kick()},1400)}
+wheel.addEventListener('pointerup',e=>{pressing=false;
+ const quick=performance.now()-downAt<260&&!moved;
+ if(latched){const i=pickAt(e.clientX,e.clientY);
+  if(i>=0){pick(i);latched=false;setOpen(false)}
+  else if(Math.hypot(e.clientX-downXY.x,e.clientY-downXY.y)<9&&
+          pickAt(e.clientX,e.clientY)<0){ /* 点小钮收起 / 点空处收起 */
+   latched=false;setOpen(false)}}
+ else if(quick){latched=true;setOpen(true)}        /* 轻点：锁定展开，再点图标 */
+ else{const i=pickAt(e.clientX,e.clientY);          /* 按住滑动松手：选或收 */
+  if(i>=0)pick(i);setOpen(false)}
+ downXY=null;kick()});
+wheel.addEventListener('pointercancel',()=>{pressing=false;
+ if(!latched)setOpen(false);downXY=null});
+addEventListener('resize',layout);
+layout();render();
+/* 截图/自验钩子：?open=1&freeze=ms 确定性步进；?hot=n 高亮；?test 断言 */
+const q=new URLSearchParams(location.search);
+if(q.has('open')){setOpen(true);if(q.has('hot'))hot=+q.get('hot');
+ const ms=+(q.get('freeze')||0);
+ for(let t=0;t<ms;t+=1000/240)step(1/240);render()}
+if(q.has('close')){setOpen(true);
+ for(let t=0;t<900;t+=1000/240)step(1/240);
+ setOpen(false);const ms=+(q.get('freeze')||0);
+ for(let t=0;t<ms;t+=1000/240)step(1/240);render()}
+if(q.has('test')){const log=[],run=ms=>{for(let t=0;t<ms;t+=1000/240)step(1/240);render()};
+ setOpen(true);run(900);
+ log.push('open p0='+S[0].p.toFixed(2)+' p7='+S[7].p.toFixed(2));
+ setOpen(false);run(90);const vMid=S[3].v.toFixed(2);
+ setOpen(true);log.push('interrupt v kept='+vMid+'->'+S[3].v.toFixed(2));run(900);
+ log.push('reopen p3='+S[3].p.toFixed(2));
+ setOpen(false);run(900);log.push('closed p3='+S[3].p.toFixed(2));
+ const d=document.createElement('div');d.id='testout';d.textContent=log.join(' | ');
+ d.style.cssText='position:fixed;left:8px;top:8px;z-index:99;background:#000;color:#0f0;font-size:13px;padding:6px';
+ document.body.appendChild(d);document.title='TEST '+log.join(' | ')}
+window.__wheel={S,step,render,setOpen,get open(){return open}};
+</script></body></html>
