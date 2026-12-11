@@ -9,9 +9,15 @@ html,body{height:100%;overflow:hidden;background:#e8e8ea;font-family:-apple-syst
 .tile{border-radius:16px;position:relative;overflow:hidden}
 .tile::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 20% 10%,rgba(255,255,255,.35),transparent 55%)}
 #scrim{position:fixed;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.10),transparent 35%,transparent 70%,rgba(60,60,70,.10))}
-#deckWrap{position:fixed;left:16px;right:16px;bottom:calc(30px + env(safe-area-inset-bottom));display:flex;justify-content:center}
+#deckWrap{position:fixed;left:16px;right:16px;bottom:calc(30px + env(safe-area-inset-bottom));display:flex;justify-content:center;transition:bottom .55s cubic-bezier(.34,1.3,.4,1)}
+/* 收起态落点：小白线（134×5，底距 8）正上方，细条底边距屏底 27 —— 把手 20px 居中于细条，
+   把手下缘距小白线上缘约 6.5px，留出小圆点的距离不相碰（Miller 02:19） */
+#deckWrap.collapsed{bottom:calc(27px + env(safe-area-inset-bottom))}
+/* 样板参照线：模拟苹果底部小白线，仅供对照尺寸位置，真机由系统绘制 */
+#homeBar{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));width:134px;height:5px;margin-left:-67px;border-radius:2.5px;background:rgba(20,20,24,.85);pointer-events:none;z-index:5}
 /* 清透玻璃：白 tint 为主 + backdrop 强去饱和，底下什么颜色都只透出淡淡一层，绝不彩虹 */
-#deck{position:relative;width:100%;max-width:500px;height:68px;border-radius:34px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;
+#deck{position:relative;width:min(500px,100%);height:68px;border-radius:34px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;
+ transition:width .55s cubic-bezier(.34,1.3,.4,1),height .55s cubic-bezier(.34,1.3,.4,1),border-radius .55s cubic-bezier(.34,1.3,.4,1),background .4s ease,box-shadow .4s ease;
  background:linear-gradient(180deg,rgba(255,255,255,.46),rgba(255,255,255,.24) 48%,rgba(255,255,255,.34));
  -webkit-backdrop-filter:blur(20px) saturate(.42) brightness(1.07);backdrop-filter:blur(20px) saturate(.42) brightness(1.07);
  border:1px solid rgba(255,255,255,.42);
@@ -33,7 +39,25 @@ html,body{height:100%;overflow:hidden;background:#e8e8ea;font-family:-apple-syst
   radial-gradient(90% 130% at 14% -10%,rgba(255,255,255,.34),transparent 42%)}
 #glow{position:absolute;width:170px;height:170px;border-radius:50%;pointer-events:none;opacity:0;
  background:radial-gradient(circle,rgba(255,255,255,.75),rgba(255,255,255,.22) 42%,transparent 68%);transform:translate(-50%,-50%)}
-#inner{position:absolute;inset:0;display:flex;align-items:center;padding:0 12px;gap:10px}
+/* 收起态：与苹果小白线同尺寸 134×5 的细条（进度轨），深色半透明同小白线语言 */
+#deckWrap.collapsed #deck{width:134px;height:5px;border-radius:2.5px;border-color:transparent;
+ background:rgba(27,27,30,.22);-webkit-backdrop-filter:none;backdrop-filter:none;
+ box-shadow:0 2px 8px rgba(35,35,45,.14)}
+#deckWrap.collapsed #deck::before{opacity:0}
+#deck::before{transition:opacity .3s ease}
+#inner{position:absolute;inset:0;display:flex;align-items:center;padding:0 12px;gap:10px;transition:opacity .25s ease,transform .4s ease}
+#deckWrap.collapsed #inner{opacity:0;transform:scale(.94);pointer-events:none}
+/* 收起态进度填充 + 把手（与展开态同款极简图标，居中骑在细条上） */
+#mini{position:absolute;inset:0;opacity:0;transition:opacity .3s ease .12s;pointer-events:none}
+#deckWrap.collapsed #mini{opacity:1;pointer-events:auto}
+#miniFill{position:absolute;left:0;top:0;height:100%;width:32%;border-radius:2.5px;background:rgba(27,27,30,.72)}
+#miniKnob{position:absolute;top:50%;left:32%;width:20px;height:20px;margin:-10px 0 0 -10px;cursor:pointer;--knobGlow:rgba(232,122,165,.38);
+ filter:drop-shadow(0 0 3.5px var(--knobGlow)) drop-shadow(0 1px 2px rgba(35,35,45,.18));will-change:transform}
+#miniKnob::before{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;
+ background:radial-gradient(circle,var(--knobGlow),transparent 68%);opacity:.4;animation:knobBreathe 2.6s ease-in-out infinite}
+#miniKnob svg{width:100%;height:100%;overflow:visible;display:block}
+#miniKnob .spin{transform-origin:12px 12px}
+#miniKnob.pop{animation:knobPop .45s cubic-bezier(.34,1.8,.5,1)}
 #cover{width:46px;height:46px;border-radius:50%;flex:none;position:relative;overflow:hidden;
  box-shadow:0 3px 10px rgba(35,35,45,.18),inset 0 0 0 1px rgba(255,255,255,.65)}
 #coverArt{position:absolute;inset:0;border-radius:50%;filter:saturate(.58) contrast(.97)}
@@ -62,9 +86,10 @@ html,body{height:100%;overflow:hidden;background:#e8e8ea;font-family:-apple-syst
 @media (orientation:landscape){#deck{height:66px}#cover{width:44px;height:44px}}
 @media (prefers-reduced-motion:reduce){#deck{will-change:auto}}
 </style></head><body>
-<div id="wall"></div><div id="scrim"></div>
+<div id="wall"></div><div id="scrim"></div><div id="homeBar"></div>
 <div id="deckWrap"><div id="deck" role="group" aria-label="播放台">
  <div id="glow"></div>
+ <div id="mini"><div id="miniFill"></div><div id="miniKnob" role="button" aria-label="切换进度把手" title="点按切换把手"></div></div>
  <div id="inner">
   <div id="cover"><div id="coverArt"></div></div>
   <div id="meta"><div id="title"></div><div id="artist"></div><div id="prog"><div id="bar"></div><div id="knob" role="button" aria-label="切换进度把手" title="点按切换把手"></div></div></div>
@@ -120,9 +145,12 @@ function frame(now){
  if(playing){prog+=dt/180;if(prog>=1){setSong(idx+1);}spin=(spin+dt*50)%360;moving=true;}
  bar.style.width=(prog*100)+'%';
  knob.style.left=(prog*100)+'%';
- const spinEl=knob.querySelector('.spin');
- if(spinEl){const sway=Math.sin(now/700)*10;
-  spinEl.style.transform=knobIdx===0?`rotate(${spin}deg)`:knobIdx===1?`rotate(${sway}deg) scale(${1+Math.sin(now/450)*0.08})`:knobIdx===2?`rotate(${-spin*0.6}deg)`:`rotate(${sway*0.7}deg)`;}
+ miniFill.style.width=(prog*100)+'%';
+ miniKnob.style.left=(prog*100)+'%';
+ const sway=Math.sin(now/700)*10;
+ const knobTf=knobIdx===0?`rotate(${spin}deg)`:knobIdx===1?`rotate(${sway}deg) scale(${1+Math.sin(now/450)*0.08})`:knobIdx===3?`rotate(${-spin*0.6}deg)`:`rotate(${sway*0.7}deg)`;
+ knob.querySelectorAll('.spin').forEach(el=>el.style.transform=knobTf);
+ miniKnob.querySelectorAll('.spin').forEach(el=>el.style.transform=knobTf);
  coverArt.style.transform=`rotate(${spin}deg) scale(${S.cover[0]})`;
  deck.style.transform=`translate(${S.pullX[0]}px,${S.pullY[0]}px) scale(${S.sx[0]},${S.sy[0]})`;
  glow.style.left=glowX+'px';glow.style.top=glowY+'px';glow.style.opacity=S.glow[0]*0.55;
@@ -180,29 +208,44 @@ btnPlay.addEventListener('click',()=>{playing=!playing;S.morph[2]=playing?1:0;
 btnNext.addEventListener('click',()=>{S.next[1]+=6;S.cover[0]=0.9;setSong(idx+1);playing=true;S.morph[2]=1;kick();});
 
 /* 进度把手四款：花朵/星星/雪花/满月，点按循环切换（Miller 01:47 点名，02:04 弯月改满月） */
-const knob=document.getElementById('knob');
+const knob=document.getElementById('knob'),miniKnob=document.getElementById('miniKnob'),miniFill=document.getElementById('miniFill');
 const KNOBS=[
  {name:'花朵',glow:'rgba(232,122,165,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#d86a97" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin">' +
    [0,72,144,216,288].map(a=>`<ellipse cx="12" cy="6.8" rx="2.7" ry="4.1" transform="rotate(${a} 12 12)"/>`).join('') +
    '<circle cx="12" cy="12" r="2.1"/></g></svg>'},
  {name:'星星',glow:'rgba(232,169,62,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#d99a2e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin"><path d="M12 3.4Q12.5 8.6 14.3 9.4Q19.2 9.9 20.6 10.1Q16.8 13.2 16.4 14.4Q17.5 19.2 17.7 20.4Q13.4 17.6 12 17.3Q10.6 17.6 6.3 20.4Q6.5 19.2 7.6 14.4Q7.2 13.2 3.4 10.1Q4.8 9.9 9.7 9.4Q11.5 8.6 12 3.4Z"/></g></svg>'},
+ {name:'满月',glow:'rgba(224,184,92,.45)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#c39a3e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin"><circle cx="12" cy="12" r="8.4"/><circle cx="9.2" cy="9.4" r="1.7" stroke-width="1.1" opacity=".55"/><circle cx="15" cy="14.6" r="1.25" stroke-width="1.1" opacity=".45"/><circle cx="14.8" cy="8.2" r=".85" stroke-width="1" opacity=".4"/></g></svg>'},
  {name:'雪花',glow:'rgba(95,170,220,.38)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#5f9fc8" stroke-width="1.4" stroke-linecap="round"><g class="spin">' +
-   [0,60,120].map(a=>`<g transform="rotate(${a} 12 12)"><path d="M12 3v18M12 6 9.6 3.9M12 6l2.4-2.1M12 18l-2.4 2.1M12 18l2.4 2.1"/></g>`).join('') + '</g></svg>'},
- {name:'满月',glow:'rgba(224,184,92,.45)',svg:'<svg viewBox="0 0 24 24" fill="none" stroke="#c39a3e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="spin"><circle cx="12" cy="12" r="8.4"/><circle cx="9.2" cy="9.4" r="1.7" stroke-width="1.1" opacity=".55"/><circle cx="15" cy="14.6" r="1.25" stroke-width="1.1" opacity=".45"/><circle cx="14.8" cy="8.2" r=".85" stroke-width="1" opacity=".4"/></g></svg>'}];
+   [0,60,120].map(a=>`<g transform="rotate(${a} 12 12)"><path d="M12 3v18M12 6 9.6 3.9M12 6l2.4-2.1M12 18l-2.4 2.1M12 18l2.4 2.1"/></g>`).join('') + '</g></svg>'}
+];
 let knobIdx=0;
-function setKnob(i,pop){knobIdx=(i+KNOBS.length)%KNOBS.length;knob.innerHTML=KNOBS[knobIdx].svg;
- knob.style.setProperty('--knobGlow',KNOBS[knobIdx].glow);knob.setAttribute('aria-label','进度把手：'+KNOBS[knobIdx].name+'，点按切换');
- if(pop){knob.classList.remove('pop');void knob.offsetWidth;knob.classList.add('pop');}}
+function setKnob(i,pop){knobIdx=(i+KNOBS.length)%KNOBS.length;knob.innerHTML=KNOBS[knobIdx].svg;miniKnob.innerHTML=KNOBS[knobIdx].svg;
+ knob.style.setProperty('--knobGlow',KNOBS[knobIdx].glow);miniKnob.style.setProperty('--knobGlow',KNOBS[knobIdx].glow);
+ knob.setAttribute('aria-label','进度把手：'+KNOBS[knobIdx].name+'，点按切换');
+ miniKnob.setAttribute('aria-label','进度把手：'+KNOBS[knobIdx].name+'，点按切换');
+ if(pop){[knob,miniKnob].forEach(el=>{el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');});}}
 setKnob(0,false);
 knob.addEventListener('pointerdown',e=>{e.stopPropagation();});
 knob.addEventListener('click',e=>{e.stopPropagation();setKnob(knobIdx+1,true);kick();});
+miniKnob.addEventListener('pointerdown',e=>{e.stopPropagation();});
+miniKnob.addEventListener('click',e=>{e.stopPropagation();setKnob(knobIdx+1,true);kick();});
+
+/* 收起/展开：5 秒无操作收成小白线尺寸细条，点细条展开（同 Virelai 细条口径） */
+const deckWrap=document.getElementById('deckWrap');
+let collapsed=false,collapseTimer=0;
+function setCollapsed(v){collapsed=v;deckWrap.classList.toggle('collapsed',v);kick();}
+function armCollapse(){clearTimeout(collapseTimer);
+ if(!location.search.includes('stage=expanded'))collapseTimer=setTimeout(()=>setCollapsed(true),5000);}
+deck.addEventListener('pointerdown',()=>{if(collapsed)setCollapsed(false);armCollapse();});
+armCollapse();
 
 // 自验钩子
 window.__deck={get playing(){return playing},get idx(){return idx},
- state:()=>({sx:S.sx[0],sy:S.sy[0],morph:S.morph[0],glow:S.glow[0],knob:KNOBS[knobIdx].name,prog})};
+ state:()=>({sx:S.sx[0],sy:S.sy[0],morph:S.morph[0],glow:S.glow[0],knob:KNOBS[knobIdx].name,prog,collapsed})};
 const km=location.search.match(/knob=(\d)/);if(km)setKnob(+km[1],false);
 if(location.search.includes('stage=press')){setTimeout(()=>{const r=deck.getBoundingClientRect();
  deck.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.left+r.width*0.72,clientY:r.top+36,pointerId:1,bubbles:true}));},250);}
 if(location.search.includes('stage=paused')){setTimeout(()=>btnPlay.click(),250);}
 if(location.search.includes('stage=next')){setTimeout(()=>btnNext.click(),250);}
+if(location.search.includes('stage=collapsed')){clearTimeout(collapseTimer);setTimeout(()=>setCollapsed(true),250);}
 </script></body></html>
